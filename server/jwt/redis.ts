@@ -47,7 +47,8 @@ async function getRedis() {
 export async function RedisWrite(key: string, value: string) {
   const client = await getRedis();
   try {
-    await client.set(signingKeyName(key), value);
+    const result = await client.set(signingKeyName(key), value, { NX: true });
+    if (result !== "OK") throw new Error(`Signing key ${key} already exists.`);
     console.log("Redis write: OK");
   } finally {
     // await client.del(key);

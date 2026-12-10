@@ -1,16 +1,15 @@
-import { randomBytes, randomUUID } from "node:crypto";
-import { decrypt, encrypt } from "./crypto";
-import { read_all_signin_keys, RedisWrite } from "./redis";
+import { randomBytes } from "node:crypto";
+import { encrypt } from "./crypto";
+import { RedisWrite } from "./redis";
 
 /**
- * Ensures a signing key exists for next month.
- * 1. Calculate next month's start and end.
- * 2. Check the stored keys for that month.
- * 3. Generate, encrypt, and store a key only when missing.
- * 4. 0 current month / 1 next month.
+ * Creates a signing key for the selected month.
+ * 1. Calculate the key's issue and expiration times.
+ * 2. Build the month's single signing key identifier.
+ * 3. Generate and store the key only if its identifier is unused.
  */
 export async function add_signin_key(month_set: number) {
-  // STEP 1: Calculate next month's Unix timestamps.
+  // STEP 1: Calculate the selected month's Unix timestamps.
   const date = Date.now();
   const currentDate = new Date(date);
   const year = currentDate.getUTCFullYear();
@@ -35,24 +34,12 @@ export async function add_signin_key(month_set: number) {
     return;
   }
 
-  // STEP 2: Check whether next month's key already exists.
-  const keys = await read_all_signin_keys();
-  const nextMonthKeyExists = Object.values(keys).some((value) => {
-    const encrypted = JSON.parse(Buffer.from(value, "base64").toString("utf8"));
-    const keyData = JSON.parse(decrypt(encrypted)) as {
-      JWT_KEY: string;
-      JWT_KEY_IAT: number;
-      JWT_KEY_EXP: number;
-    };
-    console.log(keyData);
+  // STEP 2: Use a single identifier for the selected month.
+  const keyMonth = month_set === 0 ? month : month + 1;
+  const monthId = new Date(Date.UTC(year, keyMonth, 1)).toISOString().slice(0, 7);
+  const JWT_KEY_ID = `month:${monthId}-1`;
 
-    return keyData.JWT_KEY_IAT === JWT_KEY_IAT;
-  });
-
-  if (nextMonthKeyExists) return;
-
-  // STEP 3: Generate and store next month's key.
-  const JWT_KEY_ID = randomUUID();
+  // STEP 3: Generate, encrypt, and store the key if absent.
   const JWT_KEY = randomBytes(32).toString("hex");
   const JWT_KEY_STRING_DATA = JSON.stringify({
     JWT_KEY,
