@@ -5,7 +5,7 @@
 import { add_signin_key } from "./kms";
 
 
-await add_signin_key(0);
+await add_signin_key();
 
 
 
