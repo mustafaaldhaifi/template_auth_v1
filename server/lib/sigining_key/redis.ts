@@ -4,28 +4,35 @@ const signingKeyName = (id: string) => `signing_keys:${id}`;
 
 /**
  * Stores a new monthly signing key with a UUID.
- * 1. Recheck the month inside Redis to prevent concurrent duplicates.
- * 2. Store the encrypted value under the supplied identifier.
+ * 1. Return the existing month's Redis name and encrypted value.
+ * 2. Otherwise store and return the new name and value atomically.
  */
 export async function write(
   month: string,
   id: string,
   value: string,
-): Promise<string | null> {
+): Promise<{ redisKey: string; value: string }> {
   const client = await getRedis();
-  // STEP 1: Keep the final duplicate check in the atomic operation.
+  // STEP 1: Read any existing month's value inside the atomic operation.
   const result = await client.eval(
     `
-    if #redis.call('KEYS', ARGV[1] .. '_*') > 0 then return false end
-    if redis.call('SET', KEYS[1], ARGV[2], 'NX') then return ARGV[3] end
-    return false
+    local existing = redis.call('KEYS', ARGV[1] .. '_*')
+    if #existing > 1 then return redis.error_reply('Multiple signing keys exist for this month') end
+    if #existing == 1 then return {existing[1], redis.call('GET', existing[1])} end
+    -- STEP 2: Store the candidate and return its name and encrypted value.
+    if redis.call('SET', KEYS[1], ARGV[2], 'NX') then return {KEYS[1], ARGV[2]} end
+    return redis.error_reply('Signing key identifier already exists')
   `,
     {
       keys: [signingKeyName(id)],
-      arguments: [signingKeyName(month), value, id],
+      arguments: [signingKeyName(month), value],
     },
   );
-  return result === null || result === false ? null : String(result);
+  if (!Array.isArray(result) || result.length !== 2 ||
+      typeof result[0] !== "string" || typeof result[1] !== "string") {
+    throw new Error("Unexpected Redis signing key result.");
+  }
+  return { redisKey: result[0], value: result[1] };
 }
 
 export async function RedisWrite(key: string, value: string) {
