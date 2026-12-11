@@ -3,41 +3,42 @@ import { createClient } from "redis";
 const createRedisClient = (url: string) => createClient({ url });
 let connection: Promise<ReturnType<typeof createRedisClient>> | undefined;
 
-const signingKeyName = (id: string) => `jwt:signing_keys:${id}`;
+const signingKeyName = (id: string) => `signing_keys:${id}`;
 
 /**
- * Stores one signing key per month with a globally increasing suffix.
- * 1. Find existing monthly identifiers and their greatest number.
- * 2. Skip an existing month or reserve the next global number atomically.
+ * Checks whether the month already has a signing key.
+ * 1. Scan signing key identifiers.
+ * 2. Return whether the month has a key.
  */
-export async function RedisWriteMonthly(month: string, value: string): Promise<string | null> {
-  const client = await getRedis();
-  let greatestNumber = 0;
+export async function checkSigningKeyMonth(month: string): Promise<boolean> {
+  // STEP 1: Read the stored signing key identifiers.
+  const keys = await read_all_signin_keys();
   let monthExists = false;
-  for await (const keys of client.scanIterator({ MATCH: "jwt:signing_keys:*", COUNT: 100 })) {
-    for (const key of keys) {
-      const match = /^jwt:signing_keys:(?:month:)?(\d{4}-\d{2})-(\d+)$/.exec(key);
-      if (!match) continue;
-      if (match[1] === month) monthExists = true;
-      greatestNumber = Math.max(greatestNumber, Number(match[2]));
-    }
+  for (const key of Object.keys(keys)) {
+    const match = /^(\d{4}-\d{2})_[0-9a-f-]{36}$/i.exec(key);
+    if (!match) continue;
+    if (match[1] === month) monthExists = true;
   }
-  if (monthExists) return null;
 
+  // STEP 2: Return the month status.
+  return monthExists;
+}
+
+/**
+ * Stores a new monthly signing key with a UUID.
+ * 1. Recheck the month inside Redis to prevent concurrent duplicates.
+ * 2. Store the encrypted value under the supplied identifier.
+ */
+export async function RedisWriteMonthly(month: string, id: string, value: string): Promise<string | null> {
+  const client = await getRedis();
+  // STEP 1: Keep the final duplicate check in the atomic operation.
   const result = await client.eval(`
-    if #redis.call('KEYS', ARGV[2] .. ARGV[1] .. '-*') > 0 or
-       #redis.call('KEYS', ARGV[2] .. 'month:' .. ARGV[1] .. '-*') > 0 then
-      return false
-    end
-    local current = tonumber(redis.call('GET', KEYS[1]) or '0')
-    if current < tonumber(ARGV[4]) then redis.call('SET', KEYS[1], ARGV[4]) end
-    local number = redis.call('INCR', KEYS[1])
-    local id = ARGV[1] .. '-' .. number
-    redis.call('SET', ARGV[2] .. id, ARGV[3])
-    return id
+    if #redis.call('KEYS', ARGV[1] .. '_*') > 0 then return false end
+    if redis.call('SET', KEYS[1], ARGV[2], 'NX') then return ARGV[3] end
+    return false
   `, {
-    keys: ["jwt:signing_key_sequence"],
-    arguments: [month, "jwt:signing_keys:", value, String(greatestNumber)],
+    keys: [signingKeyName(id)],
+    arguments: [signingKeyName(month), value, id],
   });
   return result === null || result === false ? null : String(result);
 }
@@ -105,11 +106,11 @@ export async function RedisREAD(key: string) {
 
 export async function read_all_signin_keys(): Promise<Record<string, string>> {
   const client = await getRedis();
-  const prefix = "jwt:signing_keys:";
+  const prefix = "signing_keys:";
   const values: Record<string, string> = {};
 
   for await (const keys of client.scanIterator({
-    MATCH: `${prefix}*`,
+    MATCH: `${prefix}????-??_*`,
     COUNT: 100,
   })) {
     for (const key of keys) {
