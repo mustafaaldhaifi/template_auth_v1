@@ -6,6 +6,13 @@ import {
 } from "./redis";
 
 const signing_key = new Map<string, string>();
+type SigningKey = { id: string; value: string };
+
+function signingKeyResult(redisKey: string, value: string): SigningKey {
+  const match = /_([0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12})$/i.exec(redisKey);
+  if (!match) throw new Error("Stored signing key ID is invalid.");
+  return { id: match[1], value };
+}
 
 /**
  * Decodes and validates a stored signing key.
@@ -34,7 +41,7 @@ function decryptSigningKey(value: string): string {
  */
 async function createSigningKeyForMonth(
   monthId: string,
-): Promise<string> {
+): Promise<SigningKey> {
   const signingKey = randomBytes(32).toString("hex");
   const encoded = Buffer.from(
     JSON.stringify(encrypt(signingKey)),
@@ -48,7 +55,7 @@ async function createSigningKeyForMonth(
   // NOTE: Redis may return another request's value; only cache the accepted key.
   const acceptedKey = decryptSigningKey(stored.value);
   signing_key.set(stored.redisKey, acceptedKey);
-  return acceptedKey;
+  return signingKeyResult(stored.redisKey, acceptedKey);
 }
 
 /**
@@ -56,12 +63,12 @@ async function createSigningKeyForMonth(
  * 1. Reuse the cached key for the current month.
  * 2. Read or create it, accepting a concurrent request's key atomically.
  */
-export async function get_signin_key(): Promise<string> {
+export async function get_signin_key(): Promise<SigningKey> {
   // STEP 1: Reuse the month's cached key.
   const now = new Date();
   const month = now.toISOString().slice(0, 7);
-  const cached = [...signing_key.entries()].find(([id]) => id.startsWith(`${month}_`));
-  if (cached) return cached[1];
+  const cached = [...signing_key.entries()].find(([id]) => id.startsWith(`signing_keys:${month}_`));
+  if (cached) return signingKeyResult(cached[0], cached[1]);
   // STEP 2: Read or create the month's key.
   const existing = await get_signin_key_by_date(month);
   if (existing !== null) return existing;
@@ -74,14 +81,14 @@ export async function get_signin_key(): Promise<string> {
  * 1. Validate the month and check the cache before reading Redis.
  * 2. Decrypt and cache the value when Redis supplies it.
  */
-async function get_signin_key_by_date(month: string): Promise<string | null> {
+async function get_signin_key_by_date(month: string): Promise<SigningKey | null> {
   // STEP 1: Find exactly one key for the requested month.
   if (!/^\d{4}-(0[1-9]|1[0-2])$/.test(month)) {
     throw new Error("Date must be in YYYY-MM format.");
   }
-  const cached = [...signing_key.entries()].filter(([id]) => id.startsWith(`${month}_`));
+  const cached = [...signing_key.entries()].filter(([id]) => id.startsWith(`signing_keys:${month}_`));
   if (cached.length > 1) throw new Error(`More than one signing key exists for ${month}.`);
-  if (cached.length === 1) return cached[0][1];
+  if (cached.length === 1) return signingKeyResult(cached[0][0], cached[0][1]);
   const keys = await read_all_signin_keys();
 
   const ids = Object.keys(keys).filter((id) => id.startsWith(`${month}_`));
@@ -91,8 +98,9 @@ async function get_signin_key_by_date(month: string): Promise<string | null> {
 
   // STEP 2: Decode the matching value without fetching it again.
   const signingKey = decryptSigningKey(keys[ids[0]]);
-  signing_key.set(`${ids[0]}`, signingKey);
-  return signingKey;
+  const redisKey = `signing_keys:${ids[0]}`;
+  signing_key.set(redisKey, signingKey);
+  return signingKeyResult(redisKey, signingKey);
 }
 
 /**
@@ -125,6 +133,6 @@ export async function get_signin_key_by_uuid(uuid: string): Promise<string> {
 
   // STEP 2: Decode the matching value without fetching it again.
   const signingKey = decryptSigningKey(keys[ids[0]]);
-  signing_key.set(`${ids[0]}`, signingKey);
+  signing_key.set(`signing_keys:${ids[0]}`, signingKey);
   return signingKey;
 }

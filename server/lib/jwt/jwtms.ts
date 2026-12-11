@@ -15,10 +15,10 @@ export async function createJWT(): Promise<string> {
   const encode = (value: object) =>
     Buffer.from(JSON.stringify(value)).toString("base64url");
   const payload = [
-    encode({ alg: "HS256", typ: "JWT" }),
+    encode({ alg: "HS256", typ: "JWT", kid: signingKey.id }),
     encode({ sub: "user-1", iat: now, exp: now + 2 * 60 * 60 }),
   ].join(".");
-  const signature = createHmac("sha256", Buffer.from(signingKey, "hex"))
+  const signature = createHmac("sha256", Buffer.from(signingKey.value, "hex"))
     .update(payload)
     .digest("base64url");
 
