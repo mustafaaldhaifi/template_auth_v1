@@ -4,11 +4,11 @@ const createRedisClient = (url: string) => createClient({ url });
 let connection: Promise<ReturnType<typeof createRedisClient>> | undefined;
 
 /**
- * Returns the shared Redis connection for this script.
+ * Returns the shared Redis connection for this server process.
  * 1. Read and validate the connection URL when first needed.
  * 2. Connect once and clear the cached connection if it fails.
  */
-async function getRedis() {
+export async function getRedis() {
   if (!connection) {
     // STEP 1: Validate the URL and require TLS in production.
     const url = process.env.REDIS_URL;
