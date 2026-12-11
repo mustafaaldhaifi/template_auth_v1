@@ -2,7 +2,7 @@ import { randomBytes, randomUUID } from "node:crypto";
 import { decrypt, encrypt } from "./crypto";
 import {
   read_all_signin_keys,
-  RedisWriteMonthly,
+  write,
 } from "./redis";
 
 /**
@@ -38,7 +38,7 @@ async function createSigningKeyForMonth(
     JSON.stringify(encrypt(signingKey)),
     "utf8",
   ).toString("base64");
-  const id = await RedisWriteMonthly(
+  const id = await write(
     monthId,
     `${monthId}_${randomUUID()}`,
     encoded,

@@ -7,7 +7,7 @@ const signingKeyName = (id: string) => `signing_keys:${id}`;
  * 1. Recheck the month inside Redis to prevent concurrent duplicates.
  * 2. Store the encrypted value under the supplied identifier.
  */
-export async function RedisWriteMonthly(
+export async function write(
   month: string,
   id: string,
   value: string,
