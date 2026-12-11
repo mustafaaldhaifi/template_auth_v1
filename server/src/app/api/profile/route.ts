@@ -1,10 +1,12 @@
 import type { NextRequest } from "next/server";
+import { checkJWT } from "../../../../lib/jwt/jwtms";
 
 /**
  * Reads the bearer JWT and installation details from a profile request.
  * 1. Require the Authorization bearer header.
  * 2. Require platform_id to be 1, 2, or 3.
  * 3. Read installation_id from the cookie for 3, or the body for 1 and 2.
+ * 4. Verify the JWT before responding.
  */
 export async function POST(request: NextRequest): Promise<Response> {
   // STEP 1: Require the bearer token header.
@@ -39,5 +41,11 @@ export async function POST(request: NextRequest): Promise<Response> {
     return Response.json({ error: "installation_id is required" }, { status: 400 });
   }
 
-  return Response.json({});
+  // STEP 4: Reject tokens with an invalid signature, lifetime, or installation ID.
+  const user_id = await checkJWT(bearer[1], installation_id);
+  if (user_id === null) {
+    return Response.json({ error: "Invalid or expired JWT" }, { status: 401 });
+  }
+
+  return Response.json({ user_id });
 }
