@@ -1,12 +1,6 @@
 // import { randomBytes, randomUUID } from "node:crypto";
 // import { decrypt, encrypt } from "./crypto.ts";
 // import { RedisREAD, RedisWrite, read_all_signin_keys } from "./redis.ts";
-// import { SignJWT } from "jose";
-import { add_signin_key } from "./kms";
-
-
-await add_signin_key();
-
 
 
 // /**

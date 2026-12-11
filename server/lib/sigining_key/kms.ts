@@ -1,7 +1,6 @@
 import { randomBytes, randomUUID } from "node:crypto";
 import { decrypt, encrypt } from "./crypto";
 import {
-  checkSigningKeyMonth,
   read_all_signin_keys,
   RedisWriteMonthly,
 } from "./redis";
@@ -34,11 +33,6 @@ function decryptSigningKey(value: string): string {
 async function createSigningKeyForMonth(
   monthId: string,
 ): Promise<string | undefined> {
-  // STEP 1: Check the existing monthly keys.
-  const monthExists = await checkSigningKeyMonth(monthId);
-  if (monthExists) return;
-
-  // STEP 2: Encrypt and store the new key without replacing a concurrent write.
   const signingKey = randomBytes(32).toString("hex");
   const encoded = Buffer.from(
     JSON.stringify(encrypt(signingKey)),
@@ -53,43 +47,20 @@ async function createSigningKeyForMonth(
 }
 
 /**
- * Creates a signing key for the selected month.
- * 1. Select the current month or the next month in the final hour.
- * 2. Identify the selected month and create its key if missing.
- */
-export async function add_signin_key() {
-  // STEP 1: Select the month and calculate its Unix timestamps.
-  const currentDate = new Date();
-  const year = currentDate.getUTCFullYear();
-  const month = currentDate.getUTCMonth();
-  const nextMonthStart = Date.UTC(year, month + 1, 1);
-  const keyMonth =
-    nextMonthStart - currentDate.getTime() <= 60 * 60 * 1000
-      ? month + 1
-      : month;
-
-  // STEP 2: Identify the selected month.
-  const monthId = new Date(Date.UTC(year, keyMonth, 1))
-    .toISOString()
-    .slice(0, 7);
-  return createSigningKeyForMonth(monthId);
-}
-
-/**
- * Retrieves a signing key by UUID or for the current UTC month.
- * 1. Read or create the current month's key when no ID is supplied.
- * 2. Otherwise, validate the ID and decrypt its stored key.
+ * Retrieves the current UTC month's signing key.
+ * 1. Return its stored key when present.
+ * 2. Create it if absent, or read the key created by a concurrent request.
  */
 export async function get_signin_key(): Promise<string> {
+  // STEP 1: Read the current month's existing key.
   const month = new Date().toISOString().slice(0, 7);
   const existing = await get_signin_key_by_date(month);
   if (existing !== null) return existing;
 
-  await createSigningKeyForMonth(month);
-  const created = await get_signin_key_by_date(month);
-  if (created === null)
-    throw new Error(`Signing key for ${month} was not created.`);
-  return created;
+  // STEP 2: Return the new key, or read a concurrent request's key.
+  const created = await createSigningKeyForMonth(month);
+  if (created !== undefined) return created;
+  throw new Error(`Signing key for ${month} was not created.`);
 }
 
 /**
@@ -97,14 +68,14 @@ export async function get_signin_key(): Promise<string> {
  * 1. Validate the month and find its identifier.
  * 2. Decrypt the value already fetched from Redis.
  */
-async function get_signin_key_by_date(
-  month: string,
-): Promise<string | null> {
+async function get_signin_key_by_date(month: string): Promise<string | null> {
   // STEP 1: Find exactly one key for the requested month.
   if (!/^\d{4}-(0[1-9]|1[0-2])$/.test(month)) {
     throw new Error("Date must be in YYYY-MM format.");
   }
   const keys = await read_all_signin_keys();
+  console.log(keys);
+
   const ids = Object.keys(keys).filter((id) => id.startsWith(`${month}_`));
   if (ids.length === 0) return null;
   if (ids.length > 1)

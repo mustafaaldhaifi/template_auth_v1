@@ -6,40 +6,28 @@ let connection: Promise<ReturnType<typeof createRedisClient>> | undefined;
 const signingKeyName = (id: string) => `signing_keys:${id}`;
 
 /**
- * Checks whether the month already has a signing key.
- * 1. Scan signing key identifiers.
- * 2. Return whether the month has a key.
- */
-export async function checkSigningKeyMonth(month: string): Promise<boolean> {
-  // STEP 1: Read the stored signing key identifiers.
-  const keys = await read_all_signin_keys();
-  let monthExists = false;
-  for (const key of Object.keys(keys)) {
-    const match = /^(\d{4}-\d{2})_[0-9a-f-]{36}$/i.exec(key);
-    if (!match) continue;
-    if (match[1] === month) monthExists = true;
-  }
-
-  // STEP 2: Return the month status.
-  return monthExists;
-}
-
-/**
  * Stores a new monthly signing key with a UUID.
  * 1. Recheck the month inside Redis to prevent concurrent duplicates.
  * 2. Store the encrypted value under the supplied identifier.
  */
-export async function RedisWriteMonthly(month: string, id: string, value: string): Promise<string | null> {
+export async function RedisWriteMonthly(
+  month: string,
+  id: string,
+  value: string,
+): Promise<string | null> {
   const client = await getRedis();
   // STEP 1: Keep the final duplicate check in the atomic operation.
-  const result = await client.eval(`
+  const result = await client.eval(
+    `
     if #redis.call('KEYS', ARGV[1] .. '_*') > 0 then return false end
     if redis.call('SET', KEYS[1], ARGV[2], 'NX') then return ARGV[3] end
     return false
-  `, {
-    keys: [signingKeyName(id)],
-    arguments: [signingKeyName(month), value, id],
-  });
+  `,
+    {
+      keys: [signingKeyName(id)],
+      arguments: [signingKeyName(month), value, id],
+    },
+  );
   return result === null || result === false ? null : String(result);
 }
 
@@ -80,8 +68,6 @@ async function getRedis() {
   return connection;
 }
 
-
-
 export async function RedisWrite(key: string, value: string) {
   const client = await getRedis();
   try {
@@ -113,12 +99,17 @@ export async function read_all_signin_keys(): Promise<Record<string, string>> {
     MATCH: `${prefix}????-??_*`,
     COUNT: 100,
   })) {
-    for (const key of keys) {
-      const value = await client.get(key);
+    if (keys.length === 0) continue;
+
+    const results = await client.mGet(keys);
+
+    keys.forEach((key, index) => {
+      const value = results[index];
+
       if (value !== null) {
         values[key.slice(prefix.length)] = value;
       }
-    }
+    });
   }
 
   return values;
