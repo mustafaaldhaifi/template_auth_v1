@@ -26,15 +26,19 @@ export async function createJWT(user_id: string, iid: string): Promise<string> {
 }
 
 /**
- * Returns the user ID from a JWT valid for its signing key and installation.
- * 1. Parse the token and validate its header, claims, and lifetime.
- * 2. Load the key selected by kid and compare the HS256 signature.
+ * Returns the user ID or the reason a JWT was rejected.
+ * 1. Parse and validate the token structure.
+ * 2. Verify the HS256 signature before checking expiration and installation.
  */
-export async function checkJWT(token: string, installation_id: string): Promise<string | null> {
-  // STEP 1: Reject malformed tokens and invalid or expired claims.
+export async function checkJWT(
+  token: string,
+  installation_id: string,
+): Promise<{ user_id: string; error: null } | { user_id: null; error: "invalid" | "expired" | "installation_mismatch" }> {
+  const invalid = { user_id: null, error: "invalid" } as const;
+  // STEP 1: Reject malformed tokens and unsupported claims.
   const parts = token.split(".");
   if (parts.length !== 3 || parts.some((part) => !/^[A-Za-z0-9_-]+$/.test(part))) {
-    return null;
+    return invalid;
   }
 
   let header: Record<string, unknown>;
@@ -44,38 +48,46 @@ export async function checkJWT(token: string, installation_id: string): Promise<
     const decodedClaims = JSON.parse(Buffer.from(parts[1], "base64url").toString("utf8"));
     if (!decodedHeader || typeof decodedHeader !== "object" || Array.isArray(decodedHeader) ||
         !decodedClaims || typeof decodedClaims !== "object" || Array.isArray(decodedClaims)) {
-      return null;
+      return invalid;
     }
     header = decodedHeader;
     claims = decodedClaims;
   } catch {
-    return null;
+    return invalid;
   }
 
   const now = Math.floor(Date.now() / 1000);
   if (header.alg !== "HS256" || header.typ !== "JWT" ||
       typeof header.kid !== "string" ||
       !/^[0-9a-f]{8}(?:-[0-9a-f]{4}){3}-[0-9a-f]{12}$/i.test(header.kid) ||
-      header.iid !== installation_id ||
+      typeof header.iid !== "string" ||
       typeof claims.sub !== "string" || claims.sub.length === 0 ||
       !Number.isSafeInteger(claims.iat) || !Number.isSafeInteger(claims.exp) ||
-      (claims.iat as number) > now || (claims.exp as number) <= now ||
       (claims.exp as number) <= (claims.iat as number)) {
-    return null;
+    return invalid;
   }
 
-  // STEP 2: Verify the signature with the key identified by kid.
+  // STEP 2: Verify the signature before returning a specific failure reason.
   let signingKey: string;
   try {
     signingKey = await get_signin_key_by_uuid(header.kid as string);
   } catch {
-    return null;
+    return invalid;
   }
   const supplied = Buffer.from(parts[2], "base64url");
   const expected = createHmac("sha256", Buffer.from(signingKey, "hex"))
     .update(`${parts[0]}.${parts[1]}`)
     .digest();
-  return supplied.length === expected.length && timingSafeEqual(supplied, expected)
-    ? claims.sub as string
-    : null;
+  if (supplied.length !== expected.length || !timingSafeEqual(supplied, expected)) {
+    return invalid;
+  }
+   if (header.iid !== installation_id) {
+    return { user_id: null, error: "installation_mismatch" };
+  }
+  if ((claims.exp as number) <= now) {
+    return { user_id: null, error: "expired" };
+  }
+  if ((claims.iat as number) > now) return invalid;
+ 
+  return { user_id: claims.sub as string, error: null };
 }

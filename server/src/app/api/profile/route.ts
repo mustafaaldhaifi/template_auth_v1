@@ -42,10 +42,15 @@ export async function POST(request: NextRequest): Promise<Response> {
   }
 
   // STEP 4: Reject tokens with an invalid signature, lifetime, or installation ID.
-  const user_id = await checkJWT(bearer[1], installation_id);
-  if (user_id === null) {
-    return Response.json({ error: "Invalid or expired JWT" }, { status: 401 });
+  const result = await checkJWT(bearer[1], installation_id);
+  if (result.error !== null) {
+    const message = result.error === "expired"
+      ? "JWT has expired"
+      : result.error === "installation_mismatch"
+        ? "JWT installation_id does not match"
+        : "Invalid JWT";
+    return Response.json({ error: message }, { status: 401 });
   }
 
-  return Response.json({ user_id });
+  return Response.json({ user_id: result.user_id });
 }
