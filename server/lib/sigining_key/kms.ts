@@ -5,6 +5,8 @@ import {
   write,
 } from "./redis";
 
+let signing_key:Record<string, string> | null = null
+
 /**
  * Decodes and validates a stored signing key.
  * 1. Decode the encrypted Redis value and decrypt it.
@@ -52,6 +54,11 @@ async function createSigningKeyForMonth(
  * 2. Create it if absent, or read the key created by a concurrent request.
  */
 export async function get_signin_key(): Promise<string> {
+  // STEP 1: Read the current month's existing key.
+  if (signing_key !== null) {
+    
+  }
+
   // STEP 1: Read the current month's existing key.
   const month = new Date().toISOString().slice(0, 7);
   const existing = await get_signin_key_by_date(month);
