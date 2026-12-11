@@ -7,6 +7,26 @@ import {
 } from "./redis";
 
 /**
+ * Decodes and validates a stored signing key.
+ * 1. Decode the encrypted Redis value and decrypt it.
+ * 2. Support the current hex format and older JSON values.
+ */
+function decryptSigningKey(value: string): string {
+  // STEP 1: Decode and decrypt the stored value.
+  const encrypted = JSON.parse(Buffer.from(value, "base64").toString("utf8"));
+  const plaintext = decrypt(encrypted);
+
+  // STEP 2: Extract and validate the hex signing key.
+  const signingKey = /^[0-9a-f]{64}$/i.test(plaintext)
+    ? plaintext
+    : (JSON.parse(plaintext) as { JWT_KEY: string }).JWT_KEY;
+  if (typeof signingKey !== "string" || !/^[0-9a-f]{64}$/i.test(signingKey)) {
+    throw new Error("Stored signing key is invalid.");
+  }
+  return signingKey;
+}
+
+/**
  * Creates a signing key for a UTC month if none exists.
  * 1. Check whether the month already has a key.
  * 2. Encrypt and atomically store a new key when absent.
@@ -77,7 +97,7 @@ export async function get_signin_key(): Promise<string> {
  * 1. Validate the month and find its identifier.
  * 2. Decrypt the value already fetched from Redis.
  */
-export async function get_signin_key_by_date(
+async function get_signin_key_by_date(
   month: string,
 ): Promise<string | null> {
   // STEP 1: Find exactly one key for the requested month.
@@ -91,15 +111,7 @@ export async function get_signin_key_by_date(
     throw new Error(`More than one signing key exists for ${month}.`);
 
   // STEP 2: Decode the matching value without fetching it again.
-  const encrypted = JSON.parse(Buffer.from(keys[ids[0]], "base64").toString("utf8"));
-  const plaintext = decrypt(encrypted);
-  const signingKey = /^[0-9a-f]{64}$/i.test(plaintext)
-    ? plaintext
-    : (JSON.parse(plaintext) as { JWT_KEY: string }).JWT_KEY;
-  if (typeof signingKey !== "string" || !/^[0-9a-f]{64}$/i.test(signingKey)) {
-    throw new Error("Stored signing key is invalid.");
-  }
-  return signingKey;
+  return decryptSigningKey(keys[ids[0]]);
 }
 
 /**
@@ -126,13 +138,5 @@ export async function get_signin_key_by_uuid(uuid: string): Promise<string> {
     throw new Error(`Signing key UUID ${uuid} is not unique.`);
 
   // STEP 2: Decode the matching value without fetching it again.
-  const encrypted = JSON.parse(Buffer.from(keys[ids[0]], "base64").toString("utf8"));
-  const plaintext = decrypt(encrypted);
-  const signingKey = /^[0-9a-f]{64}$/i.test(plaintext)
-    ? plaintext
-    : (JSON.parse(plaintext) as { JWT_KEY: string }).JWT_KEY;
-  if (typeof signingKey !== "string" || !/^[0-9a-f]{64}$/i.test(signingKey)) {
-    throw new Error("Stored signing key is invalid.");
-  }
-  return signingKey;
+  return decryptSigningKey(keys[ids[0]]);
 }

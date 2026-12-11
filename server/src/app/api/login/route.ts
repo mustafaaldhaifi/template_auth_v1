@@ -1,7 +1,9 @@
 import { add_signin_key, get_signin_key, get_signin_key_by_uuid } from "../../../../jwt/kms";
 
 export async function POST(): Promise<Response> {
-  const JWT_KEY = await get_signin_key_by_uuid('89d5ac22-00bc-4c83-b240-232f60e583ca');
+  // const JWT_KEY = await get_signin_key_by_uuid('89d5ac22-00bc-4c83-b240-232f60e583ca');
+  const JWT_KEY = await get_signin_key();
+
   // const signin_key = await get_signin_key(1);
   // if (!signin_key) {
   //   return Response.json({ error: "Signing key not found" }, { status: 404 });
