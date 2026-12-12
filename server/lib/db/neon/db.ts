@@ -1,4 +1,4 @@
-import { randomUUID } from "node:crypto";
+import { randomUUID, scrypt, timingSafeEqual } from "node:crypto";
 import { neon } from "@neondatabase/serverless";
 
 /**
@@ -28,6 +28,59 @@ export async function getUsers() {
 
   // STEP 2: Read the users table.
   return sql`SELECT id, first_name, last_name, created_at FROM users`;
+}
+
+/**
+ * Finds a user by email and verifies the supplied password.
+ * 1. Read the user and stored password hash through their user ID.
+ * 2. Derive and compare the password hash.
+ * 3. Return public user data only when the password matches.
+ */
+export async function getUser(email: string, password: string) {
+  // STEP 1: Find the user and password hash for this email.
+  const sql = getDb();
+  const rows = await sql`
+    SELECT u.id, u.first_name, u.last_name, u.created_at,
+           e.email, p.password_hash
+    FROM users AS u
+    JOIN user_emails AS e ON e.user_id = u.id
+    JOIN user_passwords AS p ON p.user_id = u.id
+    WHERE e.email = ${email}
+    LIMIT 1
+  `;
+  const user = rows[0] as {
+    id: string;
+    first_name: string;
+    last_name: string;
+    created_at: Date;
+    email: string;
+    password_hash: string;
+  } | undefined;
+  if (!user) return null;
+
+  // STEP 2: Verify the stored scrypt hash with a constant-time comparison.
+  const match = /^scrypt\$16384\$8\$1\$([A-Za-z0-9_-]{22})\$([A-Za-z0-9_-]{86})$/.exec(
+    user.password_hash,
+  );
+  if (!match) throw new Error("Unsupported password hash format.");
+  const salt = Buffer.from(match[1], "base64url");
+  const expectedHash = Buffer.from(match[2], "base64url");
+  const actualHash = await new Promise<Buffer>((resolve, reject) => {
+    scrypt(password, salt, expectedHash.length, { N: 16384, r: 8, p: 1 }, (error, derivedKey) => {
+      if (error) reject(error);
+      else resolve(derivedKey);
+    });
+  });
+  if (!timingSafeEqual(actualHash, expectedHash)) return null;
+
+  // STEP 3: Return user data without the password hash.
+  return {
+    id: user.id,
+    first_name: user.first_name,
+    last_name: user.last_name,
+    email: user.email,
+    created_at: user.created_at,
+  };
 }
 
 /**
