@@ -8,6 +8,7 @@ import nodemailer from "nodemailer";
 import { hashValue } from "../crypto/cryptoms";
 import { emailExists, getDb } from "../db/neon/db";
 import { getRedis } from "../redis/redis-client";
+import { SentCodes_T_MS } from "./database/sent_codes";
 
 const secret = () => {
   if (!process.env.PASSWORD_RESET_CODE_SECRET)
@@ -56,10 +57,14 @@ export async function saveSentCode(
   const id = randomUUID();
 
   // STEP 2: Store only the hash, never the plain code.
-  await getDb()`INSERT INTO sent_codes (id, hash_code, expire_after, identifier, device_id, type, payload)
-    VALUES (${id}, ${codeHash(code)}, (now() AT TIME ZONE 'UTC') + interval '5 minutes',
-            ${key}, ${deviceId}, ${type}, ${JSON.stringify(payload ?? null)}::json)`;
-  return id;
+  return SentCodes_T_MS.insert({
+    id,
+    hash_code: codeHash(code),
+    identifier: key,
+    device_id: deviceId,
+    type,
+    payload,
+  });
 }
 
 /** Returns a sent code when its ID, identifier, payload fields, type, and device match. */
@@ -78,23 +83,7 @@ export async function get_sent_code(
   used: boolean;
 } | null> {
   const key = type === "signup" ? identifier.trim().toLowerCase() : identifier.trim();
-  const [row] = await getDb()`SELECT id, identifier, payload, type,
-      expire_after AT TIME ZONE 'UTC' AS expire_after, used
-    FROM sent_codes WHERE id = ${id} AND identifier = ${key} AND device_id = ${device_id}
-      AND payload::jsonb @> ${JSON.stringify(payload)}::jsonb AND type = ${type}
-    LIMIT 1`;
-  return (
-    (row as
-      | {
-          id: string;
-          identifier: string;
-          payload: Record<string, unknown> | null;
-          type: string;
-          expire_after: Date | string;
-          used: boolean;
-        }
-      | undefined) ?? null
-  );
+  return SentCodes_T_MS.read({ id, identifier: key, payload, type, device_id });
 }
 
 /** Replaces a sent code's hash and expiry using its ID. */
@@ -102,12 +91,7 @@ export async function renewSentCode(
   id: string,
   code: string,
 ): Promise<boolean> {
-  const [updated] = await getDb()`UPDATE sent_codes
-    SET hash_code = ${codeHash(code)}, expire_after = (now() AT TIME ZONE 'UTC') + interval '5 minutes',
-        updated_at = now() AT TIME ZONE 'UTC'
-    WHERE id = ${id}
-    RETURNING id`;
-  return updated !== undefined;
+  return SentCodes_T_MS.update(id, codeHash(code));
 }
 
 /** Expires a code whose email could not be delivered so it can be retried. */

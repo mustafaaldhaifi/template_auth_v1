@@ -20,7 +20,7 @@ export const sentCodes = pgTable("sent_codes", {
 
 export type SentCodeRow = typeof sentCodes.$inferSelect;
 
-export class SentCodes {
+export class SentCodes_T_MS {
   /** Inserts a sent code with a five-minute expiry and returns its ID. */
   static async insert(input: {
     id: string;
