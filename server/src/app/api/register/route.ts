@@ -3,6 +3,7 @@ import { validateCredentials } from "../../../../lib/auth/read-credentials";
 import { getSignupDeviceId, startSignup } from "../../../../lib/auth/signup";
 import { send_email } from "../../../../lib/auth/email/emai_ms";
 import { randomInt } from "crypto";
+import { emailExists } from "../../../../lib/db/neon/db";
 
 /**
  * Starts signup by sending a verification code.
@@ -11,12 +12,13 @@ import { randomInt } from "crypto";
  * 3. Send a code and return its identifier.
  */
 export async function POST(request: NextRequest): Promise<Response> {
-   const code = randomInt(0, 1_000_000).toString().padStart(6, "0");
-  await send_email(
-    "mustafaaldhaifi@gmail.com",
-    "te",
-    `رمز التحقق: ${code}\nصالح لمدة 5 دقائق.`,
-  );
+  const code = randomInt(0, 1_000_000).toString().padStart(6, "0");
+  const email = "mustafaaldhaifi@gmail.com";
+  const emailFound = await emailExists(email);
+
+  if (emailFound === false) {
+    await send_email(email, "te", `رمز التحقق: ${code}\nصالح لمدة 5 دقائق.`);
+  }
   // // STEP 1: Parse the request and bind it to a known device.
   // let parsed: unknown;
   // try { parsed = await request.json(); }

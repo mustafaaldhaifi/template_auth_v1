@@ -31,6 +31,12 @@ export async function getUsers() {
   return sql`SELECT id, first_name, last_name, created_at FROM users`;
 }
 
+/** Returns whether an email already exists in user_emails. */
+export async function emailExists(email: string): Promise<boolean> {
+  const [row] = await getDb()`SELECT EXISTS(SELECT 1 FROM user_emails WHERE email = ${email}) AS found`;
+  return (row as { found: boolean }).found;
+}
+
 /**
  * Finds a user by email and verifies the supplied password.
  * 1. Read the user and stored password hash through their user ID.

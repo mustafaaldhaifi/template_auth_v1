@@ -1,7 +1,7 @@
 import { createHmac, randomInt, randomUUID } from "node:crypto";
 import nodemailer from "nodemailer";
 import { hashValue } from "../crypto/cryptoms";
-import { getDb } from "../db/neon/db";
+import { emailExists, getDb } from "../db/neon/db";
 import { getRedis } from "../redis/redis-client";
 
 const secret = () => {
@@ -33,7 +33,7 @@ export async function getSignupDeviceId(platform: unknown, installation: unknown
 export async function startSignup(firstName: string, lastName: string, email: string, password: string, deviceId: number) {
   // STEP 1: Check account existence and limit resend frequency.
   const sql = getDb();
-  if ((await sql`SELECT 1 FROM user_emails WHERE email = ${email} LIMIT 1`).length) return { status: "exists" } as const;
+  if (await emailExists(email)) return { status: "exists" } as const;
   const redis = await getRedis();
   const cooldown = `signup:send:${createHmac("sha256", secret()).update(email).digest("hex")}`;
   if (!await redis.set(cooldown, "1", { NX: true, EX: 60 })) return { status: "rate_limited" } as const;
