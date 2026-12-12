@@ -12,15 +12,19 @@ import { addDevice, emailExists } from "../../../../lib/db/neon/db";
 import { hashValue } from "../../../../lib/crypto/cryptoms";
 import { readRequestFields } from "../../../../lib/auth/read-request-fields";
 
+/** Reads and validates required registration fields. */
 function readRegisterValues(request: NextRequest) {
   return readRequestFields(request, {
-    installation_id: "string",
+    installation_id: { type: "uuid" },
     platform_id: "platform",
-    first_name: "string",
-    last_name: "string",
-    password: "string",
-    device_detail: { name: "string", os_version: "string" },
-    email: "email",
+    first_name: { type: "string", maxLength: 80 },
+    last_name: { type: "string", maxLength: 80 },
+    password: { type: "string", minLength: 8, maxLength: 128 },
+    device_detail: {
+      name: { type: "string", maxLength: 100 },
+      os_version: { type: "string", maxLength: 50 },
+    },
+    email: { type: "email", maxLength: 254 },
   });
 }
 

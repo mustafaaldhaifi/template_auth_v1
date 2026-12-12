@@ -1,18 +1,18 @@
-type PrimitiveRule = "string" | "email" | "optionalString" | "integer" | "platform";
-type TextRule = { type: "string" | "email" | "optionalString"; required?: boolean; length?: number; minLength?: number; maxLength?: number };
+type PrimitiveRule = "string" | "email" | "uuid" | "optionalString" | "integer" | "platform";
+type TextRule = { type: "string" | "email" | "uuid" | "optionalString"; required?: boolean; length?: number; minLength?: number; maxLength?: number };
 type NumberRule = { type: "integer" | "platform"; required?: boolean };
 type ObjectRule = { type: "object"; fields: NestedFields; required?: boolean };
 type ConfigRule = TextRule | NumberRule | ObjectRule;
 type FieldRule = PrimitiveRule | ConfigRule | NestedFields;
 interface NestedFields { [key: string]: FieldRule }
-type PrimitiveValue<T extends PrimitiveRule> = T extends "string" | "email" ? string : T extends "optionalString" ? string | undefined : T extends "platform" ? 1 | 2 | 3 : number;
+type PrimitiveValue<T extends PrimitiveRule> = T extends "string" | "email" | "uuid" ? string : T extends "optionalString" ? string | undefined : T extends "platform" ? 1 | 2 | 3 : number;
 type ConfigValue<T extends ConfigRule> = T extends ObjectRule ? FieldValues<T["fields"]> : T extends { type: infer K extends PrimitiveRule } ? PrimitiveValue<K> : never;
 type FieldValue<T extends FieldRule> = T extends ConfigRule ? ConfigValue<T> | (T extends { required: false } ? undefined : never) : T extends NestedFields ? FieldValues<T> : T extends PrimitiveRule ? PrimitiveValue<T> : never;
 type FieldValues<T extends Record<string, FieldRule>> = { [K in keyof T]: FieldValue<T[K]> };
 
 function isConfigRule(rule: FieldRule): rule is ConfigRule {
   return typeof rule === "object" && "type" in rule &&
-    (rule.type === "string" || rule.type === "email" || rule.type === "optionalString" ||
+    (rule.type === "string" || rule.type === "email" || rule.type === "uuid" || rule.type === "optionalString" ||
       rule.type === "integer" || rule.type === "platform" || rule.type === "object");
 }
 
@@ -42,11 +42,12 @@ function validateFields(body: unknown, fields: Record<string, FieldRule>, path =
       values[name] = nested;
     } else {
       const kind = config?.type ?? rule;
-      const textRule = config && (config.type === "string" || config.type === "email" || config.type === "optionalString") ? config : null;
+      const textRule = config && (config.type === "string" || config.type === "email" || config.type === "uuid" || config.type === "optionalString") ? config : null;
       if (kind === "optionalString" && value === undefined) values[name] = undefined;
-      else if ((kind === "string" || kind === "optionalString" || kind === "email") &&
+      else if ((kind === "string" || kind === "optionalString" || kind === "email" || kind === "uuid") &&
         typeof value === "string" && value.trim() &&
         (kind !== "email" || /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(value)) &&
+        (kind !== "uuid" || /^[0-9a-f]{8}(?:-[0-9a-f]{4}){3}-[0-9a-f]{12}$/i.test(value)) &&
         (!textRule || ((textRule.length === undefined || value.length === textRule.length) &&
           (textRule.minLength === undefined || value.length >= textRule.minLength) &&
           (textRule.maxLength === undefined || value.length <= textRule.maxLength)))) values[name] = value;
