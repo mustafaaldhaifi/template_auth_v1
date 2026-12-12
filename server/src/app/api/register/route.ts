@@ -8,7 +8,7 @@ import {
 } from "../../../../lib/auth/signup";
 import { send_email } from "../../../../lib/auth/email/emai_ms";
 import { randomInt } from "crypto";
-import { emailExists } from "../../../../lib/db/neon/db";
+import { addDevice, emailExists } from "../../../../lib/db/neon/db";
 import { hashValue } from "../../../../lib/crypto/cryptoms";
 
 /**
@@ -28,9 +28,10 @@ export async function POST(request: NextRequest): Promise<Response> {
   const emailFound = await emailExists(email);
 
   if (emailFound === false) {
-    const deviceId = await getSignupDeviceId(installation_id);
+    let deviceId = await getSignupDeviceId(installation_id);
     if (!deviceId) {
-
+      deviceId = await addDevice(installation_id,3,'10');
+      
     }
   
     // STEP 2: Skip another email while the latest code remains valid.

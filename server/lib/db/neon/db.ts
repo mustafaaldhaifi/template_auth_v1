@@ -38,6 +38,16 @@ export async function emailExists(email: string): Promise<boolean> {
 }
 
 /**
+ * Adds a device and returns its database-generated ID.
+ */
+export async function addDevice(installationId: string, platformId: number, osVersion?: string, model?: string) {
+  const [device] = await getDb()`INSERT INTO devices (intallation_id, platform_id, os_version, model)
+    VALUES (${installationId}, ${platformId}, ${osVersion ?? null}, ${model ?? null})
+    RETURNING id`;
+  return device.id;
+}
+
+/**
  * Finds a user by email and verifies the supplied password.
  * 1. Read the user and stored password hash through their user ID.
  * 2. Derive and compare the password hash.
