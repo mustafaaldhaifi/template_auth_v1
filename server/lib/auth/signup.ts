@@ -26,6 +26,26 @@ export async function getSignupDeviceId(platform: unknown, installation: unknown
 }
 
 /**
+ * Saves a sent code with a five-minute expiry and returns its UUID.
+ * 1. Validate and normalize the lookup values.
+ * 2. Store the keyed code hash and optional payload.
+ */
+export async function saveSentCode(identifier: string, deviceId: number, type: string, code: string, payload?: Record<string, unknown>): Promise<string> {
+  // STEP 1: Require values that can be checked by isSentCodeValid.
+  if (!identifier.trim() || !type.trim() || !/^\d{6}$/.test(code) ||
+      !Number.isSafeInteger(deviceId) || deviceId < 1 || deviceId > 2147483647)
+    throw new Error("Invalid sent code details.");
+  const key = type === "signup" ? identifier.trim().toLowerCase() : identifier.trim();
+  const id = randomUUID();
+
+  // STEP 2: Store only the hash, never the plain code.
+  await getDb()`INSERT INTO sent_codes (id, hash_code, expire_after, identifier, device_id, type, payload)
+    VALUES (${id}, ${codeHash(id, key, code, type)}, (now() AT TIME ZONE 'UTC') + interval '5 minutes',
+            ${key}, ${deviceId}, ${type}, ${JSON.stringify(payload ?? null)}::json)`;
+  return id;
+}
+
+/**
  * Creates and emails a short-lived signup code without creating the user.
  * 1. Reject existing accounts and throttle new code requests.
  * 2. Save only hashes and pending user data, then send the code by SMTP.
@@ -39,14 +59,11 @@ export async function startSignup(firstName: string, lastName: string, email: st
   if (!await redis.set(cooldown, "1", { NX: true, EX: 60 })) return { status: "rate_limited" } as const;
 
   // STEP 2: Persist the pending signup and deliver its one-time code.
-  const id = randomUUID();
   const code = randomInt(0, 1_000_000).toString().padStart(6, "0");
-  const payload = JSON.stringify({ first_name: firstName, last_name: lastName, password_hash: await hashValue(password) });
+  const payload = { first_name: firstName, last_name: lastName, password_hash: await hashValue(password) };
   const { SMTP_HOST, SMTP_PORT, SMTP_USER, SMTP_PASS, SMTP_FROM } = process.env;
   if (!SMTP_HOST || !SMTP_PORT || !SMTP_USER || !SMTP_PASS || !SMTP_FROM) throw new Error("SMTP is not configured.");
-  await sql`INSERT INTO sent_codes (id, hash_code, expire_after, identifier, device_id, type, payload)
-    VALUES (${id}, ${codeHash(id, email, code)}, (now() AT TIME ZONE 'UTC') + interval '5 minutes',
-            ${email}, ${deviceId}, 'signup', ${payload}::json)`;
+  const id = await saveSentCode(email, deviceId, "signup", code, payload);
   try {
     await nodemailer.createTransport({ host: SMTP_HOST, port: Number(SMTP_PORT), secure: Number(SMTP_PORT) === 465,
       requireTLS: Number(SMTP_PORT) !== 465, auth: { user: SMTP_USER, pass: SMTP_PASS } })

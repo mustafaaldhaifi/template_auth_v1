@@ -3,11 +3,13 @@ import { validateCredentials } from "../../../../lib/auth/read-credentials";
 import {
   getSignupDeviceId,
   isSentCodeValid,
+  saveSentCode,
   startSignup,
 } from "../../../../lib/auth/signup";
 import { send_email } from "../../../../lib/auth/email/emai_ms";
 import { randomInt } from "crypto";
 import { emailExists } from "../../../../lib/db/neon/db";
+import { hashValue } from "../../../../lib/crypto/cryptoms";
 
 /**
  * Runs the current email-delivery check for an unregistered address.
@@ -18,15 +20,31 @@ export async function POST(request: NextRequest): Promise<Response> {
   // STEP 1: Check the email and locate the test device.
   const installation_id = "410a74ad-f245-42ae-98e5-1a96e87950fc";
   const code = randomInt(0, 1_000_000).toString().padStart(6, "0");
-  const email = "mustafaaldhaifi@gmail.com";
+  const email = "mustafaaldhaifi1@gmail.com";
+  const first_name = "MO";
+  const last_name = "ALD";
+  const password = await hashValue("123456");
+
   const emailFound = await emailExists(email);
 
   if (emailFound === false) {
     const deviceId = await getSignupDeviceId(3, installation_id);
-    if (!deviceId) return Response.json({ error: "Registered device required" }, { status: 400 });
+    if (!deviceId) {
+    }
+    return Response.json(
+      { error: "Registered device required" },
+      { status: 400 },
+    );
     // STEP 2: Skip another email while the latest code remains valid.
     const codeValid = await isSentCodeValid(email, deviceId, "signup");
-    if (!codeValid) await send_email(email, "te", `رمز التحقق: ${code}\nصالح لمدة 5 دقائق.`);
+    if (!codeValid) {
+      saveSentCode(email, deviceId, "signup", code, {
+        first_name,
+        last_name,
+        password,
+      });
+      await send_email(email, "te", `رمز التحقق: ${code}\nصالح لمدة 5 دقائق.`);
+    }
   }
   // // STEP 1: Parse the request and bind it to a known device.
   // let parsed: unknown;
