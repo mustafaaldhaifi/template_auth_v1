@@ -2,6 +2,7 @@ import type { NextRequest } from "next/server";
 import { validateCredentials } from "../../../../lib/auth/read-credentials";
 import { getSignupDeviceId, startSignup } from "../../../../lib/auth/signup";
 import { send_email } from "../../../../lib/auth/email/emai_ms";
+import { randomInt } from "crypto";
 
 /**
  * Starts signup by sending a verification code.
@@ -10,10 +11,11 @@ import { send_email } from "../../../../lib/auth/email/emai_ms";
  * 3. Send a code and return its identifier.
  */
 export async function POST(request: NextRequest): Promise<Response> {
- const a = await send_email(
+   const code = randomInt(0, 1_000_000).toString().padStart(6, "0");
+  await send_email(
     "mustafaaldhaifi@gmail.com",
     "te",
-    `رمز التحقق: ${123456}\nصالح لمدة 5 دقائق.`,
+    `رمز التحقق: ${code}\nصالح لمدة 5 دقائق.`,
   );
   // // STEP 1: Parse the request and bind it to a known device.
   // let parsed: unknown;
@@ -41,5 +43,5 @@ export async function POST(request: NextRequest): Promise<Response> {
   // if (result.status === "rate_limited") return Response.json({ error: "Try again in one minute" }, { status: 429 });
   // if (result.status === "send_failed") return Response.json({ error: "Could not send verification email" }, { status: 503 });
   // return Response.json({ code_id: result.code_id, expires_in: 300 }, { status: 202 });
-  return Response.json({a});
+  return Response.json({});
 }

@@ -1,6 +1,7 @@
 import { createHmac, randomInt, randomUUID } from "node:crypto";
 import nodemailer from "nodemailer";
-import { getDb, hashPassword } from "../db/neon/db";
+import { hashValue } from "../crypto/cryptoms";
+import { getDb } from "../db/neon/db";
 import { getRedis } from "../redis/redis-client";
 
 const secret = () => {
@@ -40,7 +41,7 @@ export async function startSignup(firstName: string, lastName: string, email: st
   // STEP 2: Persist the pending signup and deliver its one-time code.
   const id = randomUUID();
   const code = randomInt(0, 1_000_000).toString().padStart(6, "0");
-  const payload = JSON.stringify({ first_name: firstName, last_name: lastName, password_hash: await hashPassword(password) });
+  const payload = JSON.stringify({ first_name: firstName, last_name: lastName, password_hash: await hashValue(password) });
   const { SMTP_HOST, SMTP_PORT, SMTP_USER, SMTP_PASS, SMTP_FROM } = process.env;
   if (!SMTP_HOST || !SMTP_PORT || !SMTP_USER || !SMTP_PASS || !SMTP_FROM) throw new Error("SMTP is not configured.");
   await sql`INSERT INTO sent_codes (id, hash_code, expire_after, identifier, device_id, type, payload)

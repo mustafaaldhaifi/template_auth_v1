@@ -1,5 +1,6 @@
-import { randomBytes, randomUUID, scrypt, timingSafeEqual } from "node:crypto";
+import { randomUUID } from "node:crypto";
 import { neon } from "@neondatabase/serverless";
+import { hashValue, verifyValue } from "../../crypto/cryptoms";
 
 /**
  * Creates a reusable Neon HTTP query function for server-side database calls.
@@ -58,20 +59,8 @@ export async function getUser(email: string, password: string) {
   } | undefined;
   if (!user) return null;
 
-  // STEP 2: Verify the stored scrypt hash with a constant-time comparison.
-  const match = /^scrypt\$16384\$8\$1\$([A-Za-z0-9_-]{22})\$([A-Za-z0-9_-]{86})$/.exec(
-    user.password_hash,
-  );
-  if (!match) throw new Error("Unsupported password hash format.");
-  const salt = Buffer.from(match[1], "base64url");
-  const expectedHash = Buffer.from(match[2], "base64url");
-  const actualHash = await new Promise<Buffer>((resolve, reject) => {
-    scrypt(password, salt, expectedHash.length, { N: 16384, r: 8, p: 1 }, (error, derivedKey) => {
-      if (error) reject(error);
-      else resolve(derivedKey);
-    });
-  });
-  if (!timingSafeEqual(actualHash, expectedHash)) return null;
+  // STEP 2: Verify the supplied password against the stored hash.
+  if (!await verifyValue(password, user.password_hash)) return null;
 
   // STEP 3: Return user data without the password hash.
   return {
@@ -83,20 +72,6 @@ export async function getUser(email: string, password: string) {
   };
 }
 
-/**
- * Hashes a password in the format verified by getUser.
- * 1. Create a random salt and derive a scrypt digest.
- * 2. Encode both values with the algorithm parameters.
- */
-export async function hashPassword(password: string) {
-  // STEP 1: Derive the digest from a fresh salt.
-  const salt = randomBytes(16);
-  const digest = await new Promise<Buffer>((resolve, reject) => {
-    scrypt(password, salt, 64, { N: 16384, r: 8, p: 1 }, (error, key) => error ? reject(error) : resolve(key));
-  });
-  // STEP 2: Preserve the existing password hash format.
-  return `scrypt$16384$8$1$${salt.toString("base64url")}$${digest.toString("base64url")}`;
-}
 
 /**
  * Adds a user with an email and password, then returns the stored user row.
@@ -107,7 +82,7 @@ export async function addUser(firstName: string, lastName: string, email: string
   // STEP 1: Prepare identifiers and the password hash expected by getUser.
   const userId = randomUUID();
   const emailId = randomUUID();
-  const passwordHash = await hashPassword(password);
+  const passwordHash = await hashValue(password);
   const sql = getDb();
 
   // STEP 2: Commit all three rows together or roll them all back on failure.
