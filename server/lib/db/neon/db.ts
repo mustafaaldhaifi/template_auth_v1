@@ -44,11 +44,11 @@ export async function emailExists(email: string): Promise<boolean> {
 export async function addDevice(
   installationId: string,
   platformId: number,
-  detail?: string,
+  detail: { name: string; os_version: string },
 ): Promise<number> {
   const [device] =
     await getDb()`INSERT INTO devices (intallation_id, platform_id, detail)
-    VALUES (${installationId}, ${platformId}, ${detail ?? null})
+    VALUES (${installationId}, ${platformId}, ${JSON.stringify(detail)})
     RETURNING id`;
   return Number(device.id);
 }

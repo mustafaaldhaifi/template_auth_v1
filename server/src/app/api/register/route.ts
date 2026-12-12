@@ -12,6 +12,18 @@ import { addDevice, emailExists } from "../../../../lib/db/neon/db";
 import { hashValue } from "../../../../lib/crypto/cryptoms";
 import { readRequestFields } from "../../../../lib/auth/read-request-fields";
 
+function readRegisterValues(request: NextRequest) {
+  return readRequestFields(request, {
+    installation_id: "string",
+    platform_id: "platform",
+    first_name: "string",
+    last_name: "string",
+    password: "string",
+    device_detail: { name: "string", os_version: "string" },
+    email: "email",
+  });
+}
+
 /**
  * Runs the current email-delivery check for an unregistered address.
  * 1. Check whether the email and registered device exist.
@@ -26,13 +38,7 @@ export async function POST(request: NextRequest): Promise<Response> {
   const last_name = "ALD";
   const password = await hashValue("123456");
 
-  const values = await readRequestFields(request, {
-    installation_id: "string",
-    platform_id: "platform",
-    os_version: "optionalString",
-    model: "optionalString",
-    email:"email"
-  });
+  const values = await readRegisterValues(request);
   if (values instanceof Response) return values;
 
   const emailFound = await emailExists(email);
@@ -40,7 +46,7 @@ export async function POST(request: NextRequest): Promise<Response> {
   if (emailFound === false) {
     let deviceId = await getSignupDeviceId(installation_id);
     if (deviceId == null) {
-      deviceId = await addDevice(installation_id, 3, "10");
+      deviceId = await addDevice(installation_id, 3, values.device_detail);
     }
 
     // STEP 2: Skip another email while the latest code remains valid.
