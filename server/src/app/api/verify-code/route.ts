@@ -21,7 +21,11 @@ export async function POST(request: NextRequest): Promise<Response> {
 
   // STEP 2: Bind verification to the same registered device.
   const installation = platform_id === 3 ? request.cookies.get("installation_id")?.value : installation_id;
-  const deviceId = await getSignupDeviceId(platform_id, installation);
+  if ((platform_id !== 1 && platform_id !== 2 && platform_id !== 3) ||
+      typeof installation !== "string" ||
+      !/^[0-9a-f]{8}(?:-[0-9a-f]{4}){3}-[0-9a-f]{12}$/i.test(installation))
+    return Response.json({ error: "Valid platform_id and installation_id are required" }, { status: 400 });
+  const deviceId = await getSignupDeviceId(installation);
   if (!deviceId) return Response.json({ error: "Registered device required" }, { status: 400 });
 
   // STEP 3: Create the user only when the code is valid.

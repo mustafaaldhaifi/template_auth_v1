@@ -69,7 +69,7 @@ export async function saveSentCode(
   return id;
 }
 
-/** Returns a sent code and its expiry when all four lookup fields match. */
+/** Returns a sent code when its ID, identifier, payload fields, type, and device match. */
 export async function get_sent_code(
   id: string,
   identifier: string,
@@ -82,10 +82,13 @@ export async function get_sent_code(
   payload: Record<string, unknown> | null;
   type: string;
   expire_after: Date | string;
+  used: boolean;
 } | null> {
-  const [row] = await getDb()`SELECT id, identifier, payload, type, expire_after
-    FROM sent_codes WHERE id = ${id} AND identifier = ${identifier} AND device_id = ${device_id}
-      AND payload::jsonb = ${JSON.stringify(payload)}::jsonb AND type = ${type}
+  const key = type === "signup" ? identifier.trim().toLowerCase() : identifier.trim();
+  const [row] = await getDb()`SELECT id, identifier, payload, type,
+      expire_after AT TIME ZONE 'UTC' AS expire_after, used
+    FROM sent_codes WHERE id = ${id} AND identifier = ${key} AND device_id = ${device_id}
+      AND payload::jsonb @> ${JSON.stringify(payload)}::jsonb AND type = ${type}
     LIMIT 1`;
   return (
     (row as
@@ -95,9 +98,42 @@ export async function get_sent_code(
           payload: Record<string, unknown> | null;
           type: string;
           expire_after: Date | string;
+          used: boolean;
         }
       | undefined) ?? null
   );
+}
+
+/**
+ * Replaces an expired, unused code in its existing row.
+ * 1. Normalize the identifier used to hash the code.
+ * 2. Atomically update its hash and expiry if it is still unused.
+ */
+export async function renewSentCode(
+  id: string,
+  identifier: string,
+  deviceId: number,
+  type: string,
+  code: string,
+): Promise<boolean> {
+  // STEP 1: Derive the new hash with the same ID and normalized identifier.
+  const key = type === "signup" ? identifier.trim().toLowerCase() : identifier.trim();
+  const hash = codeHash(id, key, code, type);
+
+  // STEP 2: Claim the expired row once, even under concurrent requests.
+  const [updated] = await getDb()`UPDATE sent_codes
+    SET hash_code = ${hash}, expire_after = (now() AT TIME ZONE 'UTC') + interval '5 minutes',
+        updated_at = now() AT TIME ZONE 'UTC'
+    WHERE id = ${id} AND identifier = ${key} AND device_id = ${deviceId} AND type = ${type}
+      AND used = false AND expire_after <= now() AT TIME ZONE 'UTC'
+    RETURNING id`;
+  return updated !== undefined;
+}
+
+/** Expires a code whose email could not be delivered so it can be retried. */
+export async function expireSentCode(id: string): Promise<void> {
+  await getDb()`UPDATE sent_codes SET expire_after = now() AT TIME ZONE 'UTC'
+    WHERE id = ${id} AND used = false`;
 }
 
 /**
@@ -155,7 +191,7 @@ export async function startSignup(
 
 /**
  * Checks whether the latest sent code is present, unused, and unexpired.
- * 1. Find the latest code for the identifier, device, and type.
+ * 1. Find the latest created or renewed code for the identifier, device, and type.
  * 2. Compare the code only when provided.
  * 3. Check the expiration date after fetching it.
  */
@@ -180,7 +216,7 @@ export async function isSentCodeValid(
   const [found] =
     await getDb()`SELECT id, hash_code, used, expire_after AT TIME ZONE 'UTC' AS expires_at
     FROM sent_codes WHERE identifier = ${key} AND device_id = ${deviceId} AND type = ${type}
-    ORDER BY created_at DESC, id DESC LIMIT 1`;
+    ORDER BY COALESCE(updated_at, created_at) DESC, id DESC LIMIT 1`;
   if (!found) return false;
   const row = found as {
     id: string;
@@ -229,7 +265,7 @@ export async function completeSignup(
       WHERE id = ${id} AND identifier = ${email} AND device_id = ${deviceId} AND type = 'signup'
         AND used = false AND expire_after > now() AT TIME ZONE 'UTC' AND hash_code = ${codeHash(id, email, code)}
         AND id = (SELECT id FROM sent_codes WHERE identifier = ${email} AND device_id = ${deviceId}
-                  AND type = 'signup' ORDER BY created_at DESC, id DESC LIMIT 1)
+                  AND type = 'signup' ORDER BY COALESCE(updated_at, created_at) DESC, id DESC LIMIT 1)
       RETURNING identifier, payload
     ), new_user AS (
       INSERT INTO users (id, first_name, last_name)
