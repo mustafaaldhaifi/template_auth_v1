@@ -33,18 +33,24 @@ export async function getUsers() {
 
 /** Returns whether an email already exists in user_emails. */
 export async function emailExists(email: string): Promise<boolean> {
-  const [row] = await getDb()`SELECT EXISTS(SELECT 1 FROM user_emails WHERE email = ${email}) AS found`;
+  const [row] =
+    await getDb()`SELECT EXISTS(SELECT 1 FROM user_emails WHERE email = ${email}) AS found`;
   return (row as { found: boolean }).found;
 }
 
 /**
  * Adds a device and returns its database-generated ID.
  */
-export async function addDevice(installationId: string, platformId: number, osVersion?: string, model?: string) {
-  const [device] = await getDb()`INSERT INTO devices (intallation_id, platform_id, os_version, model)
-    VALUES (${installationId}, ${platformId}, ${osVersion ?? null}, ${model ?? null})
+export async function addDevice(
+  installationId: string,
+  platformId: number,
+  detail?: string,
+): Promise<number> {
+  const [device] =
+    await getDb()`INSERT INTO devices (intallation_id, platform_id, detail)
+    VALUES (${installationId}, ${platformId}, ${detail ?? null})
     RETURNING id`;
-  return device.id;
+  return Number(device.id);
 }
 
 /**
@@ -65,18 +71,20 @@ export async function getUser(email: string, password: string) {
     WHERE e.email = ${email}
     LIMIT 1
   `;
-  const user = rows[0] as {
-    id: string;
-    first_name: string;
-    last_name: string;
-    created_at: Date;
-    email: string;
-    password_hash: string;
-  } | undefined;
+  const user = rows[0] as
+    | {
+        id: string;
+        first_name: string;
+        last_name: string;
+        created_at: Date;
+        email: string;
+        password_hash: string;
+      }
+    | undefined;
   if (!user) return null;
 
   // STEP 2: Verify the supplied password against the stored hash.
-  if (!await verifyValue(password, user.password_hash)) return null;
+  if (!(await verifyValue(password, user.password_hash))) return null;
 
   // STEP 3: Return user data without the password hash.
   return {
@@ -88,13 +96,17 @@ export async function getUser(email: string, password: string) {
   };
 }
 
-
 /**
  * Adds a user with an email and password, then returns the stored user row.
  * 1. Generate identifiers and derive a salted scrypt password hash.
  * 2. Insert the user, email, and password in one transaction.
  */
-export async function addUser(firstName: string, lastName: string, email: string, password: string) {
+export async function addUser(
+  firstName: string,
+  lastName: string,
+  email: string,
+  password: string,
+) {
   // STEP 1: Prepare identifiers and the password hash expected by getUser.
   const userId = randomUUID();
   const emailId = randomUUID();
