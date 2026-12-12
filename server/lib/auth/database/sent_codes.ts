@@ -20,52 +20,54 @@ export const sentCodes = pgTable("sent_codes", {
 
 export type SentCodeRow = typeof sentCodes.$inferSelect;
 
-/** Inserts a sent code with a five-minute expiry and returns its ID. */
-export async function insert(input: {
-  id: string;
-  hash_code: string;
-  identifier: string;
-  device_id: number;
-  type: string;
-  payload?: SentCodePayload;
-}): Promise<string> {
-  const { id, hash_code, identifier, device_id, type, payload } = input;
-  const db = drizzle({ client: getDb() });
-  await db.insert(sentCodes).values({
-    id, hash_code, identifier, device_id, type,
-    payload: payload ?? null,
-    expire_after: sql`(now() AT TIME ZONE 'UTC') + interval '5 minutes'`,
-  });
-  return id;
-}
+export class SentCodes {
+  /** Inserts a sent code with a five-minute expiry and returns its ID. */
+  static async insert(input: {
+    id: string;
+    hash_code: string;
+    identifier: string;
+    device_id: number;
+    type: string;
+    payload?: SentCodePayload;
+  }): Promise<string> {
+    const { id, hash_code, identifier, device_id, type, payload } = input;
+    const db = drizzle({ client: getDb() });
+    await db.insert(sentCodes).values({
+      id, hash_code, identifier, device_id, type,
+      payload: payload ?? null,
+      expire_after: sql`(now() AT TIME ZONE 'UTC') + interval '5 minutes'`,
+    });
+    return id;
+  }
 
-/** Reads a sent code matching its ID, identifier, payload fields, type, and device. */
-export async function read(input: {
-  id: string;
-  identifier: string;
-  payload: SentCodePayload;
-  type: string;
-  device_id: number;
-}): Promise<SentCodeRow | null> {
-  const { id, identifier, payload, type, device_id } = input;
-  const db = drizzle({ client: getDb() });
-  const [row] = await db.select().from(sentCodes).where(and(
-    eq(sentCodes.id, id),
-    eq(sentCodes.identifier, identifier),
-    eq(sentCodes.device_id, device_id),
-    sql`${sentCodes.payload}::jsonb @> ${JSON.stringify(payload)}::jsonb`,
-    eq(sentCodes.type, type),
-  )).limit(1);
-  return row ?? null;
-}
+  /** Reads a sent code matching its ID, identifier, payload fields, type, and device. */
+  static async read(input: {
+    id: string;
+    identifier: string;
+    payload: SentCodePayload;
+    type: string;
+    device_id: number;
+  }): Promise<SentCodeRow | null> {
+    const { id, identifier, payload, type, device_id } = input;
+    const db = drizzle({ client: getDb() });
+    const [row] = await db.select().from(sentCodes).where(and(
+      eq(sentCodes.id, id),
+      eq(sentCodes.identifier, identifier),
+      eq(sentCodes.device_id, device_id),
+      sql`${sentCodes.payload}::jsonb @> ${JSON.stringify(payload)}::jsonb`,
+      eq(sentCodes.type, type),
+    )).limit(1);
+    return row ?? null;
+  }
 
-/** Updates a sent code's hash and expiry by ID; returns whether a row was found. */
-export async function update_sent_code(id: string, hashCode: string): Promise<boolean> {
-  const db = drizzle({ client: getDb() });
-  const [row] = await db.update(sentCodes).set({
-    hash_code: hashCode,
-    expire_after: sql`(now() AT TIME ZONE 'UTC') + interval '5 minutes'`,
-    updated_at: sql`now() AT TIME ZONE 'UTC'`,
-  }).where(eq(sentCodes.id, id)).returning({ id: sentCodes.id });
-  return row !== undefined;
+  /** Updates a sent code's hash and expiry by ID; returns whether a row was found. */
+  static async update(id: string, hashCode: string): Promise<boolean> {
+    const db = drizzle({ client: getDb() });
+    const [row] = await db.update(sentCodes).set({
+      hash_code: hashCode,
+      expire_after: sql`(now() AT TIME ZONE 'UTC') + interval '5 minutes'`,
+      updated_at: sql`now() AT TIME ZONE 'UTC'`,
+    }).where(eq(sentCodes.id, id)).returning({ id: sentCodes.id });
+    return row !== undefined;
+  }
 }
