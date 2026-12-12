@@ -10,6 +10,7 @@ import { send_email } from "../../../../lib/auth/email/emai_ms";
 import { randomInt } from "crypto";
 import { addDevice, emailExists } from "../../../../lib/db/neon/db";
 import { hashValue } from "../../../../lib/crypto/cryptoms";
+import { readRequestFields } from "../../../../lib/auth/read-request-fields";
 
 /**
  * Runs the current email-delivery check for an unregistered address.
@@ -25,15 +26,22 @@ export async function POST(request: NextRequest): Promise<Response> {
   const last_name = "ALD";
   const password = await hashValue("123456");
 
+  const values = await readRequestFields(request, {
+    installation_id: "string",
+    platform_id: "platform",
+    os_version: "optionalString",
+    model: "optionalString",
+  });
+  if (values instanceof Response) return values;
+
   const emailFound = await emailExists(email);
 
   if (emailFound === false) {
     let deviceId = await getSignupDeviceId(installation_id);
     if (!deviceId) {
-      deviceId = await addDevice(installation_id,3,'10');
-      
+      deviceId = await addDevice(installation_id, 3, "10");
     }
-  
+
     // STEP 2: Skip another email while the latest code remains valid.
     const codeValid = await isSentCodeValid(email, deviceId, "signup");
     if (!codeValid) {
