@@ -1,10 +1,8 @@
 import type { NextRequest } from "next/server";
-import { validateCredentials } from "../../../../lib/auth/read-credentials";
 import {
   getSignupDeviceId,
   isSentCodeValid,
   saveSentCode,
-  startSignup,
 } from "../../../../lib/auth/signup";
 import { send_email } from "../../../../lib/auth/email/emai_ms";
 import { randomInt } from "crypto";
@@ -35,15 +33,24 @@ function readRegisterValues(request: NextRequest) {
  */
 export async function POST(request: NextRequest): Promise<Response> {
   // STEP 1: Check the email and locate the test device.
-  const installation_id = "410a74ad-f245-42ae-98e5-1a96e87950fc";
+  // const installation_id = "410a74ad-f245-42ae-98e5-1a96e87950fc";
   const code = randomInt(0, 1_000_000).toString().padStart(6, "0");
-  const email = "mustafaaldhaifi1@gmail.com";
-  const first_name = "MO";
-  const last_name = "ALD";
-  const password = await hashValue("123456");
+  // const email = "mustafaaldhaifi1@gmail.com";
+  // const first_name = "MO";
+  // const last_name = "ALD";
+  // const password = await hashValue("123456");
 
   const values = await readRegisterValues(request);
   if (values instanceof Response) return values;
+  const {
+    installation_id,
+    platform_id,
+    email,
+    device_detail,
+    first_name,
+    last_name,
+    password,
+  } = values;
 
   const emailFound = await emailExists(email);
 
