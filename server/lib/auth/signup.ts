@@ -1,4 +1,4 @@
-import { createHmac, randomInt, randomUUID } from "node:crypto";
+import { createHmac, randomInt, randomUUID, timingSafeEqual } from "node:crypto";
 import nodemailer from "nodemailer";
 import { hashValue } from "../crypto/cryptoms";
 import { emailExists, getDb } from "../db/neon/db";
@@ -8,8 +8,8 @@ const secret = () => {
   if (!process.env.PASSWORD_RESET_CODE_SECRET) throw new Error("PASSWORD_RESET_CODE_SECRET is not configured.");
   return process.env.PASSWORD_RESET_CODE_SECRET;
 };
-const codeHash = (id: string, email: string, code: string) =>
-  createHmac("sha256", secret()).update(`signup:${id}:${email}:${code}`).digest("hex");
+const codeHash = (id: string, identifier: string, code: string, type = "signup") =>
+  createHmac("sha256", secret()).update(`${type}:${id}:${identifier}:${code}`).digest("hex");
 
 /**
  * Resolves the stored device ID for a registration request.
@@ -56,6 +56,36 @@ export async function startSignup(firstName: string, lastName: string, email: st
     return { status: "send_failed" } as const;
   }
   return { status: "sent", code_id: id } as const;
+}
+
+/**
+ * Checks whether the latest sent code is present, unused, and unexpired.
+ * 1. Find the latest code for the identifier, device, and type.
+ * 2. Compare the code only when provided.
+ * 3. Check the expiration date after fetching it.
+ */
+export async function isSentCodeValid(identifier: string, deviceId: number, type: string, code?: string): Promise<boolean> {
+  // STEP 1: Validate the lookup and fetch its newest code.
+  if (!identifier.trim() || !type.trim() || (code !== undefined && !/^\d{6}$/.test(code)) ||
+      !Number.isSafeInteger(deviceId) || deviceId < 1 || deviceId > 2147483647) return false;
+  const key = type === "signup" ? identifier.trim().toLowerCase() : identifier.trim();
+  const [found] = await getDb()`SELECT id, hash_code, used, expire_after AT TIME ZONE 'UTC' AS expires_at
+    FROM sent_codes WHERE identifier = ${key} AND device_id = ${deviceId} AND type = ${type}
+    ORDER BY created_at DESC, id DESC LIMIT 1`;
+  if (!found) return false;
+  const row = found as { id: string; hash_code: string; used: boolean; expires_at: Date | string };
+  if (row.used) return false;
+
+  // STEP 2: Verify the code only when the caller supplied one.
+  if (code !== undefined) {
+    if (!/^[0-9a-f]{64}$/i.test(row.hash_code)) return false;
+    const expected = Buffer.from(row.hash_code, "hex");
+    const actual = Buffer.from(codeHash(row.id, key, code, type), "hex");
+    if (!timingSafeEqual(actual, expected)) return false;
+  }
+
+  // STEP 3: Check expiry after loading the stored date.
+  return Date.now() < new Date(row.expires_at).getTime();
 }
 
 /**
