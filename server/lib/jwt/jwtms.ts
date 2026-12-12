@@ -6,7 +6,11 @@ import { get_signin_key, get_signin_key_by_uuid } from "../sigining_key/kms";
  * 1. Retrieve the current signing key.
  * 2. Encode the header and claims, then sign them with HS256.
  */
-export async function createJWT(user_id: string, iid: string): Promise<string> {
+export async function createJWT(
+  user_id: string,
+  iid: string,
+  tid: string,
+): Promise<string> {
   // STEP 1: Retrieve the signing key without exposing it to the caller.
   const signingKey = await get_signin_key();
 
@@ -15,7 +19,7 @@ export async function createJWT(user_id: string, iid: string): Promise<string> {
   const encode = (value: object) =>
     Buffer.from(JSON.stringify(value)).toString("base64url");
   const payload = [
-    encode({ alg: "HS256", typ: "JWT", kid: signingKey.id, iid }),
+    encode({ alg: "HS256", typ: "JWT", kid: signingKey.id, iid, tid }),
     encode({ sub: user_id, iat: now, exp: now + 1 * 60 }),
   ].join(".");
   const signature = createHmac("sha256", Buffer.from(signingKey.value, "hex"))
@@ -33,21 +37,37 @@ export async function createJWT(user_id: string, iid: string): Promise<string> {
 export async function checkJWT(
   token: string,
   installation_id: string,
-): Promise<{ user_id: string; error: null } | { user_id: null; error: "invalid" | "expired" | "installation_mismatch" }> {
+): Promise<
+  | { user_id: string; error: null }
+  | { user_id: null; error: "invalid" | "expired" | "installation_mismatch" }
+> {
   const invalid = { user_id: null, error: "invalid" } as const;
   // STEP 1: Reject malformed tokens and unsupported claims.
   const parts = token.split(".");
-  if (parts.length !== 3 || parts.some((part) => !/^[A-Za-z0-9_-]+$/.test(part))) {
+  if (
+    parts.length !== 3 ||
+    parts.some((part) => !/^[A-Za-z0-9_-]+$/.test(part))
+  ) {
     return invalid;
   }
 
   let header: Record<string, unknown>;
   let claims: Record<string, unknown>;
   try {
-    const decodedHeader = JSON.parse(Buffer.from(parts[0], "base64url").toString("utf8"));
-    const decodedClaims = JSON.parse(Buffer.from(parts[1], "base64url").toString("utf8"));
-    if (!decodedHeader || typeof decodedHeader !== "object" || Array.isArray(decodedHeader) ||
-        !decodedClaims || typeof decodedClaims !== "object" || Array.isArray(decodedClaims)) {
+    const decodedHeader = JSON.parse(
+      Buffer.from(parts[0], "base64url").toString("utf8"),
+    );
+    const decodedClaims = JSON.parse(
+      Buffer.from(parts[1], "base64url").toString("utf8"),
+    );
+    if (
+      !decodedHeader ||
+      typeof decodedHeader !== "object" ||
+      Array.isArray(decodedHeader) ||
+      !decodedClaims ||
+      typeof decodedClaims !== "object" ||
+      Array.isArray(decodedClaims)
+    ) {
       return invalid;
     }
     header = decodedHeader;
@@ -57,13 +77,18 @@ export async function checkJWT(
   }
 
   const now = Math.floor(Date.now() / 1000);
-  if (header.alg !== "HS256" || header.typ !== "JWT" ||
-      typeof header.kid !== "string" ||
-      !/^[0-9a-f]{8}(?:-[0-9a-f]{4}){3}-[0-9a-f]{12}$/i.test(header.kid) ||
-      typeof header.iid !== "string" ||
-      typeof claims.sub !== "string" || claims.sub.length === 0 ||
-      !Number.isSafeInteger(claims.iat) || !Number.isSafeInteger(claims.exp) ||
-      (claims.exp as number) <= (claims.iat as number)) {
+  if (
+    header.alg !== "HS256" ||
+    header.typ !== "JWT" ||
+    typeof header.kid !== "string" ||
+    !/^[0-9a-f]{8}(?:-[0-9a-f]{4}){3}-[0-9a-f]{12}$/i.test(header.kid) ||
+    typeof header.iid !== "string" ||
+    typeof claims.sub !== "string" ||
+    claims.sub.length === 0 ||
+    !Number.isSafeInteger(claims.iat) ||
+    !Number.isSafeInteger(claims.exp) ||
+    (claims.exp as number) <= (claims.iat as number)
+  ) {
     return invalid;
   }
 
@@ -78,16 +103,19 @@ export async function checkJWT(
   const expected = createHmac("sha256", Buffer.from(signingKey, "hex"))
     .update(`${parts[0]}.${parts[1]}`)
     .digest();
-  if (supplied.length !== expected.length || !timingSafeEqual(supplied, expected)) {
+  if (
+    supplied.length !== expected.length ||
+    !timingSafeEqual(supplied, expected)
+  ) {
     return invalid;
   }
-   if (header.iid !== installation_id) {
+  if (header.iid !== installation_id) {
     return { user_id: null, error: "installation_mismatch" };
   }
   if ((claims.exp as number) <= now) {
     return { user_id: null, error: "expired" };
   }
   if ((claims.iat as number) > now) return invalid;
- 
+
   return { user_id: claims.sub as string, error: null };
 }
