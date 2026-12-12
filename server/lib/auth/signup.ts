@@ -14,15 +14,8 @@ const secret = () => {
     throw new Error("PASSWORD_RESET_CODE_SECRET is not configured.");
   return process.env.PASSWORD_RESET_CODE_SECRET;
 };
-const codeHash = (
-  id: string,
-  identifier: string,
-  code: string,
-  type = "signup",
-) =>
-  createHmac("sha256", secret())
-    .update(`${type}:${id}:${identifier}:${code}`)
-    .digest("hex");
+const codeHash = (code: string) =>
+  createHmac("sha256", secret()).update(code).digest("hex");
 
 /**
  * Resolves the stored device ID for a registration request.
@@ -64,7 +57,7 @@ export async function saveSentCode(
 
   // STEP 2: Store only the hash, never the plain code.
   await getDb()`INSERT INTO sent_codes (id, hash_code, expire_after, identifier, device_id, type, payload)
-    VALUES (${id}, ${codeHash(id, key, code, type)}, (now() AT TIME ZONE 'UTC') + interval '5 minutes',
+    VALUES (${id}, ${codeHash(code)}, (now() AT TIME ZONE 'UTC') + interval '5 minutes',
             ${key}, ${deviceId}, ${type}, ${JSON.stringify(payload ?? null)}::json)`;
   return id;
 }
@@ -104,28 +97,15 @@ export async function get_sent_code(
   );
 }
 
-/**
- * Replaces an expired, unused code in its existing row.
- * 1. Normalize the identifier used to hash the code.
- * 2. Atomically update its hash and expiry if it is still unused.
- */
+/** Replaces a sent code's hash and expiry using its ID. */
 export async function renewSentCode(
   id: string,
-  identifier: string,
-  deviceId: number,
-  type: string,
   code: string,
 ): Promise<boolean> {
-  // STEP 1: Derive the new hash with the same ID and normalized identifier.
-  const key = type === "signup" ? identifier.trim().toLowerCase() : identifier.trim();
-  const hash = codeHash(id, key, code, type);
-
-  // STEP 2: Claim the expired row once, even under concurrent requests.
   const [updated] = await getDb()`UPDATE sent_codes
-    SET hash_code = ${hash}, expire_after = (now() AT TIME ZONE 'UTC') + interval '5 minutes',
+    SET hash_code = ${codeHash(code)}, expire_after = (now() AT TIME ZONE 'UTC') + interval '5 minutes',
         updated_at = now() AT TIME ZONE 'UTC'
-    WHERE id = ${id} AND identifier = ${key} AND device_id = ${deviceId} AND type = ${type}
-      AND used = false AND expire_after <= now() AT TIME ZONE 'UTC'
+    WHERE id = ${id}
     RETURNING id`;
   return updated !== undefined;
 }
@@ -230,7 +210,7 @@ export async function isSentCodeValid(
   if (code !== undefined) {
     if (!/^[0-9a-f]{64}$/i.test(row.hash_code)) return false;
     const expected = Buffer.from(row.hash_code, "hex");
-    const actual = Buffer.from(codeHash(row.id, key, code, type), "hex");
+    const actual = Buffer.from(codeHash(code), "hex");
     if (!timingSafeEqual(actual, expected)) return false;
   }
 
@@ -263,7 +243,7 @@ export async function completeSignup(
     WITH claimed AS (
       UPDATE sent_codes SET used = true, updated_at = now() AT TIME ZONE 'UTC'
       WHERE id = ${id} AND identifier = ${email} AND device_id = ${deviceId} AND type = 'signup'
-        AND used = false AND expire_after > now() AT TIME ZONE 'UTC' AND hash_code = ${codeHash(id, email, code)}
+        AND used = false AND expire_after > now() AT TIME ZONE 'UTC' AND hash_code = ${codeHash(code)}
         AND id = (SELECT id FROM sent_codes WHERE identifier = ${email} AND device_id = ${deviceId}
                   AND type = 'signup' ORDER BY COALESCE(updated_at, created_at) DESC, id DESC LIMIT 1)
       RETURNING identifier, payload

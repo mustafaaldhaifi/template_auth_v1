@@ -72,9 +72,9 @@ async function process_with_sent_code_id(
 
   // STEP 2: Replace the expired hash and expiry in the same row.
   if (new Date(sent_code.expire_after).getTime() <= Date.now()) {
-    const renewed = await renewSentCode(coding_id, email, deviceId, "signup", code);
+    const renewed = await renewSentCode(coding_id, code);
     if (!renewed)
-      return Response.json({ error: "Verification code was already renewed" }, { status: 409 });
+      return Response.json({ error: "Verification code was not found" }, { status: 404 });
     try { await send_email(email, "te", `رمز التحقق: ${code}\nصالح لمدة 5 دقائق.`); }
     catch {
       await expireSentCode(coding_id);
