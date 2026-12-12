@@ -84,6 +84,21 @@ export async function getUser(email: string, password: string) {
 }
 
 /**
+ * Hashes a password in the format verified by getUser.
+ * 1. Create a random salt and derive a scrypt digest.
+ * 2. Encode both values with the algorithm parameters.
+ */
+export async function hashPassword(password: string) {
+  // STEP 1: Derive the digest from a fresh salt.
+  const salt = randomBytes(16);
+  const digest = await new Promise<Buffer>((resolve, reject) => {
+    scrypt(password, salt, 64, { N: 16384, r: 8, p: 1 }, (error, key) => error ? reject(error) : resolve(key));
+  });
+  // STEP 2: Preserve the existing password hash format.
+  return `scrypt$16384$8$1$${salt.toString("base64url")}$${digest.toString("base64url")}`;
+}
+
+/**
  * Adds a user with an email and password, then returns the stored user row.
  * 1. Generate identifiers and derive a salted scrypt password hash.
  * 2. Insert the user, email, and password in one transaction.
@@ -92,14 +107,7 @@ export async function addUser(firstName: string, lastName: string, email: string
   // STEP 1: Prepare identifiers and the password hash expected by getUser.
   const userId = randomUUID();
   const emailId = randomUUID();
-  const salt = randomBytes(16);
-  const digest = await new Promise<Buffer>((resolve, reject) => {
-    scrypt(password, salt, 64, { N: 16384, r: 8, p: 1 }, (error, derivedKey) => {
-      if (error) reject(error);
-      else resolve(derivedKey);
-    });
-  });
-  const passwordHash = `scrypt$16384$8$1$${salt.toString("base64url")}$${digest.toString("base64url")}`;
+  const passwordHash = await hashPassword(password);
   const sql = getDb();
 
   // STEP 2: Commit all three rows together or roll them all back on failure.
