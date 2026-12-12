@@ -1,42 +1,55 @@
-type TextRule = { type: "string" | "email" | "optionalString"; length?: number; minLength?: number; maxLength?: number };
-type FieldRule = "string" | "email" | "optionalString" | "integer" | "platform" | TextRule | NestedFields;
+type PrimitiveRule = "string" | "email" | "optionalString" | "integer" | "platform";
+type TextRule = { type: "string" | "email" | "optionalString"; required?: boolean; length?: number; minLength?: number; maxLength?: number };
+type NumberRule = { type: "integer" | "platform"; required?: boolean };
+type ObjectRule = { type: "object"; fields: NestedFields; required?: boolean };
+type ConfigRule = TextRule | NumberRule | ObjectRule;
+type FieldRule = PrimitiveRule | ConfigRule | NestedFields;
 interface NestedFields { [key: string]: FieldRule }
-type FieldValue<T extends FieldRule> = T extends TextRule ? (T["type"] extends "optionalString" ? string | undefined : string) : T extends NestedFields ? FieldValues<T> : T extends "string" | "email" ? string : T extends "optionalString" ? string | undefined : T extends "platform" ? 1 | 2 | 3 : number;
+type PrimitiveValue<T extends PrimitiveRule> = T extends "string" | "email" ? string : T extends "optionalString" ? string | undefined : T extends "platform" ? 1 | 2 | 3 : number;
+type ConfigValue<T extends ConfigRule> = T extends ObjectRule ? FieldValues<T["fields"]> : T extends { type: infer K extends PrimitiveRule } ? PrimitiveValue<K> : never;
+type FieldValue<T extends FieldRule> = T extends ConfigRule ? ConfigValue<T> | (T extends { required: false } ? undefined : never) : T extends NestedFields ? FieldValues<T> : T extends PrimitiveRule ? PrimitiveValue<T> : never;
 type FieldValues<T extends Record<string, FieldRule>> = { [K in keyof T]: FieldValue<T[K]> };
 
-function isTextRule(rule: FieldRule): rule is TextRule {
+function isConfigRule(rule: FieldRule): rule is ConfigRule {
   return typeof rule === "object" && "type" in rule &&
-    (rule.type === "string" || rule.type === "email" || rule.type === "optionalString");
+    (rule.type === "string" || rule.type === "email" || rule.type === "optionalString" ||
+      rule.type === "integer" || rule.type === "platform" || rule.type === "object");
 }
 
 /**
  * Validates fields at one level of a JSON object, including nested objects.
  * 1. Require an object at the current level.
- * 2. Check nested fields and text lengths, returning the first validation error.
+ * 2. Check required fields, nested values, and text lengths.
  */
 function validateFields(body: unknown, fields: Record<string, FieldRule>, path = ""): Record<string, unknown> | Response {
   // STEP 1: Require an object for these fields.
   if (body === null || typeof body !== "object" || Array.isArray(body))
     return Response.json({ error: `${path || "JSON body"} is invalid` }, { status: 400 });
 
-  // STEP 2: Validate field types and lengths, recursing into nested objects.
+  // STEP 2: Validate required values and recurse into nested objects.
   const values: Record<string, unknown> = {};
   for (const [name, rule] of Object.entries(fields)) {
     const value = (body as Record<string, unknown>)[name];
     const fieldPath = path ? `${path}.${name}` : name;
-    if (typeof rule === "object" && !isTextRule(rule)) {
-      const nested = validateFields(value, rule, fieldPath);
+    const config = isConfigRule(rule) ? rule : null;
+    if (config?.required === false && value === undefined) {
+      values[name] = undefined;
+      continue;
+    }
+    if (config?.type === "object" || (typeof rule === "object" && !config)) {
+      const nested = validateFields(value, config?.type === "object" ? config.fields : rule as NestedFields, fieldPath);
       if (nested instanceof Response) return nested;
       values[name] = nested;
     } else {
-      const kind = isTextRule(rule) ? rule.type : rule;
+      const kind = config?.type ?? rule;
+      const textRule = config && (config.type === "string" || config.type === "email" || config.type === "optionalString") ? config : null;
       if (kind === "optionalString" && value === undefined) values[name] = undefined;
       else if ((kind === "string" || kind === "optionalString" || kind === "email") &&
         typeof value === "string" && value.trim() &&
         (kind !== "email" || /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(value)) &&
-        (!isTextRule(rule) || ((rule.length === undefined || value.length === rule.length) &&
-          (rule.minLength === undefined || value.length >= rule.minLength) &&
-          (rule.maxLength === undefined || value.length <= rule.maxLength)))) values[name] = value;
+        (!textRule || ((textRule.length === undefined || value.length === textRule.length) &&
+          (textRule.minLength === undefined || value.length >= textRule.minLength) &&
+          (textRule.maxLength === undefined || value.length <= textRule.maxLength)))) values[name] = value;
       else if (kind === "integer" && typeof value === "number" && Number.isSafeInteger(value)) values[name] = value;
       else if (kind === "platform" && (value === 1 || value === 2 || value === 3)) values[name] = value;
       else return Response.json({ error: `${fieldPath} is invalid` }, { status: 400 });
