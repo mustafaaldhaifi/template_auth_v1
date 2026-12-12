@@ -31,6 +31,7 @@ export async function POST(request: NextRequest): Promise<Response> {
     platform_id: "platform",
     os_version: "optionalString",
     model: "optionalString",
+    email:"email"
   });
   if (values instanceof Response) return values;
 
@@ -38,7 +39,7 @@ export async function POST(request: NextRequest): Promise<Response> {
 
   if (emailFound === false) {
     let deviceId = await getSignupDeviceId(installation_id);
-    if (!deviceId) {
+    if (deviceId == null) {
       deviceId = await addDevice(installation_id, 3, "10");
     }
 

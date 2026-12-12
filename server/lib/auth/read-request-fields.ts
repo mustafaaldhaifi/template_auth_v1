@@ -1,5 +1,5 @@
-type FieldRule = "string" | "optionalString" | "integer" | "platform";
-type FieldValue<T extends FieldRule> = T extends "string" ? string : T extends "optionalString" ? string | undefined : T extends "platform" ? 1 | 2 | 3 : number;
+type FieldRule = "string" | "email" | "optionalString" | "integer" | "platform";
+type FieldValue<T extends FieldRule> = T extends "string" | "email" ? string : T extends "optionalString" ? string | undefined : T extends "platform" ? 1 | 2 | 3 : number;
 type FieldValues<T extends Record<string, FieldRule>> = { [K in keyof T]: FieldValue<T[K]> };
 
 /**
@@ -24,6 +24,7 @@ export async function readRequestFields<const T extends Record<string, FieldRule
     const value = (body as Record<string, unknown>)[name];
     if (rule === "optionalString" && value === undefined) values[name] = undefined;
     else if ((rule === "string" || rule === "optionalString") && typeof value === "string" && value.trim()) values[name] = value;
+    else if (rule === "email" && typeof value === "string" && /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(value)) values[name] = value;
     else if (rule === "integer" && typeof value === "number" && Number.isSafeInteger(value)) values[name] = value;
     else if (rule === "platform" && (value === 1 || value === 2 || value === 3)) values[name] = value;
     else return Response.json({ error: `${name} is invalid` }, { status: 400 });
