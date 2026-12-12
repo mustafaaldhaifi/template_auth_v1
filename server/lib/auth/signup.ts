@@ -69,6 +69,37 @@ export async function saveSentCode(
   return id;
 }
 
+/** Returns a sent code and its expiry when all four lookup fields match. */
+export async function get_sent_code(
+  id: string,
+  identifier: string,
+  payload: Record<string, unknown> | null,
+  type: string,
+  device_id: number,
+): Promise<{
+  id: string;
+  identifier: string;
+  payload: Record<string, unknown> | null;
+  type: string;
+  expire_after: Date | string;
+} | null> {
+  const [row] = await getDb()`SELECT id, identifier, payload, type, expire_after
+    FROM sent_codes WHERE id = ${id} AND identifier = ${identifier} AND device_id = ${device_id}
+      AND payload::jsonb = ${JSON.stringify(payload)}::jsonb AND type = ${type}
+    LIMIT 1`;
+  return (
+    (row as
+      | {
+          id: string;
+          identifier: string;
+          payload: Record<string, unknown> | null;
+          type: string;
+          expire_after: Date | string;
+        }
+      | undefined) ?? null
+  );
+}
+
 /**
  * Creates and emails a short-lived signup code without creating the user.
  * 1. Reject existing accounts and throttle new code requests.
