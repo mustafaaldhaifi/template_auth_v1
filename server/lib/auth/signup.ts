@@ -1,26 +1,37 @@
-import { createHmac, randomInt, randomUUID, timingSafeEqual } from "node:crypto";
+import {
+  createHmac,
+  randomInt,
+  randomUUID,
+  timingSafeEqual,
+} from "node:crypto";
 import nodemailer from "nodemailer";
 import { hashValue } from "../crypto/cryptoms";
 import { emailExists, getDb } from "../db/neon/db";
 import { getRedis } from "../redis/redis-client";
 
 const secret = () => {
-  if (!process.env.PASSWORD_RESET_CODE_SECRET) throw new Error("PASSWORD_RESET_CODE_SECRET is not configured.");
+  if (!process.env.PASSWORD_RESET_CODE_SECRET)
+    throw new Error("PASSWORD_RESET_CODE_SECRET is not configured.");
   return process.env.PASSWORD_RESET_CODE_SECRET;
 };
-const codeHash = (id: string, identifier: string, code: string, type = "signup") =>
-  createHmac("sha256", secret()).update(`${type}:${id}:${identifier}:${code}`).digest("hex");
+const codeHash = (
+  id: string,
+  identifier: string,
+  code: string,
+  type = "signup",
+) =>
+  createHmac("sha256", secret())
+    .update(`${type}:${id}:${identifier}:${code}`)
+    .digest("hex");
 
 /**
  * Resolves the stored device ID for a registration request.
  * 1. Validate the platform and installation ID.
  * 2. Find the matching device and ensure its ID fits sent_codes.device_id.
  */
-export async function getSignupDeviceId(platform: unknown, installation: unknown) {
-  // STEP 1: Require a recognized platform and installation ID.
-  if ((platform !== 1 && platform !== 2 && platform !== 3) || typeof installation !== "string" || !installation) return null;
-  // STEP 2: Resolve the device stored under the schema's installation column.
-  const [device] = await getDb()`SELECT id FROM devices WHERE platform_id = ${platform} AND intallation_id = ${installation} LIMIT 1`;
+export async function getSignupDeviceId(installation: unknown) {
+  const [device] =
+    await getDb()`SELECT id FROM devices WHERE intallation_id = ${installation} LIMIT 1`;
   const id = Number(device?.id);
   return Number.isSafeInteger(id) && id > 0 && id <= 2147483647 ? id : null;
 }
@@ -30,12 +41,25 @@ export async function getSignupDeviceId(platform: unknown, installation: unknown
  * 1. Validate and normalize the lookup values.
  * 2. Store the keyed code hash and optional payload.
  */
-export async function saveSentCode(identifier: string, deviceId: number, type: string, code: string, payload?: Record<string, unknown>): Promise<string> {
+export async function saveSentCode(
+  identifier: string,
+  deviceId: number,
+  type: string,
+  code: string,
+  payload?: Record<string, unknown>,
+): Promise<string> {
   // STEP 1: Require values that can be checked by isSentCodeValid.
-  if (!identifier.trim() || !type.trim() || !/^\d{6}$/.test(code) ||
-      !Number.isSafeInteger(deviceId) || deviceId < 1 || deviceId > 2147483647)
+  if (
+    !identifier.trim() ||
+    !type.trim() ||
+    !/^\d{6}$/.test(code) ||
+    !Number.isSafeInteger(deviceId) ||
+    deviceId < 1 ||
+    deviceId > 2147483647
+  )
     throw new Error("Invalid sent code details.");
-  const key = type === "signup" ? identifier.trim().toLowerCase() : identifier.trim();
+  const key =
+    type === "signup" ? identifier.trim().toLowerCase() : identifier.trim();
   const id = randomUUID();
 
   // STEP 2: Store only the hash, never the plain code.
@@ -50,24 +74,47 @@ export async function saveSentCode(identifier: string, deviceId: number, type: s
  * 1. Reject existing accounts and throttle new code requests.
  * 2. Save only hashes and pending user data, then send the code by SMTP.
  */
-export async function startSignup(firstName: string, lastName: string, email: string, password: string, deviceId: number) {
+export async function startSignup(
+  firstName: string,
+  lastName: string,
+  email: string,
+  password: string,
+  deviceId: number,
+) {
   // STEP 1: Check account existence and limit resend frequency.
   const sql = getDb();
   if (await emailExists(email)) return { status: "exists" } as const;
   const redis = await getRedis();
   const cooldown = `signup:send:${createHmac("sha256", secret()).update(email).digest("hex")}`;
-  if (!await redis.set(cooldown, "1", { NX: true, EX: 60 })) return { status: "rate_limited" } as const;
+  if (!(await redis.set(cooldown, "1", { NX: true, EX: 60 })))
+    return { status: "rate_limited" } as const;
 
   // STEP 2: Persist the pending signup and deliver its one-time code.
   const code = randomInt(0, 1_000_000).toString().padStart(6, "0");
-  const payload = { first_name: firstName, last_name: lastName, password_hash: await hashValue(password) };
+  const payload = {
+    first_name: firstName,
+    last_name: lastName,
+    password_hash: await hashValue(password),
+  };
   const { SMTP_HOST, SMTP_PORT, SMTP_USER, SMTP_PASS, SMTP_FROM } = process.env;
-  if (!SMTP_HOST || !SMTP_PORT || !SMTP_USER || !SMTP_PASS || !SMTP_FROM) throw new Error("SMTP is not configured.");
+  if (!SMTP_HOST || !SMTP_PORT || !SMTP_USER || !SMTP_PASS || !SMTP_FROM)
+    throw new Error("SMTP is not configured.");
   const id = await saveSentCode(email, deviceId, "signup", code, payload);
   try {
-    await nodemailer.createTransport({ host: SMTP_HOST, port: Number(SMTP_PORT), secure: Number(SMTP_PORT) === 465,
-      requireTLS: Number(SMTP_PORT) !== 465, auth: { user: SMTP_USER, pass: SMTP_PASS } })
-      .sendMail({ from: SMTP_FROM, to: email, subject: "رمز تأكيد التسجيل", text: `رمز التحقق: ${code}\nصالح لمدة 5 دقائق.` });
+    await nodemailer
+      .createTransport({
+        host: SMTP_HOST,
+        port: Number(SMTP_PORT),
+        secure: Number(SMTP_PORT) === 465,
+        requireTLS: Number(SMTP_PORT) !== 465,
+        auth: { user: SMTP_USER, pass: SMTP_PASS },
+      })
+      .sendMail({
+        from: SMTP_FROM,
+        to: email,
+        subject: "رمز تأكيد التسجيل",
+        text: `رمز التحقق: ${code}\nصالح لمدة 5 دقائق.`,
+      });
   } catch {
     await sql`UPDATE sent_codes SET used = true WHERE id = ${id}`;
     return { status: "send_failed" } as const;
@@ -81,16 +128,35 @@ export async function startSignup(firstName: string, lastName: string, email: st
  * 2. Compare the code only when provided.
  * 3. Check the expiration date after fetching it.
  */
-export async function isSentCodeValid(identifier: string, deviceId: number, type: string, code?: string): Promise<boolean> {
+export async function isSentCodeValid(
+  identifier: string,
+  deviceId: number,
+  type: string,
+  code?: string,
+): Promise<boolean> {
   // STEP 1: Validate the lookup and fetch its newest code.
-  if (!identifier.trim() || !type.trim() || (code !== undefined && !/^\d{6}$/.test(code)) ||
-      !Number.isSafeInteger(deviceId) || deviceId < 1 || deviceId > 2147483647) return false;
-  const key = type === "signup" ? identifier.trim().toLowerCase() : identifier.trim();
-  const [found] = await getDb()`SELECT id, hash_code, used, expire_after AT TIME ZONE 'UTC' AS expires_at
+  if (
+    !identifier.trim() ||
+    !type.trim() ||
+    (code !== undefined && !/^\d{6}$/.test(code)) ||
+    !Number.isSafeInteger(deviceId) ||
+    deviceId < 1 ||
+    deviceId > 2147483647
+  )
+    return false;
+  const key =
+    type === "signup" ? identifier.trim().toLowerCase() : identifier.trim();
+  const [found] =
+    await getDb()`SELECT id, hash_code, used, expire_after AT TIME ZONE 'UTC' AS expires_at
     FROM sent_codes WHERE identifier = ${key} AND device_id = ${deviceId} AND type = ${type}
     ORDER BY created_at DESC, id DESC LIMIT 1`;
   if (!found) return false;
-  const row = found as { id: string; hash_code: string; used: boolean; expires_at: Date | string };
+  const row = found as {
+    id: string;
+    hash_code: string;
+    used: boolean;
+    expires_at: Date | string;
+  };
   if (row.used) return false;
 
   // STEP 2: Verify the code only when the caller supplied one.
@@ -110,7 +176,12 @@ export async function isSentCodeValid(identifier: string, deviceId: number, type
  * 1. Limit guesses for the code ID.
  * 2. Claim the latest valid code and insert all account records atomically.
  */
-export async function completeSignup(id: string, email: string, code: string, deviceId: number) {
+export async function completeSignup(
+  id: string,
+  email: string,
+  code: string,
+  deviceId: number,
+) {
   // STEP 1: Limit attempts before checking the six-digit code.
   const redis = await getRedis();
   const attemptsKey = `signup:attempts:${id}`;
@@ -119,7 +190,8 @@ export async function completeSignup(id: string, email: string, code: string, de
   if (attempts > 5) return null;
 
   // STEP 2: Mark the code used and create all related rows together.
-  const userId = randomUUID(), emailId = randomUUID();
+  const userId = randomUUID(),
+    emailId = randomUUID();
   const [user] = await getDb()`
     WITH claimed AS (
       UPDATE sent_codes SET used = true, updated_at = now() AT TIME ZONE 'UTC'

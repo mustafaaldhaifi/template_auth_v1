@@ -28,13 +28,11 @@ export async function POST(request: NextRequest): Promise<Response> {
   const emailFound = await emailExists(email);
 
   if (emailFound === false) {
-    const deviceId = await getSignupDeviceId(3, installation_id);
+    const deviceId = await getSignupDeviceId(installation_id);
     if (!deviceId) {
+
     }
-    return Response.json(
-      { error: "Registered device required" },
-      { status: 400 },
-    );
+  
     // STEP 2: Skip another email while the latest code remains valid.
     const codeValid = await isSentCodeValid(email, deviceId, "signup");
     if (!codeValid) {
