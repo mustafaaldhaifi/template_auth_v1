@@ -1,4 +1,4 @@
-import { randomUUID, scrypt, timingSafeEqual } from "node:crypto";
+import { randomBytes, randomUUID, scrypt, timingSafeEqual } from "node:crypto";
 import { neon } from "@neondatabase/serverless";
 
 /**
@@ -84,19 +84,39 @@ export async function getUser(email: string, password: string) {
 }
 
 /**
- * Adds a user to Neon and returns the stored row.
- * 1. Generate a UUID and get the database client.
- * 2. Insert the user's names with the current timestamp.
+ * Adds a user with an email and password, then returns the stored user row.
+ * 1. Generate identifiers and derive a salted scrypt password hash.
+ * 2. Insert the user, email, and password in one transaction.
  */
-export async function addUser(firstName: string, lastName: string) {
-  // STEP 1: Prepare the user identifier and database client.
-  const id = randomUUID();
+export async function addUser(firstName: string, lastName: string, email: string, password: string) {
+  // STEP 1: Prepare identifiers and the password hash expected by getUser.
+  const userId = randomUUID();
+  const emailId = randomUUID();
+  const salt = randomBytes(16);
+  const digest = await new Promise<Buffer>((resolve, reject) => {
+    scrypt(password, salt, 64, { N: 16384, r: 8, p: 1 }, (error, derivedKey) => {
+      if (error) reject(error);
+      else resolve(derivedKey);
+    });
+  });
+  const passwordHash = `scrypt$16384$8$1$${salt.toString("base64url")}$${digest.toString("base64url")}`;
   const sql = getDb();
 
-  // STEP 2: Insert the user and return its stored values.
-  return sql`
-    INSERT INTO users (id, first_name, last_name, created_at)
-    VALUES (${id}, ${firstName}, ${lastName}, NOW())
-    RETURNING id, first_name, last_name, created_at
-  `;
+  // STEP 2: Commit all three rows together or roll them all back on failure.
+  const [users] = await sql.transaction([
+    sql`
+      INSERT INTO users (id, first_name, last_name, created_at)
+      VALUES (${userId}, ${firstName}, ${lastName}, NOW())
+      RETURNING id, first_name, last_name, created_at
+    `,
+    sql`
+      INSERT INTO user_emails (id, user_id, email)
+      VALUES (${emailId}, ${userId}, ${email})
+    `,
+    sql`
+      INSERT INTO user_passwords (user_id, password_hash)
+      VALUES (${userId}, ${passwordHash})
+    `,
+  ]);
+  return users;
 }
