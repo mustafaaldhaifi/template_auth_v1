@@ -1,12 +1,6 @@
 import type { NextRequest } from "next/server";
-import {
-  expireSentCode,
-  get_sent_code,
-  getSignupDeviceId,
-  isSentCodeValid,
-  renewSentCode,
-  saveSentCode,
-} from "../../../../lib/auth/signup";
+import { expireSentCode, getSignupDeviceId, isSentCodeValid, renewSentCode, saveSentCode } from "../../../../lib/auth/signup";
+import { SentCodes_T_MS } from "../../../../lib/auth/database/sent_codes";
 import { send_email } from "../../../../lib/auth/email/emai_ms";
 import { randomInt } from "crypto";
 import { addDevice, emailExists } from "../../../../lib/db/neon/db";
@@ -21,12 +15,8 @@ function readRegisterValues(request: NextRequest) {
     first_name: { type: "string", maxLength: 80 },
     last_name: { type: "string", maxLength: 80 },
     password: { type: "string", minLength: 8, maxLength: 128 },
-    device_detail: {
-      name: { type: "string", maxLength: 100 },
-      os_version: { type: "string", maxLength: 50 },
-    },
-    email: { type: "email", maxLength: 254 },
-    coding_id: { type: "uuid", required: false },
+    device_detail: { name: { type: "string", maxLength: 100 }, os_version: { type: "string", maxLength: 50 } },
+    email: { type: "email", maxLength: 254 }
   });
 }
 
@@ -42,12 +32,7 @@ export async function POST(request: NextRequest): Promise<Response> {
   const values = await readRegisterValues(request);
   if (values instanceof Response) return values;
   const code = randomInt(0, 1_000_000).toString().padStart(6, "0");
-
-  // STEP 2: Reuse the matched code ID or follow the new-code path.
-  if (values.coding_id !== undefined) {
-    const response = await process_with_sent_code_id(values, values.coding_id, code);
-    if (response !== null) return response;
-  }
+ 
   return process_without_sent_code_id(values, code);
 }
 
@@ -56,27 +41,28 @@ export async function POST(request: NextRequest): Promise<Response> {
  * 1. Match the code to the device, email, and signup payload.
  * 2. Renew only an expired unused code and email the replacement.
  */
-async function process_with_sent_code_id(
-  values: RegisterValues,
-  coding_id: string,
-  code: string,
-): Promise<Response | null> {
+async function process_with_sent_code_id(values: RegisterValues, coding_id: string, code: string): Promise<Response | null> {
   const { installation_id, email, first_name, last_name } = values;
   // STEP 1: Find the code for this registration and device.
   const deviceId = await getSignupDeviceId(installation_id);
   if (deviceId === null) return null;
-  const sent_code = await get_sent_code(coding_id, email, { first_name, last_name }, "signup", deviceId);
+  const sent_code = await SentCodes_T_MS.read({
+    id: coding_id,
+    identifier: email.trim().toLowerCase(),
+    payload: { first_name, last_name },
+    type: "signup",
+    device_id: deviceId,
+  });
   if (sent_code === null) return null;
-  if (sent_code.used)
-    return Response.json({ error: "Verification code was already used" }, { status: 409 });
+  if (sent_code.used) return Response.json({ error: "Verification code was already used" }, { status: 409 });
 
   // STEP 2: Replace the expired hash and expiry in the same row.
   if (new Date(sent_code.expire_after).getTime() <= Date.now()) {
     const renewed = await renewSentCode(coding_id, code);
-    if (!renewed)
-      return Response.json({ error: "Verification code was not found" }, { status: 404 });
-    try { await send_email(email, "te", `رمز التحقق: ${code}\nصالح لمدة 5 دقائق.`); }
-    catch {
+    if (!renewed) return Response.json({ error: "Verification code was not found" }, { status: 404 });
+    try {
+      await send_email(email, "te", `رمز التحقق: ${code}\nصالح لمدة 5 دقائق.`);
+    } catch {
       await expireSentCode(coding_id);
       return Response.json({ error: "Could not send verification code" }, { status: 503 });
     }
@@ -100,13 +86,10 @@ async function process_without_sent_code_id(values: RegisterValues, code: string
 
     // STEP 2: Save and send a code only when none is active.
     if (!(await isSentCodeValid(email, deviceId, "signup"))) {
-      coding = await saveSentCode(email, deviceId, "signup", code, {
-        first_name,
-        last_name,
-        password_hash: await hashValue(password),
-      });
-      try { await send_email(email, "te", `رمز التحقق: ${code}\nصالح لمدة 5 دقائق.`); }
-      catch {
+      coding = await saveSentCode(email, deviceId, "signup", code, { first_name, last_name, password_hash: await hashValue(password) });
+      try {
+        await send_email(email, "te", `رمز التحقق: ${code}\nصالح لمدة 5 دقائق.`);
+      } catch {
         await expireSentCode(coding);
         return Response.json({ error: "Could not send verification code" }, { status: 503 });
       }

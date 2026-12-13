@@ -67,25 +67,6 @@ export async function saveSentCode(
   });
 }
 
-/** Returns a sent code when its ID, identifier, payload fields, type, and device match. */
-export async function get_sent_code(
-  id: string,
-  identifier: string,
-  payload: Record<string, unknown> | null,
-  type: string,
-  device_id: number,
-): Promise<{
-  id: string;
-  identifier: string;
-  payload: Record<string, unknown> | null;
-  type: string;
-  expire_after: Date | string;
-  used: boolean;
-} | null> {
-  const key = type === "signup" ? identifier.trim().toLowerCase() : identifier.trim();
-  return SentCodes_T_MS.read({ id, identifier: key, payload, type, device_id });
-}
-
 /** Replaces a sent code's hash and expiry using its ID. */
 export async function renewSentCode(
   id: string,
