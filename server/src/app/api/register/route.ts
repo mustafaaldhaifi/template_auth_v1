@@ -1,10 +1,10 @@
 import type { NextRequest } from "next/server";
-import { expireSentCode, getSignupDeviceId, renewSentCode, saveSentCode } from "../../../../lib/auth/signup";
+import { expireSentCode, renewSentCode, saveSentCode } from "../../../../lib/auth/signup";
+import { Devices_T_MS } from "../../../../lib/auth/database/devices";
 import { SentCodes_T_MS } from "../../../../lib/auth/database/sent_codes";
 import { UserEmails_T_MS } from "../../../../lib/auth/database/user_emails";
 import { send_email } from "../../../../lib/auth/email/emai_ms";
 import { randomInt } from "crypto";
-import { addDevice } from "../../../../lib/db/neon/db";
 import { hashValue } from "../../../../lib/crypto/cryptoms";
 import { readRequestFields } from "../../../../lib/auth/read-request-fields";
 
@@ -45,7 +45,7 @@ export async function POST(request: NextRequest): Promise<Response> {
 async function process_with_sent_code_id(values: RegisterValues, coding_id: string, code: string): Promise<Response | null> {
   const { installation_id, email, first_name, last_name } = values;
   // STEP 1: Find the code for this registration and device.
-  const deviceId = await getSignupDeviceId(installation_id);
+  const deviceId = await Devices_T_MS.read(installation_id);
   if (deviceId === null) return null;
   const sent_code = await SentCodes_T_MS.read({
     id: coding_id,
@@ -82,8 +82,8 @@ async function process(values: RegisterValues, code: string): Promise<Response> 
 
   // STEP 1: Look up the email and device.
   if ((await UserEmails_T_MS.read(email)) === null) {
-    let deviceId = await getSignupDeviceId(installation_id);
-    if (deviceId === null) deviceId = await addDevice(installation_id, platform_id, device_detail);
+    let deviceId = await Devices_T_MS.read(installation_id);
+    if (deviceId === null) deviceId = await Devices_T_MS.insert(installation_id, platform_id, device_detail);
 
     // STEP 2: Save and send a code only when none is active.
     const latestCode = await SentCodes_T_MS.readLatest(email.trim().toLowerCase(), deviceId, "signup");

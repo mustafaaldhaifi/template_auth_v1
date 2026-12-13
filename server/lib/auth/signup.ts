@@ -19,18 +19,6 @@ const codeHash = (code: string) =>
   createHmac("sha256", secret()).update(code).digest("hex");
 
 /**
- * Resolves the stored device ID for a registration request.
- * 1. Validate the platform and installation ID.
- * 2. Find the matching device and ensure its ID fits sent_codes.device_id.
- */
-export async function getSignupDeviceId(installation: unknown) {
-  const [device] =
-    await getDb()`SELECT id FROM devices WHERE intallation_id = ${installation} LIMIT 1`;
-  const id = Number(device?.id);
-  return Number.isSafeInteger(id) && id > 0 && id <= 2147483647 ? id : null;
-}
-
-/**
  * Saves a sent code with a five-minute expiry and returns its UUID.
  * 1. Validate and normalize the lookup values.
  * 2. Store the keyed code hash and optional payload.

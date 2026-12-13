@@ -32,21 +32,6 @@ export async function getUsers() {
 }
 
 /**
- * Adds a device and returns its database-generated ID.
- */
-export async function addDevice(
-  installationId: string,
-  platformId: number,
-  detail: { name: string; os_version: string },
-): Promise<number> {
-  const [device] =
-    await getDb()`INSERT INTO devices (intallation_id, platform_id, detail)
-    VALUES (${installationId}, ${platformId}, ${JSON.stringify(detail)})
-    RETURNING id`;
-  return Number(device.id);
-}
-
-/**
  * Finds a user by email and verifies the supplied password.
  * 1. Read the user and stored password hash through their user ID.
  * 2. Derive and compare the password hash.

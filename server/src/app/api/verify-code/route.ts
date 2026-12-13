@@ -1,5 +1,6 @@
 import type { NextRequest } from "next/server";
-import { completeSignup, getSignupDeviceId } from "../../../../lib/auth/signup";
+import { completeSignup } from "../../../../lib/auth/signup";
+import { Devices_T_MS } from "../../../../lib/auth/database/devices";
 
 /**
  * Verifies a signup code and returns the newly created user.
@@ -25,7 +26,7 @@ export async function POST(request: NextRequest): Promise<Response> {
       typeof installation !== "string" ||
       !/^[0-9a-f]{8}(?:-[0-9a-f]{4}){3}-[0-9a-f]{12}$/i.test(installation))
     return Response.json({ error: "Valid platform_id and installation_id are required" }, { status: 400 });
-  const deviceId = await getSignupDeviceId(installation);
+  const deviceId = await Devices_T_MS.read(installation);
   if (!deviceId) return Response.json({ error: "Registered device required" }, { status: 400 });
 
   // STEP 3: Create the user only when the code is valid.
