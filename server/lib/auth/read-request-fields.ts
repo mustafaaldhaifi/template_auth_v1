@@ -1,3 +1,6 @@
+import type { NextRequest } from "next/server";
+import { resolveInstallationId } from "./resolve-installation-id";
+
 type PrimitiveRule = "string" | "email" | "uuid" | "optionalString" | "integer" | "platform";
 type TextRule = { type: "string" | "email" | "uuid" | "optionalString"; required?: boolean; length?: number; minLength?: number; maxLength?: number };
 type NumberRule = { type: "integer" | "platform"; required?: boolean };
@@ -62,10 +65,11 @@ function validateFields(body: unknown, fields: Record<string, FieldRule>, path =
 /**
  * Reads a JSON request and validates the fields described by the caller.
  * 1. Parse the body and require a JSON object.
- * 2. Validate each requested field and return typed values or a 400 response.
+ * 2. Resolve the installation ID from its platform-specific source when requested.
+ * 3. Validate each requested field and return typed values or a 400 response.
  */
 export async function readRequestFields<const T extends Record<string, FieldRule>>(
-  request: Request,
+  request: NextRequest,
   fields: T,
 ): Promise<FieldValues<T> | Response> {
   // STEP 1: Parse the JSON body.
@@ -73,7 +77,14 @@ export async function readRequestFields<const T extends Record<string, FieldRule
   try { body = await request.json(); }
   catch { return Response.json({ error: "Invalid JSON body" }, { status: 400 }); }
 
-  // STEP 2: Validate the requested fields at every declared level.
+  // STEP 2: Supply the platform-specific installation ID to field validation.
+  if (body !== null && typeof body === "object" && !Array.isArray(body) && "installation_id" in fields) {
+    const installationId = resolveInstallationId(request, body as Record<string, unknown>);
+    if (installationId instanceof Response) return installationId;
+    body = { ...body, installation_id: installationId };
+  }
+
+  // STEP 3: Validate the requested fields at every declared level.
   const values = validateFields(body, fields);
   if (values instanceof Response) return values;
   return values as FieldValues<T>;

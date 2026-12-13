@@ -1,4 +1,5 @@
 import type { NextRequest } from "next/server";
+import { resolveInstallationId } from "../auth/resolve-installation-id";
 import { checkJWT } from "./jwtms";
 
 type AuthenticatedRequest = {
@@ -9,8 +10,8 @@ type AuthenticatedRequest = {
 /**
  * Authenticates a request using its bearer JWT and installation ID.
  * 1. Require a bearer token and parse the JSON body.
- * 2. Validate the platform and locate its installation ID.
- * 3. Check the JWT and return the user ID with the parsed body.
+ * 2. Resolve the installation ID from the shared platform rule.
+ * 3. Check the JWT and return the user ID with the resolved body.
  */
 export async function authenticateRequest(
   request: NextRequest,
@@ -31,17 +32,9 @@ export async function authenticateRequest(
     ? parsed as Record<string, unknown>
     : {};
 
-  // STEP 2: Validate the platform and select the installation ID source.
-  const platform_id = body.platform_id;
-  if (platform_id !== 1 && platform_id !== 2 && platform_id !== 3) {
-    return Response.json({ error: "platform_id must be 1, 2, or 3" }, { status: 400 });
-  }
-  const installation_id = platform_id === 3
-    ? request.cookies.get("installation_id")?.value
-    : body.installation_id;
-  if (typeof installation_id !== "string" || installation_id.trim() === "") {
-    return Response.json({ error: "installation_id is required" }, { status: 400 });
-  }
+  // STEP 2: Resolve and validate the platform-specific installation ID.
+  const installation_id = resolveInstallationId(request, body);
+  if (installation_id instanceof Response) return installation_id;
 
   // STEP 3: Verify the token and preserve the parsed body for the route.
   const result = await checkJWT(bearer[1], installation_id);
@@ -53,5 +46,5 @@ export async function authenticateRequest(
         : "Invalid JWT";
     return Response.json({ error: message }, { status: 401 });
   }
-  return { user_id: result.user_id, body };
+  return { user_id: result.user_id, body: { ...body, installation_id } };
 }
