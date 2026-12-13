@@ -1,9 +1,10 @@
 import type { NextRequest } from "next/server";
 import { expireSentCode, getSignupDeviceId, isSentCodeValid, renewSentCode, saveSentCode } from "../../../../lib/auth/signup";
 import { SentCodes_T_MS } from "../../../../lib/auth/database/sent_codes";
+import { UserEmails_T_MS } from "../../../../lib/auth/database/user_emails";
 import { send_email } from "../../../../lib/auth/email/emai_ms";
 import { randomInt } from "crypto";
-import { addDevice, emailExists } from "../../../../lib/db/neon/db";
+import { addDevice } from "../../../../lib/db/neon/db";
 import { hashValue } from "../../../../lib/crypto/cryptoms";
 import { readRequestFields } from "../../../../lib/auth/read-request-fields";
 
@@ -16,7 +17,7 @@ function readRegisterValues(request: NextRequest) {
     last_name: { type: "string", maxLength: 80 },
     password: { type: "string", minLength: 8, maxLength: 128 },
     device_detail: { name: { type: "string", maxLength: 100 }, os_version: { type: "string", maxLength: 50 } },
-    email: { type: "email", maxLength: 254 }
+    email: { type: "email", maxLength: 254 },
   });
 }
 
@@ -32,7 +33,7 @@ export async function POST(request: NextRequest): Promise<Response> {
   const values = await readRegisterValues(request);
   if (values instanceof Response) return values;
   const code = randomInt(0, 1_000_000).toString().padStart(6, "0");
- 
+
   return process_without_sent_code_id(values, code);
 }
 
@@ -77,23 +78,23 @@ async function process_with_sent_code_id(values: RegisterValues, coding_id: stri
  */
 async function process_without_sent_code_id(values: RegisterValues, code: string): Promise<Response> {
   const { installation_id, platform_id, email, device_detail, first_name, last_name, password } = values;
-  let coding = "-1";
+  let code_identifier = undefined;
 
   // STEP 1: Look up the email and device.
-  if (!(await emailExists(email))) {
+  if ((await UserEmails_T_MS.read(email)) === null) {
     let deviceId = await getSignupDeviceId(installation_id);
     if (deviceId === null) deviceId = await addDevice(installation_id, platform_id, device_detail);
 
     // STEP 2: Save and send a code only when none is active.
     if (!(await isSentCodeValid(email, deviceId, "signup"))) {
-      coding = await saveSentCode(email, deviceId, "signup", code, { first_name, last_name, password_hash: await hashValue(password) });
+      code_identifier = await saveSentCode(email, deviceId, "signup", code, { first_name, last_name, password_hash: await hashValue(password) });
       try {
         await send_email(email, "te", `رمز التحقق: ${code}\nصالح لمدة 5 دقائق.`);
       } catch {
-        await expireSentCode(coding);
+        await expireSentCode(code_identifier);
         return Response.json({ error: "Could not send verification code" }, { status: 503 });
       }
     }
   }
-  return Response.json({ installation_id, coding });
+  return Response.json({ installation_id, code_identifier });
 }

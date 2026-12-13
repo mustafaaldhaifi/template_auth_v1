@@ -31,13 +31,6 @@ export async function getUsers() {
   return sql`SELECT id, first_name, last_name, created_at FROM users`;
 }
 
-/** Returns whether an email already exists in user_emails. */
-export async function emailExists(email: string): Promise<boolean> {
-  const [row] =
-    await getDb()`SELECT EXISTS(SELECT 1 FROM user_emails WHERE email = ${email}) AS found`;
-  return (row as { found: boolean }).found;
-}
-
 /**
  * Adds a device and returns its database-generated ID.
  */

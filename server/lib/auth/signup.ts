@@ -6,9 +6,10 @@ import {
 } from "node:crypto";
 import nodemailer from "nodemailer";
 import { hashValue } from "../crypto/cryptoms";
-import { emailExists, getDb } from "../db/neon/db";
+import { getDb } from "../db/neon/db";
 import { getRedis } from "../redis/redis-client";
 import { SentCodes_T_MS } from "./database/sent_codes";
+import { UserEmails_T_MS } from "./database/user_emails";
 
 const secret = () => {
   if (!process.env.PASSWORD_RESET_CODE_SECRET)
@@ -95,7 +96,7 @@ export async function startSignup(
 ) {
   // STEP 1: Check account existence and limit resend frequency.
   const sql = getDb();
-  if (await emailExists(email)) return { status: "exists" } as const;
+  if ((await UserEmails_T_MS.read(email)) !== null) return { status: "exists" } as const;
   const redis = await getRedis();
   const cooldown = `signup:send:${createHmac("sha256", secret()).update(email).digest("hex")}`;
   if (!(await redis.set(cooldown, "1", { NX: true, EX: 60 })))
