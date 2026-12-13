@@ -2,7 +2,6 @@ import {
   createHmac,
   randomInt,
   randomUUID,
-  timingSafeEqual,
 } from "node:crypto";
 import nodemailer from "nodemailer";
 import { hashValue } from "../crypto/cryptoms";
@@ -43,7 +42,7 @@ export async function saveSentCode(
   code: string,
   payload?: Record<string, unknown>,
 ): Promise<string> {
-  // STEP 1: Require values that can be checked by isSentCodeValid.
+  // STEP 1: Require valid values before storing the code.
   if (
     !identifier.trim() ||
     !type.trim() ||
@@ -133,55 +132,6 @@ export async function startSignup(
     return { status: "send_failed" } as const;
   }
   return { status: "sent", code_id: id } as const;
-}
-
-/**
- * Checks whether the latest sent code is present, unused, and unexpired.
- * 1. Find the latest created or renewed code for the identifier, device, and type.
- * 2. Compare the code only when provided.
- * 3. Check the expiration date after fetching it.
- */
-export async function isSentCodeValid(
-  identifier: string,
-  deviceId: number,
-  type: string,
-  code?: string,
-): Promise<boolean> {
-  // STEP 1: Validate the lookup and fetch its newest code.
-  if (
-    !identifier.trim() ||
-    !type.trim() ||
-    (code !== undefined && !/^\d{6}$/.test(code)) ||
-    !Number.isSafeInteger(deviceId) ||
-    deviceId < 1 ||
-    deviceId > 2147483647
-  )
-    return false;
-  const key =
-    type === "signup" ? identifier.trim().toLowerCase() : identifier.trim();
-  const [found] =
-    await getDb()`SELECT id, hash_code, used, expire_after AT TIME ZONE 'UTC' AS expires_at
-    FROM sent_codes WHERE identifier = ${key} AND device_id = ${deviceId} AND type = ${type}
-    ORDER BY COALESCE(updated_at, created_at) DESC, id DESC LIMIT 1`;
-  if (!found) return false;
-  const row = found as {
-    id: string;
-    hash_code: string;
-    used: boolean;
-    expires_at: Date | string;
-  };
-  if (row.used) return false;
-
-  // STEP 2: Verify the code only when the caller supplied one.
-  if (code !== undefined) {
-    if (!/^[0-9a-f]{64}$/i.test(row.hash_code)) return false;
-    const expected = Buffer.from(row.hash_code, "hex");
-    const actual = Buffer.from(codeHash(code), "hex");
-    if (!timingSafeEqual(actual, expected)) return false;
-  }
-
-  // STEP 3: Check expiry after loading the stored date.
-  return Date.now() < new Date(row.expires_at).getTime();
 }
 
 /**

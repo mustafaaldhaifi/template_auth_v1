@@ -1,4 +1,4 @@
-import { and, eq, sql } from "drizzle-orm";
+import { and, desc, eq, sql } from "drizzle-orm";
 import { drizzle } from "drizzle-orm/neon-http";
 import { boolean, integer, json, pgTable, text, timestamp, uuid } from "drizzle-orm/pg-core";
 import { getDb } from "../../db/neon/db";
@@ -47,6 +47,18 @@ export class SentCodes_T_MS {
           eq(sentCodes.type, type),
         ),
       )
+      .limit(1);
+    return row ?? null;
+  }
+
+  /** Reads the newest sent code for an identifier, device, and type. */
+  static async readLatest(identifier: string, deviceId: number, type: string): Promise<SentCodeRow | null> {
+    const db = drizzle({ client: getDb() });
+    const [row] = await db
+      .select()
+      .from(sentCodes)
+      .where(and(eq(sentCodes.identifier, identifier), eq(sentCodes.device_id, deviceId), eq(sentCodes.type, type)))
+      .orderBy(desc(sql`COALESCE(${sentCodes.updated_at}, ${sentCodes.created_at})`), desc(sentCodes.id))
       .limit(1);
     return row ?? null;
   }

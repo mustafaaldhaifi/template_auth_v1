@@ -1,5 +1,5 @@
 import type { NextRequest } from "next/server";
-import { expireSentCode, getSignupDeviceId, isSentCodeValid, renewSentCode, saveSentCode } from "../../../../lib/auth/signup";
+import { expireSentCode, getSignupDeviceId, renewSentCode, saveSentCode } from "../../../../lib/auth/signup";
 import { SentCodes_T_MS } from "../../../../lib/auth/database/sent_codes";
 import { UserEmails_T_MS } from "../../../../lib/auth/database/user_emails";
 import { send_email } from "../../../../lib/auth/email/emai_ms";
@@ -86,7 +86,8 @@ async function process_without_sent_code_id(values: RegisterValues, code: string
     if (deviceId === null) deviceId = await addDevice(installation_id, platform_id, device_detail);
 
     // STEP 2: Save and send a code only when none is active.
-    if (!(await isSentCodeValid(email, deviceId, "signup"))) {
+    const latestCode = await SentCodes_T_MS.readLatest(email.trim().toLowerCase(), deviceId, "signup");
+    if (latestCode === null || latestCode.used || latestCode.expire_after.getTime() <= Date.now()) {
       code_identifier = await saveSentCode(email, deviceId, "signup", code, { first_name, last_name, password_hash: await hashValue(password) });
       try {
         await send_email(email, "te", `رمز التحقق: ${code}\nصالح لمدة 5 دقائق.`);
