@@ -34,7 +34,7 @@ export async function POST(request: NextRequest): Promise<Response> {
   if (values instanceof Response) return values;
   const code = randomInt(0, 1_000_000).toString().padStart(6, "0");
 
-  return process_without_sent_code_id(values, code);
+  return process(values, code);
 }
 
 /**
@@ -76,7 +76,7 @@ async function process_with_sent_code_id(values: RegisterValues, coding_id: stri
  * 1. Check the email and find or create its device.
  * 2. Save and deliver a code when the latest one is no longer valid.
  */
-async function process_without_sent_code_id(values: RegisterValues, code: string): Promise<Response> {
+async function process(values: RegisterValues, code: string): Promise<Response> {
   const { installation_id, platform_id, email, device_detail, first_name, last_name, password } = values;
   let code_identifier = undefined;
 
