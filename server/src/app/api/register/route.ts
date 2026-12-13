@@ -1,5 +1,5 @@
 import type { NextRequest } from "next/server";
-import { renewSentCode, saveSentCode } from "../../../../lib/auth/signup";
+import { renewSentCode, saveSentCode, signupVerificationEmail } from "../../../../lib/auth/signup";
 import { Devices_T_MS } from "../../../../lib/auth/database/devices";
 import { SentCodes_T_MS } from "../../../../lib/auth/database/sent_codes";
 import { UserEmails_T_MS } from "../../../../lib/auth/database/user_emails";
@@ -11,7 +11,7 @@ import { readRequestFields } from "../../../../lib/auth/read-request-fields";
 /** Reads and validates required registration fields. */
 function readRegisterValues(request: NextRequest) {
   return readRequestFields(request, {
-    installation_id: { type: "uuid" },
+    installation_id: { type: "uuid", required: false },
     platform_id: "platform",
     first_name: { type: "string", maxLength: 80 },
     last_name: { type: "string", maxLength: 80 },
@@ -45,7 +45,7 @@ export async function POST(request: NextRequest): Promise<Response> {
 async function process_with_sent_code_id(values: RegisterValues, coding_id: string, code: string): Promise<Response | null> {
   const { installation_id, email, first_name, last_name } = values;
   // STEP 1: Find the code for this registration and device.
-  const deviceId = await Devices_T_MS.read(installation_id);
+  const deviceId = await Devices_T_MS.read(installation_id ?? "-1");
   if (deviceId === null) return null;
   const sent_code = await SentCodes_T_MS.read({
     id: coding_id,
@@ -62,7 +62,8 @@ async function process_with_sent_code_id(values: RegisterValues, coding_id: stri
     const renewed = await renewSentCode(coding_id, code);
     if (!renewed) return Response.json({ error: "Verification code was not found" }, { status: 404 });
     try {
-      await send_email(email, "te", `رمز التحقق: ${code}\nصالح لمدة 5 دقائق.`);
+      const { subject, text } = signupVerificationEmail(code);
+      await send_email(email, subject, text);
     } catch {
       await SentCodes_T_MS.expire(coding_id);
       return Response.json({ error: "Could not send verification code" }, { status: 503 });
@@ -82,14 +83,15 @@ async function process(values: RegisterValues, code: string): Promise<Response> 
 
   // STEP 1: Look up the email and device.
   if ((await UserEmails_T_MS.read(email)) === null) {
-    const deviceId = await Devices_T_MS.getOrCreate(installation_id, platform_id, device_detail);
+    const deviceId = await Devices_T_MS.getOrCreate(installation_id ?? "-1", platform_id, device_detail);
 
     // STEP 2: Save and send a code only when none is active.
     const latestCode = await SentCodes_T_MS.readLatest(email.trim().toLowerCase(), deviceId, "signup");
     if (latestCode === null || latestCode.used || latestCode.expire_after.getTime() <= Date.now()) {
       code_identifier = await saveSentCode(email, deviceId, "signup", code, { first_name, last_name, password_hash: await hashValue(password) });
       try {
-        await send_email(email, "te", `رمز التحقق: ${code}\nصالح لمدة 5 دقائق.`);
+        const { subject, text } = signupVerificationEmail(code);
+        await send_email(email, subject, text);
       } catch {
         await SentCodes_T_MS.expire(code_identifier);
         return Response.json({ error: "Could not send verification code" }, { status: 503 });

@@ -18,6 +18,22 @@ const secret = () => {
 const codeHash = (code: string) =>
   createHmac("sha256", secret()).update(code).digest("hex");
 
+/** Builds the email subject and message for signup verification. */
+export function signupVerificationEmail(code: string) {
+  return {
+    subject: "تأكيد إنشاء حسابك | رمز التحقق",
+    text: `مرحبًا،
+
+شكرًا لبدء إنشاء حسابك. لإتمام التسجيل، أدخل رمز التحقق التالي:
+
+${code}
+
+هذا الرمز صالح لمدة 5 دقائق. حفاظًا على أمان حسابك، لا تشاركه مع أي شخص.
+
+إذا لم تطلب إنشاء حساب، يمكنك تجاهل هذه الرسالة.`,
+  };
+}
+
 /**
  * Saves a sent code with a five-minute expiry and returns its UUID.
  * 1. Validate and normalize the lookup values.
@@ -106,8 +122,7 @@ export async function startSignup(
       .sendMail({
         from: SMTP_FROM,
         to: email,
-        subject: "رمز تأكيد التسجيل",
-        text: `رمز التحقق: ${code}\nصالح لمدة 5 دقائق.`,
+        ...signupVerificationEmail(code),
       });
   } catch {
     await sql`UPDATE sent_codes SET used = true WHERE id = ${id}`;
