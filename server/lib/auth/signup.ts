@@ -63,12 +63,6 @@ export async function renewSentCode(
   return SentCodes_T_MS.update(id, codeHash(code));
 }
 
-/** Expires a code whose email could not be delivered so it can be retried. */
-export async function expireSentCode(id: string): Promise<void> {
-  await getDb()`UPDATE sent_codes SET expire_after = now() AT TIME ZONE 'UTC'
-    WHERE id = ${id} AND used = false`;
-}
-
 /**
  * Creates and emails a short-lived signup code without creating the user.
  * 1. Reject existing accounts and throttle new code requests.

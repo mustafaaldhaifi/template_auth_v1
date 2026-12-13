@@ -1,5 +1,5 @@
 import type { NextRequest } from "next/server";
-import { expireSentCode, renewSentCode, saveSentCode } from "../../../../lib/auth/signup";
+import { renewSentCode, saveSentCode } from "../../../../lib/auth/signup";
 import { Devices_T_MS } from "../../../../lib/auth/database/devices";
 import { SentCodes_T_MS } from "../../../../lib/auth/database/sent_codes";
 import { UserEmails_T_MS } from "../../../../lib/auth/database/user_emails";
@@ -64,7 +64,7 @@ async function process_with_sent_code_id(values: RegisterValues, coding_id: stri
     try {
       await send_email(email, "te", `رمز التحقق: ${code}\nصالح لمدة 5 دقائق.`);
     } catch {
-      await expireSentCode(coding_id);
+      await SentCodes_T_MS.expire(coding_id);
       return Response.json({ error: "Could not send verification code" }, { status: 503 });
     }
   }
@@ -82,8 +82,7 @@ async function process(values: RegisterValues, code: string): Promise<Response> 
 
   // STEP 1: Look up the email and device.
   if ((await UserEmails_T_MS.read(email)) === null) {
-    let deviceId = await Devices_T_MS.read(installation_id);
-    if (deviceId === null) deviceId = await Devices_T_MS.insert(installation_id, platform_id, device_detail);
+    const deviceId = await Devices_T_MS.getOrCreate(installation_id, platform_id, device_detail);
 
     // STEP 2: Save and send a code only when none is active.
     const latestCode = await SentCodes_T_MS.readLatest(email.trim().toLowerCase(), deviceId, "signup");
@@ -92,7 +91,7 @@ async function process(values: RegisterValues, code: string): Promise<Response> 
       try {
         await send_email(email, "te", `رمز التحقق: ${code}\nصالح لمدة 5 دقائق.`);
       } catch {
-        await expireSentCode(code_identifier);
+        await SentCodes_T_MS.expire(code_identifier);
         return Response.json({ error: "Could not send verification code" }, { status: 503 });
       }
     }

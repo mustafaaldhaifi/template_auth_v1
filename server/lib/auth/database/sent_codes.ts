@@ -73,4 +73,13 @@ export class SentCodes_T_MS {
       .returning({ id: sentCodes.id });
     return row !== undefined;
   }
+
+  /** Expires an unused sent code by ID so it can be retried. */
+  static async expire(id: string): Promise<void> {
+    const db = drizzle({ client: getDb() });
+    await db
+      .update(sentCodes)
+      .set({ expire_after: sql`now() AT TIME ZONE 'UTC'` })
+      .where(and(eq(sentCodes.id, id), eq(sentCodes.used, false)));
+  }
 }
