@@ -55,42 +55,6 @@ export async function POST(request: NextRequest): Promise<Response> {
   return response;
 }
 
-/**
- * Renews a matching expired code or returns its existing ID.
- * 1. Match the code to the device, email, and signup payload.
- * 2. Renew only an expired unused code and email the replacement.
- * 3. Return the installation ID only for non-browser platforms.
- */
-async function process_with_sent_code_id(values: ResolvedRegisterValues, coding_id: string, code: string): Promise<Response | null> {
-  const { installation_id, platform_id, email, first_name, last_name } = values;
-  // STEP 1: Find the code for this registration and device.
-  const deviceId = await Devices_T_MS.read(installation_id);
-  if (deviceId === null) return null;
-  const sent_code = await SentCodes_T_MS.read({
-    id: coding_id,
-    identifier: email.trim().toLowerCase(),
-    payload: { first_name, last_name },
-    type: "signup",
-    device_id: deviceId,
-  });
-  if (sent_code === null) return null;
-  if (sent_code.used) return Response.json({ error: "Verification code was already used" }, { status: 409 });
-
-  // STEP 2: Replace the expired hash and expiry in the same row.
-  if (new Date(sent_code.expire_after).getTime() <= Date.now()) {
-    const renewed = await renewSentCode(coding_id, code);
-    if (!renewed) return Response.json({ error: "Verification code was not found" }, { status: 404 });
-    try {
-      const { subject, text } = signupVerificationEmail(code);
-      await send_email(email, subject, text);
-    } catch {
-      await SentCodes_T_MS.expire(coding_id);
-      return Response.json({ error: "Could not send verification code" }, { status: 503 });
-    }
-  }
-  // STEP 3: Browser requests use the cookie for their installation ID.
-  return Response.json(platform_id === 3 ? { coding: coding_id } : { installation_id, coding: coding_id });
-}
 
 /**
  * Sends a new signup code when the email has no active code.
