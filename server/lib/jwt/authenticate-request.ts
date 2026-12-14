@@ -1,4 +1,5 @@
 import type { NextRequest } from "next/server";
+import { Devices_T_MS } from "../auth/database/devices";
 import { resolveInstallationId } from "../auth/resolve-installation-id";
 import { checkJWT } from "./jwtms";
 
@@ -11,7 +12,8 @@ type AuthenticatedRequest = {
  * Authenticates a request using its bearer JWT and installation ID.
  * 1. Require a bearer token and parse the JSON body.
  * 2. Resolve the installation ID from the shared platform rule.
- * 3. Check the JWT and return the user ID with the resolved body.
+ * 3. Verify the JWT against the installation ID.
+ * 4. Require the device in the database and return the user ID.
  */
 export async function authenticateRequest(
   request: NextRequest,
@@ -36,7 +38,7 @@ export async function authenticateRequest(
   const installation_id = resolveInstallationId(request, body);
   if (installation_id instanceof Response) return installation_id;
 
-  // STEP 3: Verify the token and preserve the parsed body for the route.
+  // STEP 3: Verify the token against the resolved installation ID.
   const result = await checkJWT(bearer[1], installation_id);
   if (result.error !== null) {
     const message = result.error === "expired"
@@ -46,5 +48,9 @@ export async function authenticateRequest(
         : "Invalid JWT";
     return Response.json({ error: message }, { status: 401 });
   }
+
+  // STEP 4: Reject tokens bound to an installation that is no longer registered.
+  if ((await Devices_T_MS.read(installation_id)) === null)
+    return Response.json({ error: "Registered device required" }, { status: 400 });
   return { user_id: result.user_id, body: { ...body, installation_id } };
 }
