@@ -7,6 +7,10 @@ import { send_email } from "../../../../lib/auth/email/emai_ms";
 import { randomInt, randomUUID } from "crypto";
 import { hashValue } from "../../../../lib/crypto/cryptoms";
 import { readRequestFields } from "../../../../lib/auth/read-request-fields";
+import { z } from "zod";
+import { error_input } from "../../../../lib/errors/requests";
+
+const emailSchema = z.object({ email: z.email().max(254) });
 
 const registerFields = {
   installation_id: { type: "uuid", required: false },
@@ -15,27 +19,26 @@ const registerFields = {
   last_name: { type: "string", maxLength: 80 },
   password: { type: "string", minLength: 8, maxLength: 128 },
   device_detail: { name: { type: "string", maxLength: 100 }, os_version: { type: "string", maxLength: 50 } },
-  email: { type: "email", maxLength: 254 },
 } as const;
 
-/** Reads and validates registration fields. */
-function readRegisterValues(request: NextRequest) {
-  return readRequestFields(request, registerFields);
-}
-
-type RegisterValues = Exclude<Awaited<ReturnType<typeof readRegisterValues>>, Response>;
-type ResolvedRegisterValues = RegisterValues & { installation_id: string };
+type RegisterValues = Exclude<Awaited<ReturnType<typeof readRequestFields<typeof registerFields>>>, Response>;
+type ResolvedRegisterValues = RegisterValues & { installation_id: string; email: string };
 
 /**
  * Starts registration using its declared installation ID rule.
- * 1. Validate fields and generate an ID only when this route allows omission.
+ * 1. Read fields, validate the email with Zod, and generate an optional ID.
  * 2. Find or create the device according to the required setting.
  * 3. Process the signup, returning a new ID in JSON or a browser cookie.
  */
 export async function POST(request: NextRequest): Promise<Response> {
-  // STEP 1: Read the selected source and supply a missing optional ID.
-  const values = await readRegisterValues(request);
+  // STEP 1: Validate request fields and read the email directly from the body with Zod.
+  // NOTE: The clone lets both validators read the same request body.
+  const emailRequest = request.clone();
+  const values = await readRequestFields(request, registerFields);
   if (values instanceof Response) return values;
+  const emailBody: unknown = await emailRequest.json();
+  const email = emailSchema.safeParse(emailBody);
+  if (!email.success) return error_input("email is invalid");
   const generated = values.installation_id === undefined;
   const installation_id = values.installation_id ?? randomUUID();
 
@@ -47,7 +50,7 @@ export async function POST(request: NextRequest): Promise<Response> {
 
   // STEP 3: Process the signup and return the ID through the platform's response channel.
   const code = randomInt(0, 1_000_000).toString().padStart(6, "0");
-  const response = await process({ ...values, installation_id }, code, deviceId);
+  const response = await process({ ...values, email: email.data.email, installation_id }, code, deviceId);
   if (generated && values.platform_id === 3) {
     const secure = request.nextUrl.protocol === "https:" ? "; Secure" : "";
     response.headers.append("Set-Cookie", `installation_id=${installation_id}; Path=/; HttpOnly; SameSite=Lax; Max-Age=31536000${secure}`);

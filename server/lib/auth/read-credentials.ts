@@ -1,3 +1,5 @@
+import { readJsonBody } from "../validate/request";
+
 type Credentials = {
   body: Record<string, unknown>;
   email: string;
@@ -11,14 +13,10 @@ type Credentials = {
  */
 export async function readCredentials(request: Request): Promise<Credentials | Response> {
   // STEP 1: Parse the JSON request body.
-  let parsed: unknown;
-  try {
-    parsed = await request.json();
-  } catch {
-    return Response.json({ error: "Invalid JSON body" }, { status: 400 });
-  }
+  const parsed = await readJsonBody(request);
+  if (parsed instanceof Response) return parsed;
   // STEP 2: Validate the parsed credentials.
-  return validateCredentials(parsed);
+  return validateCredentials(parsed.body);
 }
 
 /**

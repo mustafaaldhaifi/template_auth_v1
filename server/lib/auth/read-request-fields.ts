@@ -1,4 +1,5 @@
 import type { NextRequest } from "next/server";
+import { readJsonBody } from "../validate/request";
 import { resolveInstallationId } from "./resolve-installation-id";
 
 type PrimitiveRule = "string" | "email" | "uuid" | "optionalString" | "integer" | "platform";
@@ -73,9 +74,9 @@ export async function readRequestFields<const T extends Record<string, FieldRule
   fields: T,
 ): Promise<FieldValues<T> | Response> {
   // STEP 1: Parse the JSON body.
-  let body: unknown;
-  try { body = await request.json(); }
-  catch { return Response.json({ error: "Invalid JSON body" }, { status: 400 }); }
+  const parsed = await readJsonBody(request);
+  if (parsed instanceof Response) return parsed;
+  let body = parsed.body;
 
   // STEP 2: Supply the platform-specific installation ID to field validation.
   if (body !== null && typeof body === "object" && !Array.isArray(body) && "installation_id" in fields) {

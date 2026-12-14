@@ -1,5 +1,6 @@
 import type { NextRequest } from "next/server";
 import { Devices_T_MS } from "../auth/database/devices";
+import { readJsonBody } from "../validate/request";
 import { resolveInstallationId } from "../auth/resolve-installation-id";
 import { checkJWT } from "./jwtms";
 
@@ -24,14 +25,10 @@ export async function authenticateRequest(
     return Response.json({ error: "Bearer JWT required" }, { status: 401 });
   }
 
-  let parsed: unknown;
-  try {
-    parsed = await request.json();
-  } catch {
-    return Response.json({ error: "Invalid JSON body" }, { status: 400 });
-  }
-  const body = parsed !== null && typeof parsed === "object" && !Array.isArray(parsed)
-    ? parsed as Record<string, unknown>
+  const parsed = await readJsonBody(request);
+  if (parsed instanceof Response) return parsed;
+  const body = parsed.body !== null && typeof parsed.body === "object" && !Array.isArray(parsed.body)
+    ? parsed.body as Record<string, unknown>
     : {};
 
   // STEP 2: Resolve and validate the platform-specific installation ID.
