@@ -79,7 +79,9 @@ export async function readRequestFields<const T extends Record<string, FieldRule
 
   // STEP 2: Supply the platform-specific installation ID to field validation.
   if (body !== null && typeof body === "object" && !Array.isArray(body) && "installation_id" in fields) {
-    const installationId = resolveInstallationId(request, body as Record<string, unknown>);
+    const installationRule = fields.installation_id;
+    const optional = isConfigRule(installationRule) && installationRule.required === false;
+    const installationId = resolveInstallationId(request, body as Record<string, unknown>, optional);
     if (installationId instanceof Response) return installationId;
     body = { ...body, installation_id: installationId };
   }
