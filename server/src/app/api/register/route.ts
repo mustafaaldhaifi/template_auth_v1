@@ -71,49 +71,35 @@ export async function POST(request: NextRequest): Promise<Response> {
 }
 
 /**
- * Processes a signup request with an optional code identifier.
- * 1. Check the email and read the supplied code or the latest code.
- * 2. Create a code when absent, used, or expired.
- * 3. Return the code identifier and expiry with the platform response.
+ * Returns an active signup code or sends a replacement.
+ * 1. Reject an existing account and locate the requested or latest code.
+ * 2. Create and email a code when no active code is available.
+ * 3. Return the code ID and expiry for the selected platform.
  */
 async function process(values: ResolvedRegisterValues, deviceId: number): Promise<Response> {
-  const { installation_id, platform_id, email, first_name, last_name, password } = values;
-  // STEP 1: Reject existing users and check a supplied code against this email and device.
-  if ((await UserEmails_T_MS.read(email)) !== null)
-    return Response.json({ error: "Email already registered" }, { status: 409 });
-  const identifier = email.trim().toLowerCase();
-  const sent_code =
-    values.code_identifier === undefined
-      ? await SentCodes_T_MS.readLatest(identifier, deviceId, type)
-      : await SentCodes_T_MS.read({
-          id: values.code_identifier,
-          identifier,
-          type,
-          device_id: deviceId,
-        });
-  if (values.code_identifier !== undefined && sent_code === null)
-    return error_input("code_identifier was not found");
+  const { installation_id, platform_id, email, first_name, last_name, password, code_identifier } = values;
 
-  // STEP 2: Issue a code when no valid active code was supplied.
+  // STEP 1: Reject registered emails and resolve the code for this device.
+  if ((await UserEmails_T_MS.read(email)) !== null) {
+    return Response.json({ error: "Email already registered" }, { status: 409 });
+  }
+  const identifier = email.trim().toLowerCase();
+  const sent_code = code_identifier === undefined
+    ? await SentCodes_T_MS.readLatest(identifier, deviceId, type)
+    : await SentCodes_T_MS.read({ id: code_identifier, identifier, type, device_id: deviceId });
+  if (code_identifier !== undefined && sent_code === null) {
+    return error_input("code_identifier was not found");
+  }
+
+  // STEP 2: Save and deliver a replacement only when the selected code is unusable.
   let codeResult: { id: string; expire_after: Date };
   if (sent_code === null || sent_code.used || sent_code.expire_after.getTime() <= Date.now()) {
     const code = create_random(6);
-    
-    codeResult = await SentCodes_T_MS.insert({
-      id: randomUUID(),
-      hash_code: codeHash(code),
-      identifier: identifier,
-      device_id: deviceId,
-      type,
-      {
+    codeResult = await saveSentCode(email, deviceId, type, code, {
       first_name,
       last_name,
       password_hash: await hashValue(password),
-    },
-      expire_after: new Date(Date.now() + 5 * 60 * 1000),
     });
-
-  
     try {
       const { subject, text } = signupVerificationEmail(code);
       await send_email(email, subject, text);
@@ -124,10 +110,8 @@ async function process(values: ResolvedRegisterValues, deviceId: number): Promis
   } else {
     codeResult = sent_code;
   }
-  // STEP 3: Return the stored expiry; browser requests receive their installation ID through the cookie.
+
+  // STEP 3: Include the installation ID in JSON for non-browser platforms.
   const codeResponse = { code_identifier: codeResult.id, expire_at: codeResult.expire_after };
   return Response.json(platform_id === 3 ? codeResponse : { installation_id, ...codeResponse });
-}
-function codeHash(code: string): string {
-  throw new Error("Function not implemented.");
 }
