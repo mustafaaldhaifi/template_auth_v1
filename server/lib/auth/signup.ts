@@ -126,13 +126,6 @@ export async function processRegistration(
   return { success: true, code_identifier: replacement.id, expire_at: replacement.expire_after };
 }
 
-const secret = () => {
-  if (!process.env.PASSWORD_RESET_CODE_SECRET)
-    throw new Error("PASSWORD_RESET_CODE_SECRET is not configured.");
-  return process.env.PASSWORD_RESET_CODE_SECRET;
-};
-const codeHash = (code: string) => createHmac("sha256", secret()).update(code).digest("hex");
-
 /** Builds the email subject and message for signup verification. */
 export function signupVerificationEmail(code: string) {
   return {
@@ -178,5 +171,5 @@ export async function saveSentCode(
 
 /** Replaces a sent code's hash and expiry using its ID. */
 export async function renewSentCode(id: string, code: string): Promise<boolean> {
-  return SentCodes_T_MS.update(id, codeHash(code));
+  return SentCodes_T_MS.update(id, await hashValue(code));
 }
