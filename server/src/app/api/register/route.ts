@@ -3,6 +3,7 @@ import { saveSentCode, signupVerificationEmail } from "../../../../lib/auth/sign
 import { Devices_T_MS } from "../../../../lib/auth/database/devices";
 import { SentCodes_T_MS } from "../../../../lib/auth/database/sent_codes";
 import { UserEmails_T_MS } from "../../../../lib/auth/database/user_emails";
+import { UserPhones_T_MS } from "../../../../lib/auth/database/user_phones";
 import { send_email } from "../../../../lib/auth/email/emai_ms";
 import { randomUUID } from "crypto";
 import { create_random, hashValue } from "../../../../lib/crypto/cryptoms";
@@ -13,8 +14,10 @@ import { resolveInstallationId } from "../../../../lib/auth/resolve-installation
 
 const is_optional_installation_id = true;
 const type = "signup";
+///
 const emailSchema = z.email().max(254);
 const phoneSchema = z.string().regex(/^\+[1-9]\d{1,14}$/);
+///
 const registerSchema = z.object({
   installation_id: z.string().regex(UUID_PATTERN).optional(),
   code_identifier: z.string().regex(UUID_PATTERN).optional(),
@@ -25,7 +28,7 @@ const registerSchema = z.object({
   device_detail: z.object({ name: nonBlank(100), os_version: nonBlank(50) }),
   identifier: z.union([emailSchema, phoneSchema]),
 });
-
+///
 type ResolvedRegisterValues = z.infer<typeof registerSchema> & { installation_id: string };
 
 /**
@@ -81,15 +84,31 @@ async function process(values: ResolvedRegisterValues, deviceId: number): Promis
   const { installation_id, platform_id, first_name, last_name, password, code_identifier } = values;
   const identifier = values.identifier.trim();
   const isEmail = emailSchema.safeParse(identifier).success;
+  const is_phone = phoneSchema.safeParse(identifier).success;
+
   const lookupIdentifier = isEmail ? identifier.toLowerCase() : identifier;
 
-  // STEP 1: Reject registered emails and resolve the code for this device.
-  if (isEmail && (await UserEmails_T_MS.read(lookupIdentifier)) !== null) {
-    return Response.json({ error: "Email already registered" }, { status: 409 });
+  // STEP 1: Reject an identifier already registered through its matching table.
+  if (isEmail) {
+    if ((await UserEmails_T_MS.read(lookupIdentifier)) !== null)
+      return Response.json({ error: "Email already registered" }, { status: 409 });
+  } else if (is_phone) {
+    if ((await UserPhones_T_MS.read(lookupIdentifier)) !== null) {
+      return Response.json({ error: "Phone already registered" }, { status: 409 });
+    }
+  } else {
+    return Response.json({ error: "Invalid Identifier" }, { status: 501 });
   }
-  const sent_code = code_identifier === undefined
-    ? await SentCodes_T_MS.readLatest(lookupIdentifier, deviceId, type)
-    : await SentCodes_T_MS.read({ id: code_identifier, identifier: lookupIdentifier, type, device_id: deviceId });
+
+  const sent_code =
+    code_identifier === undefined
+      ? await SentCodes_T_MS.readLatest(lookupIdentifier, deviceId, type)
+      : await SentCodes_T_MS.read({
+          id: code_identifier,
+          identifier: lookupIdentifier,
+          type,
+          device_id: deviceId,
+        });
   if (code_identifier !== undefined && sent_code === null) {
     return error_input("code_identifier was not found");
   }
