@@ -13,7 +13,8 @@ import { resolveInstallationId } from "../../../../lib/auth/resolve-installation
 
 const is_optional_installation_id = true;
 const type = "signup";
-//
+const emailSchema = z.email().max(254);
+const phoneSchema = z.string().regex(/^\+[1-9]\d{1,14}$/);
 const registerSchema = z.object({
   installation_id: z.string().regex(UUID_PATTERN).optional(),
   code_identifier: z.string().regex(UUID_PATTERN).optional(),
@@ -22,19 +23,19 @@ const registerSchema = z.object({
   last_name: nonBlank(80),
   password: nonBlank(128).min(8),
   device_detail: z.object({ name: nonBlank(100), os_version: nonBlank(50) }),
-  email: z.email().max(254),
+  identifier: z.union([emailSchema, phoneSchema]),
 });
 
 type ResolvedRegisterValues = z.infer<typeof registerSchema> & { installation_id: string };
 
 /**
  * Starts registration using its declared installation ID rule.
- * 1. Read JSON, select the installation source, and validate fields with Zod.
+ * 1. Validate JSON and the email or phone identifier.
  * 2. Generate a missing installation ID and find or create its device.
  * 3. Process the signup, returning a new ID in JSON or a browser cookie.
  */
 export async function POST(request: NextRequest): Promise<Response> {
-  // STEP 1: Read the body and validate the selected installation ID and all fields.
+  // STEP 1: Validate the body and identifier.
   const parsed = await readJsonBody(request);
   if (parsed instanceof Response) return parsed;
   const body = parsed.body as Record<string, unknown>;
@@ -73,20 +74,22 @@ export async function POST(request: NextRequest): Promise<Response> {
 /**
  * Returns an active signup code or sends a replacement.
  * 1. Reject an existing account and locate the requested or latest code.
- * 2. Create and email a code when no active code is available.
+ * 2. Create a code and use the available delivery channel.
  * 3. Return the code ID and expiry for the selected platform.
  */
 async function process(values: ResolvedRegisterValues, deviceId: number): Promise<Response> {
-  const { installation_id, platform_id, email, first_name, last_name, password, code_identifier } = values;
+  const { installation_id, platform_id, first_name, last_name, password, code_identifier } = values;
+  const identifier = values.identifier.trim();
+  const isEmail = emailSchema.safeParse(identifier).success;
+  const lookupIdentifier = isEmail ? identifier.toLowerCase() : identifier;
 
   // STEP 1: Reject registered emails and resolve the code for this device.
-  if ((await UserEmails_T_MS.read(email)) !== null) {
+  if (isEmail && (await UserEmails_T_MS.read(lookupIdentifier)) !== null) {
     return Response.json({ error: "Email already registered" }, { status: 409 });
   }
-  const identifier = email.trim().toLowerCase();
   const sent_code = code_identifier === undefined
-    ? await SentCodes_T_MS.readLatest(identifier, deviceId, type)
-    : await SentCodes_T_MS.read({ id: code_identifier, identifier, type, device_id: deviceId });
+    ? await SentCodes_T_MS.readLatest(lookupIdentifier, deviceId, type)
+    : await SentCodes_T_MS.read({ id: code_identifier, identifier: lookupIdentifier, type, device_id: deviceId });
   if (code_identifier !== undefined && sent_code === null) {
     return error_input("code_identifier was not found");
   }
@@ -95,14 +98,20 @@ async function process(values: ResolvedRegisterValues, deviceId: number): Promis
   let codeResult: { id: string; expire_after: Date };
   if (sent_code === null || sent_code.used || sent_code.expire_after.getTime() <= Date.now()) {
     const code = create_random(6);
-    codeResult = await saveSentCode(email, deviceId, type, code, {
+    codeResult = await saveSentCode(lookupIdentifier, deviceId, type, code, {
       first_name,
       last_name,
       password_hash: await hashValue(password),
     });
     try {
-      const { subject, text } = signupVerificationEmail(code);
-      await send_email(email, subject, text);
+      if (isEmail) {
+        const { subject, text } = signupVerificationEmail(code);
+        await send_email(lookupIdentifier, subject, text);
+      } else {
+        // NOTE: Replace this branch with phone code delivery when available.
+        await SentCodes_T_MS.expire(codeResult.id);
+        return Response.json({ error: "Phone verification is not available yet" }, { status: 501 });
+      }
     } catch {
       await SentCodes_T_MS.expire(codeResult.id);
       return Response.json({ error: "Could not send verification code" }, { status: 503 });
