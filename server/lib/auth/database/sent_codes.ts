@@ -21,14 +21,21 @@ export const sentCodes = pgTable("sent_codes", {
 export type SentCodeRow = typeof sentCodes.$inferSelect;
 
 export class SentCodes_T_MS {
-  /** Inserts a sent code with a five-minute expiry and returns its ID. */
-  static async insert(input: { id: string; hash_code: string; identifier: string; device_id: number; type: string; payload?: SentCodePayload }): Promise<string> {
-    const { id, hash_code, identifier, device_id, type, payload } = input;
+  /** Inserts a sent code and returns its ID and calculated expiry. */
+  static async insert(input: {
+    id: string;
+    hash_code: string;
+    identifier: string;
+    device_id: number;
+    type: string;
+    payload?: SentCodePayload;
+    expire_after: Date;
+  }): Promise<{ id: string; expire_after: Date }> {
+    const { id, hash_code, identifier, device_id, type, payload, expire_after } = input;
+
     const db = drizzle({ client: getDb() });
-    await db
-      .insert(sentCodes)
-      .values({ id, hash_code, identifier, device_id, type, payload: payload ?? null, expire_after: sql`(now() AT TIME ZONE 'UTC') + interval '5 minutes'` });
-    return id;
+    await db.insert(sentCodes).values({ id, hash_code, identifier, device_id, type, payload: payload ?? null, expire_after });
+    return { id, expire_after };
   }
 
   /** Reads a sent code matching its ID, identifier, payload fields, type, and device. */

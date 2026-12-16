@@ -1,8 +1,4 @@
-import {
-  createHmac,
-  randomInt,
-  randomUUID,
-} from "node:crypto";
+import { createHmac, randomInt, randomUUID } from "node:crypto";
 import nodemailer from "nodemailer";
 import { hashValue } from "../crypto/cryptoms";
 import { getDb } from "../db/neon/db";
@@ -15,8 +11,7 @@ const secret = () => {
     throw new Error("PASSWORD_RESET_CODE_SECRET is not configured.");
   return process.env.PASSWORD_RESET_CODE_SECRET;
 };
-const codeHash = (code: string) =>
-  createHmac("sha256", secret()).update(code).digest("hex");
+const codeHash = (code: string) => createHmac("sha256", secret()).update(code).digest("hex");
 
 /** Builds the email subject and message for signup verification. */
 export function signupVerificationEmail(code: string) {
@@ -35,7 +30,7 @@ ${code}
 }
 
 /**
- * Saves a sent code with a five-minute expiry and returns its UUID.
+ * Saves a sent code with a five-minute expiry and returns its ID and expiry.
  * 1. Validate and normalize the lookup values.
  * 2. Store the keyed code hash and optional payload.
  */
@@ -45,135 +40,22 @@ export async function saveSentCode(
   type: string,
   code: string,
   payload?: Record<string, unknown>,
-): Promise<string> {
-  // STEP 1: Require valid values before storing the code.
-  if (
-    !identifier.trim() ||
-    !type.trim() ||
-    !/^\d{6}$/.test(code) ||
-    !Number.isSafeInteger(deviceId) ||
-    deviceId < 1 ||
-    deviceId > 2147483647
-  )
-    throw new Error("Invalid sent code details.");
-  const key =
-    type === "signup" ? identifier.trim().toLowerCase() : identifier.trim();
+): Promise<{ id: string; expire_after: Date }> {
   const id = randomUUID();
 
   // STEP 2: Store only the hash, never the plain code.
   return SentCodes_T_MS.insert({
     id,
     hash_code: codeHash(code),
-    identifier: key,
+    identifier: identifier,
     device_id: deviceId,
     type,
     payload,
+    expire_after: new Date(Date.now() + 5 * 60 * 1000),
   });
 }
 
 /** Replaces a sent code's hash and expiry using its ID. */
-export async function renewSentCode(
-  id: string,
-  code: string,
-): Promise<boolean> {
+export async function renewSentCode(id: string, code: string): Promise<boolean> {
   return SentCodes_T_MS.update(id, codeHash(code));
-}
-
-/**
- * Creates and emails a short-lived signup code without creating the user.
- * 1. Reject existing accounts and throttle new code requests.
- * 2. Save only hashes and pending user data, then send the code by SMTP.
- */
-export async function startSignup(
-  firstName: string,
-  lastName: string,
-  email: string,
-  password: string,
-  deviceId: number,
-) {
-  // STEP 1: Check account existence and limit resend frequency.
-  const sql = getDb();
-  if ((await UserEmails_T_MS.read(email)) !== null) return { status: "exists" } as const;
-  const redis = await getRedis();
-  const cooldown = `signup:send:${createHmac("sha256", secret()).update(email).digest("hex")}`;
-  if (!(await redis.set(cooldown, "1", { NX: true, EX: 60 })))
-    return { status: "rate_limited" } as const;
-
-  // STEP 2: Persist the pending signup and deliver its one-time code.
-  const code = randomInt(0, 1_000_000).toString().padStart(6, "0");
-  const payload = {
-    first_name: firstName,
-    last_name: lastName,
-    password_hash: await hashValue(password),
-  };
-  const { SMTP_HOST, SMTP_PORT, SMTP_USER, SMTP_PASS, SMTP_FROM } = process.env;
-  if (!SMTP_HOST || !SMTP_PORT || !SMTP_USER || !SMTP_PASS || !SMTP_FROM)
-    throw new Error("SMTP is not configured.");
-  const id = await saveSentCode(email, deviceId, "signup", code, payload);
-  try {
-    await nodemailer
-      .createTransport({
-        host: SMTP_HOST,
-        port: Number(SMTP_PORT),
-        secure: Number(SMTP_PORT) === 465,
-        requireTLS: Number(SMTP_PORT) !== 465,
-        auth: { user: SMTP_USER, pass: SMTP_PASS },
-      })
-      .sendMail({
-        from: SMTP_FROM,
-        to: email,
-        ...signupVerificationEmail(code),
-      });
-  } catch {
-    await sql`UPDATE sent_codes SET used = true WHERE id = ${id}`;
-    return { status: "send_failed" } as const;
-  }
-  return { status: "sent", code_id: id } as const;
-}
-
-/**
- * Redeems a signup code and creates the user in one database statement.
- * 1. Limit guesses for the code ID.
- * 2. Claim the latest valid code and insert all account records atomically.
- */
-export async function completeSignup(
-  id: string,
-  email: string,
-  code: string,
-  deviceId: number,
-) {
-  // STEP 1: Limit attempts before checking the six-digit code.
-  const redis = await getRedis();
-  const attemptsKey = `signup:attempts:${id}`;
-  const attempts = await redis.incr(attemptsKey);
-  await redis.expire(attemptsKey, 300);
-  if (attempts > 5) return null;
-
-  // STEP 2: Mark the code used and create all related rows together.
-  const userId = randomUUID(),
-    emailId = randomUUID();
-  const [user] = await getDb()`
-    WITH claimed AS (
-      UPDATE sent_codes SET used = true, updated_at = now() AT TIME ZONE 'UTC'
-      WHERE id = ${id} AND identifier = ${email} AND device_id = ${deviceId} AND type = 'signup'
-        AND used = false AND expire_after > now() AT TIME ZONE 'UTC' AND hash_code = ${codeHash(code)}
-        AND id = (SELECT id FROM sent_codes WHERE identifier = ${email} AND device_id = ${deviceId}
-                  AND type = 'signup' ORDER BY COALESCE(updated_at, created_at) DESC, id DESC LIMIT 1)
-      RETURNING identifier, payload
-    ), new_user AS (
-      INSERT INTO users (id, first_name, last_name)
-      SELECT ${userId}, payload->>'first_name', payload->>'last_name' FROM claimed
-      RETURNING id, first_name, last_name, created_at
-    ), new_email AS (
-      INSERT INTO user_emails (id, user_id, email)
-      SELECT ${emailId}, new_user.id, claimed.identifier FROM new_user CROSS JOIN claimed
-      RETURNING user_id, email
-    ), new_password AS (
-      INSERT INTO user_passwords (user_id, password_hash)
-      SELECT new_user.id, claimed.payload->>'password_hash' FROM new_user CROSS JOIN claimed
-      RETURNING user_id
-    )
-    SELECT u.id, u.first_name, u.last_name, e.email, u.created_at FROM new_user u
-    JOIN new_email e ON e.user_id = u.id JOIN new_password p ON p.user_id = u.id`;
-  return user ?? null;
 }

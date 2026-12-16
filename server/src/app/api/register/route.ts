@@ -13,6 +13,7 @@ import { resolveInstallationId } from "../../../../lib/auth/resolve-installation
 
 const is_optional_installation_id = true;
 const type = "signup";
+//
 const registerSchema = z.object({
   installation_id: z.string().regex(UUID_PATTERN).optional(),
   code_identifier: z.string().regex(UUID_PATTERN).optional(),
@@ -51,48 +52,82 @@ export async function POST(request: NextRequest): Promise<Response> {
   // STEP 2: Create a missing optional installation ID and resolve its device.
   const generated = values.installation_id === undefined;
   const installation_id = values.installation_id ?? randomUUID();
-  const deviceId = await Devices_T_MS.getOrCreate(installation_id, values.platform_id, values.device_detail);
+  const deviceId = await Devices_T_MS.getOrCreate(
+    installation_id,
+    values.platform_id,
+    values.device_detail,
+  );
 
   // STEP 3: Process the signup and return the ID through the platform's response channel.
   const response = await process({ ...values, installation_id }, deviceId);
   if (generated && values.platform_id === 3) {
     const secure = request.nextUrl.protocol === "https:" ? "; Secure" : "";
-    response.headers.append("Set-Cookie", `installation_id=${installation_id}; Path=/; HttpOnly; SameSite=Lax; Max-Age=31536000${secure}`);
+    response.headers.append(
+      "Set-Cookie",
+      `installation_id=${installation_id}; Path=/; HttpOnly; SameSite=Lax; Max-Age=31536000${secure}`,
+    );
   }
   return response;
 }
 
 /**
- * Sends a new signup code when the email has no active code.
- * 1. Check the email and use the resolved device.
- * 2. Save and deliver a code when the latest one is no longer valid.
- * 3. Return the installation ID only for non-browser platforms.
+ * Processes a signup request with an optional code identifier.
+ * 1. Check the email and read the supplied code or the latest code.
+ * 2. Create a code when absent, used, or expired.
+ * 3. Return the code identifier and expiry with the platform response.
  */
 async function process(values: ResolvedRegisterValues, deviceId: number): Promise<Response> {
   const { installation_id, platform_id, email, first_name, last_name, password } = values;
-  let code_identifier = values.code_identifier;
+  // STEP 1: Reject existing users and check a supplied code against this email and device.
+  if ((await UserEmails_T_MS.read(email)) !== null)
+    return Response.json({ error: "Email already registered" }, { status: 409 });
+  const identifier = email.trim().toLowerCase();
+  const sent_code =
+    values.code_identifier === undefined
+      ? await SentCodes_T_MS.readLatest(identifier, deviceId, type)
+      : await SentCodes_T_MS.read({
+          id: values.code_identifier,
+          identifier,
+          type,
+          device_id: deviceId,
+        });
+  if (values.code_identifier !== undefined && sent_code === null)
+    return error_input("code_identifier was not found");
 
-  let sent_code: any;
-  if (code_identifier !== undefined) {
-    sent_code = await SentCodes_T_MS.read({ id: code_identifier, identifier: email.trim().toLowerCase(), type, device_id: deviceId });
-  }
-  // STEP 1: Look up the email before using the resolved device.
-  if ((await UserEmails_T_MS.read(email)) === null) {
-    // STEP 2: Save and send a code only when none is active.
-    const latestCode = await SentCodes_T_MS.readLatest(email.trim().toLowerCase(), deviceId, type);
-    if (latestCode === null || latestCode.used || latestCode.expire_after.getTime() <= Date.now()) {
-      const code = create_random(6);
-      const newCodeId = await saveSentCode(email, deviceId, type, code, { first_name, last_name, password_hash: await hashValue(password) });
-      code_identifier = newCodeId;
-      try {
-        const { subject, text } = signupVerificationEmail(code);
-        await send_email(email, subject, text);
-      } catch {
-        await SentCodes_T_MS.expire(newCodeId);
-        return Response.json({ error: "Could not send verification code" }, { status: 503 });
-      }
+  // STEP 2: Issue a code when no valid active code was supplied.
+  let codeResult: { id: string; expire_after: Date };
+  if (sent_code === null || sent_code.used || sent_code.expire_after.getTime() <= Date.now()) {
+    const code = create_random(6);
+    
+    codeResult = await SentCodes_T_MS.insert({
+      id: randomUUID(),
+      hash_code: codeHash(code),
+      identifier: identifier,
+      device_id: deviceId,
+      type,
+      {
+      first_name,
+      last_name,
+      password_hash: await hashValue(password),
+    },
+      expire_after: new Date(Date.now() + 5 * 60 * 1000),
+    });
+
+  
+    try {
+      const { subject, text } = signupVerificationEmail(code);
+      await send_email(email, subject, text);
+    } catch {
+      await SentCodes_T_MS.expire(codeResult.id);
+      return Response.json({ error: "Could not send verification code" }, { status: 503 });
     }
+  } else {
+    codeResult = sent_code;
   }
-  // STEP 3: Browser requests use the cookie for their installation ID.
-  return Response.json(platform_id === 3 ? { code_identifier } : { installation_id, code_identifier });
+  // STEP 3: Return the stored expiry; browser requests receive their installation ID through the cookie.
+  const codeResponse = { code_identifier: codeResult.id, expire_at: codeResult.expire_after };
+  return Response.json(platform_id === 3 ? codeResponse : { installation_id, ...codeResponse });
+}
+function codeHash(code: string): string {
+  throw new Error("Function not implemented.");
 }
