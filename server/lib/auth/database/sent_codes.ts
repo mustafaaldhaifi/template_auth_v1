@@ -21,8 +21,13 @@ export const sentCodes = pgTable("sent_codes", {
 export type SentCodeRow = typeof sentCodes.$inferSelect;
 
 export class SentCodes_T_MS {
-  /** Inserts a sent code and returns its ID and calculated expiry. */
-  static async insert(input: {
+  /**
+   * Replaces active codes in one transaction.
+   * 1. Lock the device to serialize issuance even when no code exists yet.
+   * 2. Expire outstanding codes for this recipient, device, and purpose.
+   * 3. Insert the replacement, rolling back expiration if insertion fails.
+   */
+  static async replaceActive(input: {
     id: string;
     hash_code: string;
     identifier: string;
@@ -33,12 +38,28 @@ export class SentCodes_T_MS {
   }): Promise<{ id: string; expire_after: Date }> {
     const { id, hash_code, identifier, device_id, type, payload, expire_after } = input;
 
-    const db = drizzle({ client: getDb() });
-    await db.insert(sentCodes).values({ id, hash_code, identifier, device_id, type, payload: payload ?? null, expire_after });
+    const client = getDb();
+    await client.transaction([
+      // STEP 1: Acquire the lock before the next statement takes its snapshot.
+      client`SELECT id FROM devices WHERE id = ${device_id} FOR UPDATE`,
+      // STEP 2: Leave historical and consumed codes untouched.
+      client`
+        UPDATE sent_codes SET expire_after = clock_timestamp() AT TIME ZONE 'UTC'
+        WHERE identifier = ${identifier} AND device_id = ${device_id} AND type = ${type}
+          AND NOT used AND expire_after > (clock_timestamp() AT TIME ZONE 'UTC')
+      `,
+      // STEP 3: Use the time after lock acquisition for readLatest ordering.
+      client`
+        INSERT INTO sent_codes (id, hash_code, identifier, device_id, type, payload, expire_after, created_at, updated_at)
+        VALUES (${id}, ${hash_code}, ${identifier}, ${device_id}, ${type}, ${JSON.stringify(payload ?? null)}::json,
+                ${expire_after.toISOString()}::timestamp, statement_timestamp() AT TIME ZONE 'UTC',
+                statement_timestamp() AT TIME ZONE 'UTC')
+      `,
+    ]);
     return { id, expire_after };
   }
 
-  /** Reads a sent code matching its ID, identifier, payload fields, type, and device. */
+  /** Reads a sent code matching its ID, identifier, type, and device. */
   static async read(input: { id: string; identifier: string; type: string; device_id: number }): Promise<SentCodeRow | null> {
     const { id, identifier, type, device_id } = input;
     const db = drizzle({ client: getDb() });

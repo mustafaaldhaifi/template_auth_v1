@@ -6,7 +6,7 @@ import { UserEmails_T_MS } from "../../../../lib/auth/database/user_emails";
 import { UserPhones_T_MS } from "../../../../lib/auth/database/user_phones";
 import { send_email } from "../../../../lib/auth/email/emai_ms";
 import { randomUUID } from "crypto";
-import { create_random, hashValue } from "../../../../lib/crypto/cryptoms";
+import { create_random, hashValue, verifyValue } from "../../../../lib/crypto/cryptoms";
 import { z } from "zod";
 import { error_input } from "../../../../lib/errors/requests";
 import { nonBlank, readJsonBody, UUID_PATTERN } from "../../../../lib/validate/request";
@@ -76,9 +76,10 @@ export async function POST(request: NextRequest): Promise<Response> {
 
 /**
  * Returns an active signup code or sends a replacement.
- * 1. Reject an existing account and locate the requested or latest code.
- * 2. Create a code and use the available delivery channel.
- * 3. Return the code ID and expiry for the selected platform.
+ * 1. Reject registered identifiers and unrelated code IDs.
+ * 2. Compare the latest active signup with the submitted details.
+ * 3. Replace a missing, inactive, or mismatched code and attempt delivery.
+ * 4. Return the code ID and expiry for the selected platform.
  */
 async function process(values: ResolvedRegisterValues, deviceId: number): Promise<Response> {
   const { installation_id, platform_id, first_name, last_name, password, code_identifier } = values;
@@ -100,22 +101,29 @@ async function process(values: ResolvedRegisterValues, deviceId: number): Promis
     return Response.json({ error: "Invalid Identifier" }, { status: 501 });
   }
 
-  const sent_code =
-    code_identifier === undefined
-      ? await SentCodes_T_MS.readLatest(lookupIdentifier, deviceId, type)
-      : await SentCodes_T_MS.read({
-          id: code_identifier,
-          identifier: lookupIdentifier,
-          type,
-          device_id: deviceId,
-        });
-  if (code_identifier !== undefined && sent_code === null) {
-    return error_input("code_identifier was not found");
+  const sent_code = await SentCodes_T_MS.readLatest(lookupIdentifier, deviceId, type);
+  if (code_identifier !== undefined && code_identifier !== sent_code?.id) {
+    // NOTE: An older ID may identify a retry, but only the latest signup can be reused.
+    const requested = await SentCodes_T_MS.read({
+      id: code_identifier,
+      identifier: lookupIdentifier,
+      type,
+      device_id: deviceId,
+    });
+    if (!requested) return error_input("code_identifier was not found");
   }
 
-  // STEP 2: Save and deliver a replacement only when the selected code is unusable.
+  // STEP 2: Skip password verification for inactive codes or changed names.
+  const payload = sent_code?.payload;
+  const matches = sent_code && !sent_code.used && sent_code.expire_after.getTime() > Date.now() &&
+    payload?.first_name === first_name && payload.last_name === last_name &&
+    typeof payload.password_hash === "string" && await verifyValue(password, payload.password_hash);
+
+  // STEP 3: Recheck expiry after scrypt and invalidate a replacement if delivery fails.
   let codeResult: { id: string; expire_after: Date };
-  if (sent_code === null || sent_code.used || sent_code.expire_after.getTime() <= Date.now()) {
+  if (matches && sent_code.expire_after.getTime() > Date.now()) {
+    codeResult = sent_code;
+  } else {
     const code = create_random(6);
     codeResult = await saveSentCode(lookupIdentifier, deviceId, type, code, {
       first_name,
@@ -135,11 +143,9 @@ async function process(values: ResolvedRegisterValues, deviceId: number): Promis
       await SentCodes_T_MS.expire(codeResult.id);
       return Response.json({ error: "Could not send verification code" }, { status: 503 });
     }
-  } else {
-    codeResult = sent_code;
   }
 
-  // STEP 3: Include the installation ID in JSON for non-browser platforms.
+  // STEP 4: Include the installation ID in JSON for non-browser platforms.
   const codeResponse = { code_identifier: codeResult.id, expire_at: codeResult.expire_after };
   return Response.json(platform_id === 3 ? codeResponse : { installation_id, ...codeResponse });
 }

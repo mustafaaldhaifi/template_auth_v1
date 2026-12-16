@@ -1,10 +1,5 @@
-import { createHmac, randomInt, randomUUID } from "node:crypto";
-import nodemailer from "nodemailer";
-import { hashValue } from "../crypto/cryptoms";
-import { getDb } from "../db/neon/db";
-import { getRedis } from "../redis/redis-client";
+import { createHmac, randomUUID } from "node:crypto";
 import { SentCodes_T_MS } from "./database/sent_codes";
-import { UserEmails_T_MS } from "./database/user_emails";
 
 const secret = () => {
   if (!process.env.PASSWORD_RESET_CODE_SECRET)
@@ -31,8 +26,8 @@ ${code}
 
 /**
  * Saves a sent code with a five-minute expiry and returns its ID and expiry.
- * 1. Validate and normalize the lookup values.
- * 2. Store the keyed code hash and optional payload.
+ * 1. Allocate a fresh code ID.
+ * 2. Replace active codes with the keyed hash and signup payload.
  */
 export async function saveSentCode(
   identifier: string,
@@ -41,10 +36,11 @@ export async function saveSentCode(
   code: string,
   payload?: Record<string, unknown>,
 ): Promise<{ id: string; expire_after: Date }> {
+  // STEP 1: Keep each issuance independently addressable.
   const id = randomUUID();
 
   // STEP 2: Store only the hash, never the plain code.
-  return SentCodes_T_MS.insert({
+  return SentCodes_T_MS.replaceActive({
     id,
     hash_code: codeHash(code),
     identifier: identifier,
