@@ -1,6 +1,6 @@
 import { randomUUID } from "node:crypto";
 import { z } from "zod";
-import { create_random as createRandom, hashValue, verifyValue } from "../crypto/cryptoms";
+import { create_random as createRandom, hashValue, SCRYPT_HASH_PATTERN, verifyValue } from "../crypto/cryptoms";
 import { nonBlank, UUID_PATTERN } from "../validate/request";
 import { Devices_T_MS } from "./database/devices";
 import { SentCodes_T_MS, type SentCodeRow } from "./database/sent_codes";
@@ -33,6 +33,14 @@ export const registerSchema = z.object({
   password: nonBlank(128).min(8),
   device_detail: z.object({ name: nonBlank(100), os_version: nonBlank(50) }),
   identifier: identifierSchema,
+});
+
+export const signupAttemptSchema = registerSchema.pick({ identifier: true, platform_id: true }).extend({
+  code_identifier: z.string().regex(UUID_PATTERN).transform(id => id.toLowerCase()),
+});
+
+export const signupPayloadSchema = registerSchema.pick({ first_name: true, last_name: true }).extend({
+  password_hash: z.string().regex(SCRYPT_HASH_PATTERN),
 });
 
 type RegisterValues = z.infer<typeof registerSchema>;
@@ -116,14 +124,23 @@ export async function processRegistration(
     last_name: values.last_name,
     password_hash: await hashValue(values.password),
   });
+  return deliverSignupCode(value, code, replacement);
+}
+
+/** Invalidate only the version whose email failed, even if a resend has already completed. */
+export async function deliverSignupCode(
+  value: string,
+  code: string,
+  replacement: { id: string; hash_code: string; expire_after: Date },
+) {
   try {
     const { subject, text } = signupVerificationEmail(code);
     await sendEmail(value, subject, text);
   } catch {
-    await SentCodes_T_MS.expire(replacement.id);
-    return { success: false, error: "DELIVERY_FAILED" };
+    await SentCodes_T_MS.expire(replacement.id, replacement.hash_code);
+    return { success: false, error: "DELIVERY_FAILED" } as const;
   }
-  return { success: true, code_identifier: replacement.id, expire_at: replacement.expire_after };
+  return { success: true, code_identifier: replacement.id, expire_at: replacement.expire_after } as const;
 }
 
 /** Builds the email subject and message for signup verification. */
@@ -153,7 +170,7 @@ export async function saveSentCode(
   type: string,
   code: string,
   payload?: Record<string, unknown>,
-): Promise<{ id: string; expire_after: Date }> {
+) {
   // STEP 1: Keep each issuance independently addressable.
   const id = randomUUID();
 
@@ -169,7 +186,7 @@ export async function saveSentCode(
   });
 }
 
-/** Replaces a sent code's hash and expiry using its ID. */
-export async function renewSentCode(id: string, code: string): Promise<boolean> {
-  return SentCodes_T_MS.update(id, await hashValue(code));
+/** Renew only the version read before hashing the replacement code. */
+export async function renewSentCode(record: SentCodeRow, code: string) {
+  return SentCodes_T_MS.renewSignup(record, await hashValue(code));
 }

@@ -35,7 +35,7 @@ export class SentCodes_T_MS {
     type: string;
     payload?: SentCodePayload;
     expire_after: Date;
-  }): Promise<{ id: string; expire_after: Date }> {
+  }) {
     const { id, hash_code, identifier, device_id, type, payload, expire_after } = input;
 
     const client = getDb();
@@ -56,7 +56,7 @@ export class SentCodes_T_MS {
                 statement_timestamp() AT TIME ZONE 'UTC')
       `,
     ]);
-    return { id, expire_after };
+    return { id, hash_code, expire_after };
   }
 
   /** Reads a sent code matching its ID, identifier, type, and device. */
@@ -83,23 +83,45 @@ export class SentCodes_T_MS {
     return row ?? null;
   }
 
-  /** Updates a sent code's hash and expiry by ID; returns whether a row was found. */
-  static async update(id: string, hashCode: string): Promise<boolean> {
-    const db = drizzle({ client: getDb() });
-    const [row] = await db
-      .update(sentCodes)
-      .set({ hash_code: hashCode, expire_after: sql`(now() AT TIME ZONE 'UTC') + interval '5 minutes'`, updated_at: sql`now() AT TIME ZONE 'UTC'` })
-      .where(eq(sentCodes.id, id))
-      .returning({ id: sentCodes.id });
-    return row !== undefined;
+  /**
+   * Renew the latest unused signup without extending its original 24-hour lifetime.
+   * 1. Serialize with registration on the same device.
+   * 2. Recheck the attempt and rotate its code only if the snapshot still matches.
+   * 3. Return the stored expiry or null if the attempt is no longer eligible.
+   */
+  static async renewSignup(record: SentCodeRow, hashCode: string) {
+    const client = getDb();
+    const [, rows] = await client.transaction([
+      // STEP 1: Use the same device lock as replaceActive before selecting the latest row.
+      client`SELECT id FROM devices WHERE id = ${record.device_id} FOR UPDATE`,
+      // STEP 2: Compare the old hash to prevent overlapping resends from both winning.
+      client`
+        UPDATE sent_codes SET hash_code = ${hashCode},
+          expire_after = (statement_timestamp() AT TIME ZONE 'UTC') + interval '5 minutes',
+          updated_at = statement_timestamp() AT TIME ZONE 'UTC'
+        WHERE id = ${record.id} AND NOT used AND hash_code = ${record.hash_code}
+          AND payload::jsonb = ${JSON.stringify(record.payload)}::jsonb
+          AND created_at > (statement_timestamp() AT TIME ZONE 'UTC') - interval '24 hours'
+          AND NOT EXISTS (SELECT 1 FROM user_emails WHERE email = ${record.identifier})
+          AND id = (
+            SELECT id FROM sent_codes
+            WHERE identifier = ${record.identifier} AND device_id = ${record.device_id} AND type = 'signup'
+            ORDER BY COALESCE(updated_at, created_at) DESC, id DESC LIMIT 1
+          )
+        RETURNING EXTRACT(EPOCH FROM expire_after) * 1000 AS expiry_ms
+      `,
+    ]);
+    // STEP 3: Convert the UTC timestamp without relying on the server timezone.
+    if (!rows.length) return null;
+    return { id: record.id, hash_code: hashCode, expire_after: new Date(Number(rows[0].expiry_ms)) };
   }
 
-  /** Expires an unused sent code by ID so it can be retried. */
-  static async expire(id: string): Promise<void> {
+  /** Expire a failed delivery only while its hash is still current. */
+  static async expire(id: string, hashCode: string): Promise<void> {
     const db = drizzle({ client: getDb() });
     await db
       .update(sentCodes)
       .set({ expire_after: sql`now() AT TIME ZONE 'UTC'` })
-      .where(and(eq(sentCodes.id, id), eq(sentCodes.used, false)));
+      .where(and(eq(sentCodes.id, id), eq(sentCodes.hash_code, hashCode), eq(sentCodes.used, false)));
   }
 }

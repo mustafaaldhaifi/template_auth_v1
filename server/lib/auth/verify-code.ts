@@ -1,18 +1,12 @@
 import { z } from "zod";
 import { SCRYPT_HASH_PATTERN, verifyValue } from "../crypto/cryptoms";
-import { UUID_PATTERN } from "../validate/request";
 import { Devices_T_MS } from "./database/devices";
 import { SentCodes_T_MS } from "./database/sent_codes";
 import { Users_T_MS } from "./database/users";
-import { registerSchema, SIGNUP_CODE_TYPE } from "./signup";
+import { signupAttemptSchema, signupPayloadSchema, SIGNUP_CODE_TYPE } from "./signup";
 
-export const verifyCodeSchema = registerSchema.pick({ identifier: true, platform_id: true }).extend({
-  code_identifier: z.string().regex(UUID_PATTERN),
+export const verifyCodeSchema = signupAttemptSchema.extend({
   code: z.string().regex(/^[0-9]{6}$/),
-});
-
-const signupPayloadSchema = registerSchema.pick({ first_name: true, last_name: true }).extend({
-  password_hash: z.string().regex(SCRYPT_HASH_PATTERN),
 });
 
 /**
