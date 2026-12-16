@@ -1,33 +1,63 @@
-import type { NextRequest } from "next/server";
-import { readCredentials } from "../../../../lib/auth/read-credentials";
-import { resolveInstallationId } from "../../../../lib/auth/resolve-installation-id";
+import { randomUUID } from "node:crypto";
+import { NextResponse, type NextRequest } from "next/server";
 import { Devices_T_MS } from "../../../../lib/auth/database/devices";
+import { readCredentials } from "../../../../lib/auth/read-credentials";
+import { issueSession, refreshSession } from "../../../../lib/auth/session";
 import { getUser } from "../../../../lib/db/neon/db";
 
+const unauthorized = (error: string) => Response.json({ error }, { status: 401 });
+
 /**
- * Reads login credentials from the request and returns the matching user.
- * 1. Read and validate shared credentials.
- * 2. Require an existing device for the platform installation ID.
- * 3. Look up the user and return the result.
+ * Authenticate credentials or rotate an existing session.
+ * 1. Validate the request and select the platform-specific installation ID.
+ * 2. Refresh a bound session or authenticate before registering the device.
+ * 3. Return bearer credentials and protect browser refresh tokens with HttpOnly.
+ * 4. Fail closed when a dependency is unavailable.
  */
 export async function POST(request: NextRequest): Promise<Response> {
-  // STEP 1: Read the credentials or return their validation response.
-  const credentials = await readCredentials(request);
-  if (credentials instanceof Response) return credentials;
+  try {
+    // STEP 1: Only password login can start on a new installation.
+    const credentials = await readCredentials(request);
+    if (credentials instanceof Response) return credentials;
+    const { installation_id: selected, platform_id: platform } = credentials;
+    const installationId = selected ?? randomUUID();
+    const browser = platform === 3;
 
-  // STEP 2: Require the platform's installation ID and its registered device.
-  const installation_id = resolveInstallationId(request, credentials.body);
-  if (installation_id instanceof Response) return installation_id;
-  if ((await Devices_T_MS.read(installation_id)) === null)
-    return Response.json({ error: "Registered device required" }, { status: 400 });
+    // STEP 2: Rotate an existing session or authenticate before creating a device.
+    let tokens;
+    if (credentials.grant_type === "refresh_token") {
+      tokens = await refreshSession(credentials.refresh_token, installationId, platform);
+    } else {
+      const email = credentials.identifier ?? credentials.email!;
+      const user = await getUser(email, credentials.password);
+      if (!user) return unauthorized("Invalid email or password");
+      await Devices_T_MS.getOrCreate(installationId, platform, credentials.device_detail);
+      tokens = await issueSession(user.id, installationId, platform);
+    }
+    if (!tokens) return unauthorized("Invalid refresh token");
 
-  // STEP 3: Return the user found with these credentials.
-  const user = await getUser(credentials.email, credentials.password);
-
-  // const user_id = "user-1";
-  // const installation_id = "410a74ad-f245-42ae-98e5-1a96e87950fc";
-  // const token_id = "";
-  // const jwt = await createJWT(user_id, installation_id, token_id);
-
-  return Response.json(user);
+    // STEP 3: Protected routes expect Authorization: Bearer on every platform.
+    const response = NextResponse.json({
+      access_token: tokens.accessToken,
+      token_type: "Bearer",
+      expires_in: tokens.expiresIn,
+      ...(!browser && { installation_id: installationId, refresh_token: tokens.refreshToken }),
+    }, { headers: { "Cache-Control": "no-store" } });
+    if (browser) {
+      const secure = process.env.NODE_ENV === "production" || request.nextUrl.protocol === "https:";
+      if (!selected) {
+        response.cookies.set("installation_id", installationId, {
+          httpOnly: true, secure, sameSite: "lax", path: "/", maxAge: 31536000,
+        });
+      }
+      response.cookies.set("refresh_token", tokens.refreshToken, {
+        httpOnly: true, secure, sameSite: "strict", path: "/api/login", maxAge: tokens.refreshSeconds,
+      });
+    }
+    return response;
+  } catch (error) {
+    // STEP 4: Never log credentials, tokens, or database parameters.
+    console.error("Login unavailable", error instanceof Error ? error.name : "UnknownError");
+    return Response.json({ error: "Login service unavailable" }, { status: 503 });
+  }
 }

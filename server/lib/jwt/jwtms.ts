@@ -1,8 +1,11 @@
 import { createHmac, timingSafeEqual } from "node:crypto";
 import { get_signin_key, get_signin_key_by_uuid } from "../sigining_key/kms";
+import { UUID_PATTERN } from "../validate/request";
+
+export const ACCESS_SECONDS = 20 * 60;
 
 /**
- * Creates a 20-minute JWT for the temporary user.
+ * Creates a session-bound JWT valid for at most 20 minutes.
  * 1. Retrieve the current signing key.
  * 2. Encode the header and claims, then sign them with HS256.
  */
@@ -10,17 +13,18 @@ export async function createJWT(
   user_id: string,
   iid: string,
   tid: string,
+  expiresAt: number,
 ): Promise<string> {
   // STEP 1: Retrieve the signing key without exposing it to the caller.
   const signingKey = await get_signin_key();
 
-  // STEP 2: Encode and sign the JWT for the temporary user.
+  // STEP 2: Cap the access lifetime at the session deadline.
   const now = Math.floor(Date.now() / 1000);
   const encode = (value: object) =>
     Buffer.from(JSON.stringify(value)).toString("base64url");
   const payload = [
     encode({ alg: "HS256", typ: "JWT", kid: signingKey.id, iid, tid }),
-    encode({ sub: user_id, iat: now, exp: now + 1 * 60 }),
+    encode({ sub: user_id, iat: now, exp: Math.min(expiresAt, now + ACCESS_SECONDS) }),
   ].join(".");
   const signature = createHmac("sha256", Buffer.from(signingKey.value, "hex"))
     .update(payload)
@@ -30,7 +34,7 @@ export async function createJWT(
 }
 
 /**
- * Returns the user ID or the reason a JWT was rejected.
+ * Returns the verified user and session IDs or a rejection reason.
  * 1. Parse and validate the token structure.
  * 2. Verify the HS256 signature before checking expiration and installation.
  */
@@ -38,7 +42,7 @@ export async function checkJWT(
   token: string,
   installation_id: string,
 ): Promise<
-  | { user_id: string; error: null }
+  | { user_id: string; session_id: string; error: null }
   | { user_id: null; error: "invalid" | "expired" | "installation_mismatch" }
 > {
   const invalid = { user_id: null, error: "invalid" } as const;
@@ -83,6 +87,7 @@ export async function checkJWT(
     typeof header.kid !== "string" ||
     !/^[0-9a-f]{8}(?:-[0-9a-f]{4}){3}-[0-9a-f]{12}$/i.test(header.kid) ||
     typeof header.iid !== "string" ||
+    typeof header.tid !== "string" || !UUID_PATTERN.test(header.tid) ||
     typeof claims.sub !== "string" ||
     claims.sub.length === 0 ||
     !Number.isSafeInteger(claims.iat) ||
@@ -117,5 +122,5 @@ export async function checkJWT(
   }
   if ((claims.iat as number) > now) return invalid;
 
-  return { user_id: claims.sub as string, error: null };
+  return { user_id: claims.sub, session_id: header.tid, error: null };
 }

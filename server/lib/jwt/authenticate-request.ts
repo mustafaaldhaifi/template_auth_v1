@@ -3,6 +3,7 @@ import { Devices_T_MS } from "../auth/database/devices";
 import { readJsonBody } from "../validate/request";
 import { resolveInstallationId } from "../auth/resolve-installation-id";
 import { checkJWT } from "./jwtms";
+import { isSessionActive } from "../auth/session";
 
 type AuthenticatedRequest = {
   user_id: string;
@@ -14,7 +15,7 @@ type AuthenticatedRequest = {
  * 1. Require a bearer token and parse the JSON body.
  * 2. Resolve the installation ID from the shared platform rule.
  * 3. Verify the JWT against the installation ID.
- * 4. Require the device in the database and return the user ID.
+ * 4. Require an active session and registered device before returning the user ID.
  */
 export async function authenticateRequest(
   request: NextRequest,
@@ -46,7 +47,14 @@ export async function authenticateRequest(
     return Response.json({ error: message }, { status: 401 });
   }
 
-  // STEP 4: Reject tokens bound to an installation that is no longer registered.
+  // STEP 4: Reject revoked sessions and removed installations.
+  try {
+    if (!await isSessionActive(result.session_id, result.user_id, installation_id, body.platform_id)) {
+      return Response.json({ error: "Invalid session" }, { status: 401 });
+    }
+  } catch {
+    return Response.json({ error: "Session service unavailable" }, { status: 503 });
+  }
   if ((await Devices_T_MS.read(installation_id)) === null)
     return Response.json({ error: "Registered device required" }, { status: 400 });
   return { user_id: result.user_id, body: { ...body, installation_id } };

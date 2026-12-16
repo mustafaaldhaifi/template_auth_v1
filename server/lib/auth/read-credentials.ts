@@ -1,41 +1,62 @@
-import { readJsonBody } from "../validate/request";
+import type { NextRequest } from "next/server";
+import { z } from "zod";
+import { emailSchema, platformSchema, readJsonBody, uuidSchema } from "../validate/request";
+import { registerSchema } from "./signup";
 
-type Credentials = {
-  body: Record<string, unknown>;
-  email: string;
-  password: string;
-};
+const email = z.string().trim().pipe(emailSchema);
+
+export const loginSchema = z.object({
+  grant_type: z.literal("password").optional(),
+  platform_id: platformSchema,
+  installation_id: uuidSchema.optional(),
+  email: email.optional(),
+  identifier: email.optional(),
+  password: z.string().min(1).max(128),
+  device_detail: registerSchema.shape.device_detail.optional(),
+}).refine(
+  values => Boolean(values.email || values.identifier) &&
+    (!values.email || !values.identifier || values.email === values.identifier),
+  { message: "Provide one email address", path: ["identifier"] },
+);
+
+export const refreshTokenSchema = z.object({
+  grant_type: z.literal("refresh_token"),
+  platform_id: platformSchema,
+  installation_id: uuidSchema,
+  refresh_token: z.string().length(80)
+    .transform(token => token.split("."))
+    .pipe(z.tuple([uuidSchema, z.string().regex(/^[A-Za-z0-9_-]{43}$/)]))
+    .transform(([id, secret]) => ({ id, token: id + "." + secret })),
+});
+
+const credentialsSchema = z.discriminatedUnion("grant_type", [loginSchema, refreshTokenSchema]);
+const requestBodySchema = z.looseObject({});
 
 /**
- * Reads shared login and registration credentials from a JSON request.
- * 1. Parse the JSON body or reject malformed JSON.
- * 2. Validate its object shape and credential fields.
+ * Read validated password or refresh credentials from a login request.
+ * 1. Reject malformed JSON and non-object bodies.
+ * 2. Override browser credentials with cookie values before validating the grant.
+ * 3. Reject invalid refresh credentials separately from malformed requests.
  */
-export async function readCredentials(request: Request): Promise<Credentials | Response> {
-  // STEP 1: Parse the JSON request body.
+export async function readCredentials(request: NextRequest) {
+  // STEP 1: Keep the raw fields until the grant-specific schema is selected.
   const parsed = await readJsonBody(request);
   if (parsed instanceof Response) return parsed;
-  // STEP 2: Validate the parsed credentials.
-  return validateCredentials(parsed.body);
-}
+  const body = requestBodySchema.safeParse(parsed.body);
+  if (!body.success) return Response.json({ error: "Invalid login request" }, { status: 400 });
 
-/**
- * Validates credentials in an already parsed body.
- * 1. Require a JSON object.
- * 2. Require non-empty email and password strings.
- */
-export function validateCredentials(parsed: unknown): Credentials | Response {
-  // STEP 1: Require an object body.
-  if (parsed === null || typeof parsed !== "object" || Array.isArray(parsed)) {
-    return Response.json({ error: "email and password are required" }, { status: 400 });
+  // STEP 2: Missing browser cookies must never fall back to JSON credentials.
+  const fields = body.data;
+  if (fields.platform_id === 3) {
+    fields.installation_id = request.cookies.get("installation_id")?.value;
+    fields.refresh_token = request.cookies.get("refresh_token")?.value;
   }
-  const body = parsed as Record<string, unknown>;
+  const result = credentialsSchema.safeParse(fields);
+  if (result.success) return result.data;
 
-  // STEP 2: Require non-empty credential strings.
-  const { email, password } = body;
-  if (typeof email !== "string" || email.trim() === "" ||
-      typeof password !== "string" || password === "") {
-    return Response.json({ error: "email and password are required" }, { status: 400 });
+  // STEP 3: Preserve the authentication failure status for a malformed refresh token.
+  if (result.error.issues[0]?.path[0] === "refresh_token") {
+    return Response.json({ error: "Invalid refresh token" }, { status: 401 });
   }
-  return { body, email, password };
+  return Response.json({ error: "Invalid login request" }, { status: 400 });
 }

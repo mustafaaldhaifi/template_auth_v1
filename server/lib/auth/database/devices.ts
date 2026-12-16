@@ -41,7 +41,7 @@ export class Devices_T_MS {
    * 1. Insert using the unique installation ID as the conflict target.
    * 2. Return the ID from either the inserted or existing row.
    */
-  static async getOrCreate(installationId: string, platformId: number, detail: DeviceDetail): Promise<number> {
+  static async getOrCreate(installationId: string, platformId: number, detail?: DeviceDetail): Promise<number> {
     // STEP 1: Keep the existing device details when its installation ID already exists.
     const db = drizzle({ client: getDb() });
     // NOTE: A same-value update makes RETURNING provide the existing ID on conflict.

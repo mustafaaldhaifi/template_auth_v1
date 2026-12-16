@@ -1,7 +1,7 @@
 import { createCipheriv, createDecipheriv, randomBytes } from "node:crypto";
-import nextEnv from "@next/env";
+import { loadEnvConfig } from "@next/env";
 
-nextEnv.loadEnvConfig(process.cwd());
+loadEnvConfig(process.cwd());
 const serverKey = process.env.SERVER_KEY;
 if (!serverKey) throw new Error("SERVER_KEY is not configured");
 const key = Buffer.from(serverKey, "base64");

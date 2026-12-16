@@ -1,7 +1,7 @@
 import { randomUUID } from "node:crypto";
 import { z } from "zod";
 import { create_random as createRandom, hashValue, SCRYPT_HASH_PATTERN, verifyValue } from "../crypto/cryptoms";
-import { nonBlank, UUID_PATTERN } from "../validate/request";
+import { emailSchema, nonBlank, platformSchema, uuidSchema } from "../validate/request";
 import { Devices_T_MS } from "./database/devices";
 import { SentCodes_T_MS, type SentCodeRow } from "./database/sent_codes";
 import { UserEmails_T_MS } from "./database/user_emails";
@@ -14,10 +14,7 @@ const identifierSchema = z
   .trim()
   .pipe(
     z.union([
-      z
-        .email()
-        .max(254)
-        .transform((value) => ({ type: "email" as const, value: value.toLowerCase() })),
+      emailSchema.transform(value => ({ type: "email" as const, value })),
       z
         .string()
         .regex(/^\+[1-9]\d{1,14}$/)
@@ -26,8 +23,8 @@ const identifierSchema = z
   );
 
 export const registerSchema = z.object({
-  code_identifier: z.string().regex(UUID_PATTERN).optional(),
-  platform_id: z.union([z.literal(1), z.literal(2), z.literal(3)]),
+  code_identifier: uuidSchema.optional(),
+  platform_id: platformSchema,
   first_name: nonBlank(80),
   last_name: nonBlank(80),
   password: nonBlank(128).min(8),
@@ -36,7 +33,7 @@ export const registerSchema = z.object({
 });
 
 export const signupAttemptSchema = registerSchema.pick({ identifier: true, platform_id: true }).extend({
-  code_identifier: z.string().regex(UUID_PATTERN).transform(id => id.toLowerCase()),
+  code_identifier: uuidSchema.transform(id => id.toLowerCase()),
 });
 
 export const signupPayloadSchema = registerSchema.pick({ first_name: true, last_name: true }).extend({
