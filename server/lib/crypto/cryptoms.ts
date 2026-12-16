@@ -1,5 +1,7 @@
 import { randomBytes, randomInt, scrypt, timingSafeEqual } from "node:crypto";
 
+export const SCRYPT_HASH_PATTERN = /^scrypt\$16384\$8\$1\$([A-Za-z0-9_-]{22})\$([A-Za-z0-9_-]{86})$/;
+
 /**
  * Hashes a value with a fresh scrypt salt.
  * 1. Derive a digest from the value and salt.
@@ -22,7 +24,7 @@ export async function hashValue(value: string) {
  */
 export async function verifyValue(value: string, storedHash: string): Promise<boolean> {
   // STEP 1: Decode the stored hash or reject an unsupported format.
-  const match = /^scrypt\$16384\$8\$1\$([A-Za-z0-9_-]{22})\$([A-Za-z0-9_-]{86})$/.exec(storedHash);
+  const match = SCRYPT_HASH_PATTERN.exec(storedHash);
   if (!match) throw new Error("Unsupported password hash format.");
   const salt = Buffer.from(match[1], "base64url");
   const expected = Buffer.from(match[2], "base64url");

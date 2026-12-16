@@ -1,4 +1,4 @@
-import { createHmac, randomUUID } from "node:crypto";
+import { randomUUID } from "node:crypto";
 import { z } from "zod";
 import { create_random as createRandom, hashValue, verifyValue } from "../crypto/cryptoms";
 import { nonBlank, UUID_PATTERN } from "../validate/request";
@@ -8,7 +8,7 @@ import { UserEmails_T_MS } from "./database/user_emails";
 import { UserPhones_T_MS } from "./database/user_phones";
 import { send_email as sendEmail } from "./email/emai_ms";
 
-const SIGNUP_CODE_TYPE = "signup";
+export const SIGNUP_CODE_TYPE = "signup";
 const identifierSchema = z
   .string()
   .trim()
@@ -145,7 +145,7 @@ ${code}
 /**
  * Saves a sent code with a five-minute expiry and returns its ID and expiry.
  * 1. Allocate a fresh code ID.
- * 2. Replace active codes with the keyed hash and signup payload.
+ * 2. Replace active codes with the salted hash and signup payload.
  */
 export async function saveSentCode(
   identifier: string,
