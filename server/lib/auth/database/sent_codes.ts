@@ -32,21 +32,13 @@ export class SentCodes_T_MS {
   }
 
   /** Reads a sent code matching its ID, identifier, payload fields, type, and device. */
-  static async read(input: { id: string; identifier: string; payload: SentCodePayload; type: string; device_id: number }): Promise<SentCodeRow | null> {
-    const { id, identifier, payload, type, device_id } = input;
+  static async read(input: { id: string; identifier: string; type: string; device_id: number }): Promise<SentCodeRow | null> {
+    const { id, identifier, type, device_id } = input;
     const db = drizzle({ client: getDb() });
     const [row] = await db
       .select()
       .from(sentCodes)
-      .where(
-        and(
-          eq(sentCodes.id, id),
-          eq(sentCodes.identifier, identifier),
-          eq(sentCodes.device_id, device_id),
-          sql`${sentCodes.payload}::jsonb @> ${JSON.stringify(payload)}::jsonb`,
-          eq(sentCodes.type, type),
-        ),
-      )
+      .where(and(eq(sentCodes.id, id), eq(sentCodes.identifier, identifier), eq(sentCodes.device_id, device_id), eq(sentCodes.type, type)))
       .limit(1);
     return row ?? null;
   }

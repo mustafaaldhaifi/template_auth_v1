@@ -1,4 +1,4 @@
-import { randomBytes, scrypt, timingSafeEqual } from "node:crypto";
+import { randomBytes, randomInt, scrypt, timingSafeEqual } from "node:crypto";
 
 /**
  * Hashes a value with a fresh scrypt salt.
@@ -9,9 +9,7 @@ export async function hashValue(value: string) {
   // STEP 1: Derive the digest from a fresh salt.
   const salt = randomBytes(16);
   const digest = await new Promise<Buffer>((resolve, reject) => {
-    scrypt(value, salt, 64, { N: 16384, r: 8, p: 1 }, (error, key) =>
-      error ? reject(error) : resolve(key),
-    );
+    scrypt(value, salt, 64, { N: 16384, r: 8, p: 1 }, (error, key) => (error ? reject(error) : resolve(key)));
   });
   // STEP 2: Preserve the existing password hash format.
   return `scrypt$16384$8$1$${salt.toString("base64url")}$${digest.toString("base64url")}`;
@@ -31,9 +29,11 @@ export async function verifyValue(value: string, storedHash: string): Promise<bo
 
   // STEP 2: Derive the candidate and compare the bytes.
   const actual = await new Promise<Buffer>((resolve, reject) => {
-    scrypt(value, salt, expected.length, { N: 16384, r: 8, p: 1 }, (error, key) =>
-      error ? reject(error) : resolve(key),
-    );
+    scrypt(value, salt, expected.length, { N: 16384, r: 8, p: 1 }, (error, key) => (error ? reject(error) : resolve(key)));
   });
   return timingSafeEqual(actual, expected);
+}
+
+export function create_random(value: number): string {
+  return randomInt(0, 1_000_000).toString().padStart(value, "0");
 }
