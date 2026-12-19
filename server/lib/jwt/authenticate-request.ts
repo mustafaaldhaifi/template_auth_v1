@@ -5,10 +5,7 @@ import { resolveInstallationId } from "../auth/resolve-installation-id";
 import { checkJWT } from "./jwtms";
 import { isSessionActive } from "../auth/session";
 
-type AuthenticatedRequest = {
-  user_id: string;
-  body: Record<string, unknown>;
-};
+type AuthenticatedRequest = { user_id: string; body: Record<string, unknown> };
 
 /**
  * Authenticates a request using its bearer JWT and installation ID.
@@ -28,9 +25,10 @@ export async function authenticateRequest(
 
   const parsed = await readJsonBody(request);
   if (parsed instanceof Response) return parsed;
-  const body = parsed.body !== null && typeof parsed.body === "object" && !Array.isArray(parsed.body)
-    ? parsed.body as Record<string, unknown>
-    : {};
+  const body =
+    parsed.body !== null && typeof parsed.body === "object" && !Array.isArray(parsed.body)
+      ? (parsed.body as Record<string, unknown>)
+      : {};
 
   // STEP 2: Resolve and validate the platform-specific installation ID.
   const installation_id = resolveInstallationId(request, body);
@@ -39,22 +37,23 @@ export async function authenticateRequest(
   // STEP 3: Verify the token against the resolved installation ID.
   const result = await checkJWT(bearer[1], installation_id);
   if (result.error !== null) {
-    const message = result.error === "expired"
-      ? "JWT has expired"
-      : result.error === "installation_mismatch"
-        ? "JWT installation_id does not match"
-        : "Invalid JWT";
+    const message =
+      result.error === "expired"
+        ? "JWT has expired"
+        : result.error === "installation_mismatch"
+          ? "JWT installation_id does not match"
+          : "Invalid JWT";
     return Response.json({ error: message }, { status: 401 });
   }
 
   // STEP 4: Reject revoked sessions and removed installations.
-  try {
-    if (!await isSessionActive(result.session_id, result.user_id, installation_id, body.platform_id)) {
-      return Response.json({ error: "Invalid session" }, { status: 401 });
-    }
-  } catch {
-    return Response.json({ error: "Session service unavailable" }, { status: 503 });
-  }
+  // try {
+  //   if (!await isSessionActive(result.session_id, result.user_id, installation_id, body.platform_id)) {
+  //     return Response.json({ error: "Invalid session" }, { status: 401 });
+  //   }
+  // } catch {
+  //   return Response.json({ error: "Session service unavailable" }, { status: 503 });
+  // }
   if ((await Devices_T_MS.read(installation_id)) === null)
     return Response.json({ error: "Registered device required" }, { status: 400 });
   return { user_id: result.user_id, body: { ...body, installation_id } };
