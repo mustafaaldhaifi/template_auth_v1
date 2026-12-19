@@ -22,7 +22,7 @@ export async function POST(request: NextRequest): Promise<Response> {
     const { body: credentials, installationId, generated } = context;
     const platform = credentials.platform_id;
     const browser = platform === 3;
-    if (browser && !hasTrustedOrigin(request)) return errorResponse(ERRORS.AUTH_ORIGIN_REJECTED);
+    // if (browser && !hasTrustedOrigin(request)) return errorResponse(ERRORS.AUTH_ORIGIN_REJECTED);
 
     // STEP 2: Reject invalid credentials before writing device or session records.
     const email = credentials.identifier ?? credentials.email!;
@@ -42,7 +42,7 @@ export async function POST(request: NextRequest): Promise<Response> {
       }, { headers });
     }
 
-    const response = NextResponse.json({ success: true, expires_in: tokens.expiresIn }, { headers });
+    const response = NextResponse.json({installationId:installationId, success: true, expires_in: tokens.expiresIn }, { headers });
     const cookie = { httpOnly: true, secure: true, sameSite: "strict" } as const;
     if (generated) {
       response.cookies.set("installation_id", installationId, {
