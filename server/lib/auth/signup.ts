@@ -7,7 +7,8 @@ import { Devices_T_MS } from "./database/devices";
 import { SentCodes_T_MS, type SentCodeRow } from "./database/sent_codes";
 import { UserEmails_T_MS } from "./database/user_emails";
 import { UserPhones_T_MS } from "./database/user_phones";
-import { send_email as sendEmail } from "./email/emai_ms";
+import type { CodeSender } from "./delivery/code-sender";
+import { getCodeSender } from "./delivery/senders";
 
 export const SIGNUP_CODE_TYPE = "signup";
 
@@ -90,46 +91,37 @@ export async function processRegistration(
   }
 
   // STEP 4: Skip issuance for unsupported delivery channels.
-  if (type === "phone") return { success: false, error: "PHONE_UNAVAILABLE" };
+  const sender = getCodeSender(type);
+  if (!sender) return { success: false, error: "PHONE_UNAVAILABLE" };
   const code = createRandom(6);
   const replacement = await saveSentCode(value, deviceId, SIGNUP_CODE_TYPE, code, {
     first_name: values.first_name,
     last_name: values.last_name,
     password_hash: await hashValue(values.password),
   });
-  return deliverSignupCode(value, code, replacement);
+  return deliverSignupCode(sender, value, code, replacement);
 }
 
-/** Invalidate only the version whose email failed, even if a resend has already completed. */
+/**
+ * Deliver through the selected channel and preserve failure cleanup.
+ * 1. Send the code using the supplied implementation.
+ * 2. Expire only the failed version, or return its public metadata on success.
+ */
 export async function deliverSignupCode(
+  sender: CodeSender,
   value: string,
   code: string,
   replacement: { id: string; hash_code: string; expire_after: Date },
 ) {
+  // STEP 1: The sender owns the channel, provider and message template.
   try {
-    const { subject, text } = signupVerificationEmail(code);
-    await sendEmail(value, subject, text);
+    await sender.send(value, code);
   } catch {
+    // STEP 2: An overlapping resend may already have replaced this hash.
     await SentCodes_T_MS.expire(replacement.id, replacement.hash_code);
     return { success: false, error: "DELIVERY_FAILED" } as const;
   }
   return { success: true, code_identifier: replacement.id, expire_at: replacement.expire_after } as const;
-}
-
-/** Builds the email subject and message for signup verification. */
-export function signupVerificationEmail(code: string) {
-  return {
-    subject: "تأكيد إنشاء حسابك | رمز التحقق",
-    text: `مرحبًا،
-
-شكرًا لبدء إنشاء حسابك. لإتمام التسجيل، أدخل رمز التحقق التالي:
-
-${code}
-
-هذا الرمز صالح لمدة 5 دقائق. حفاظًا على أمان حسابك، لا تشاركه مع أي شخص.
-
-إذا لم تطلب إنشاء حساب، يمكنك تجاهل هذه الرسالة.`,
-  };
 }
 
 /**

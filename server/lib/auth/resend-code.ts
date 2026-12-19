@@ -3,6 +3,7 @@ import { create_random as createRandom, SCRYPT_HASH_PATTERN, verifyValue } from 
 import { Devices_T_MS } from "./database/devices";
 import { SentCodes_T_MS } from "./database/sent_codes";
 import { UserEmails_T_MS } from "./database/user_emails";
+import { getCodeSender } from "./delivery/senders";
 import {
   deliverSignupCode,
   renewSentCode,
@@ -21,6 +22,8 @@ export async function resendSignupCode(values: ResendCodeInput, installationId: 
   const deviceId = await Devices_T_MS.read(installationId);
   if (deviceId === null) return { success: false, error: "DEVICE_REQUIRED" } as const;
   if (values.identifier.type !== "email") return { success: false, error: "PHONE_UNAVAILABLE" } as const;
+  const sender = getCodeSender(values.identifier.type);
+  if (!sender) return { success: false, error: "PHONE_UNAVAILABLE" } as const;
 
   // STEP 2: The stored payload remains the sole source of pending signup details.
   const email = values.identifier.value;
@@ -38,5 +41,5 @@ export async function resendSignupCode(values: ResendCodeInput, installationId: 
   }
   const renewed = await renewSentCode(record, code);
   if (!renewed) return { success: false, error: "INVALID_ATTEMPT" } as const;
-  return deliverSignupCode(email, code, renewed);
+  return deliverSignupCode(sender, email, code, renewed);
 }
