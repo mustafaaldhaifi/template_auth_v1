@@ -15,9 +15,9 @@ export function proxy(request: NextRequest) {
   const api = request.nextUrl.pathname === "/api" || request.nextUrl.pathname.startsWith("/api/");
   const unsafe = !["GET", "HEAD", "OPTIONS"].includes(request.method);
   const authenticatedCookie = request.cookies.has("access_token") || request.cookies.has("session");
-  // if (api && unsafe && authenticatedCookie && !hasTrustedOrigin(request)) {
-  //   return errorResponse(ERRORS.AUTH_ORIGIN_REJECTED);
-  // }
+  if (api && unsafe && authenticatedCookie && !hasTrustedOrigin(request)) {
+    return errorResponse(ERRORS.AUTH_ORIGIN_REJECTED);
+  }
 
   // STEP 2: Leave creation and validation errors to the existing auth routes.
   const response = NextResponse.next();
