@@ -1,12 +1,13 @@
 // Public numeric codes are stable across message and HTTP status changes.
 export const ERRORS = {
-  AUTH_TOKEN_REQUIRED: { code: 1001, status: 401, message: "Bearer JWT required", hideDetails: false },
+  AUTH_TOKEN_REQUIRED: { code: 1001, status: 401, message: "Access token required", hideDetails: false },
   AUTH_TOKEN_INVALID: { code: 1002, status: 401, message: "Invalid JWT", hideDetails: false },
   AUTH_TOKEN_EXPIRED: { code: 1003, status: 401, message: "JWT has expired", hideDetails: false },
   AUTH_TOKEN_DEVICE_MISMATCH: { code: 1004, status: 401, message: "JWT installation_id does not match", hideDetails: false },
   AUTH_INVALID_CREDENTIALS: { code: 1005, status: 401, message: "Invalid email or password", hideDetails: false },
   AUTH_REFRESH_TOKEN_INVALID: { code: 1006, status: 401, message: "Invalid refresh token", hideDetails: false },
   AUTH_SESSION_INVALID: { code: 1007, status: 401, message: "Invalid session", hideDetails: false },
+  AUTH_ORIGIN_REJECTED: { code: 1008, status: 403, message: "Invalid request origin", hideDetails: false },
   VALIDATION_FAILED: { code: 2001, status: 400, message: "Validation failed", hideDetails: false },
   VALIDATION_INVALID_JSON: { code: 2002, status: 400, message: "Invalid JSON body", hideDetails: false },
   VALIDATION_INVALID_PLATFORM: { code: 2003, status: 400, message: "platform_id must be 1, 2, or 3", hideDetails: false },

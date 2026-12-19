@@ -1,5 +1,6 @@
 import { NextResponse, type NextRequest } from "next/server";
 import { loginSchema } from "./schema";
+import { hasTrustedOrigin } from "../../../../lib/auth/browser-origin";
 import { readRequestContext } from "../../../../lib/auth/read-request-context";
 import { issueSession } from "../../../../lib/auth/session";
 import { getUser } from "../../../../lib/db/neon/db";
@@ -8,19 +9,20 @@ import { errorResponse } from "../../../../lib/errors/requests";
 
 /**
  * Start a new session with an email address and password.
- * 1. Validate the request and select the platform-specific installation ID.
+ * 1. Validate credentials, resolve the installation and check browser origin.
  * 2. Verify the password before registering the device and creating a session.
- * 3. Return bearer credentials and protect browser refresh tokens with HttpOnly.
+ * 3. Set HttpOnly cookies for browsers or return credentials to native apps.
  * 4. Fail closed when a dependency is unavailable.
  */
 export async function POST(request: NextRequest): Promise<Response> {
   try {
-    // STEP 1: Read the validated credentials and resolved installation.
+    // STEP 1: Reject cross-origin browser login before starting a session.
     const context = await readRequestContext(request, loginSchema, true);
     if (context instanceof Response) return context;
     const { body: credentials, installationId, generated } = context;
     const platform = credentials.platform_id;
     const browser = platform === 3;
+    if (browser && !hasTrustedOrigin(request)) return errorResponse(ERRORS.AUTH_ORIGIN_REJECTED);
 
     // STEP 2: Reject invalid credentials before writing device or session records.
     const email = credentials.identifier ?? credentials.email!;
@@ -29,24 +31,31 @@ export async function POST(request: NextRequest): Promise<Response> {
     const tokens = await issueSession(user.id, installationId, platform, credentials.device_detail);
     if (!tokens) return errorResponse(ERRORS.DEVICE_INSTALLATION_INVALID);
 
-    // STEP 3: Protected routes expect Authorization: Bearer on every platform.
-    const response = NextResponse.json({
-      access_token: tokens.accessToken,
-      token_type: "Bearer",
-      expires_in: tokens.expiresIn,
-      ...(!browser && { installation_id: installationId, refresh_token: tokens.refreshToken }),
-    }, { headers: { "Cache-Control": "no-store" } });
-    if (browser) {
-      const secure = process.env.NODE_ENV === "production" || request.nextUrl.protocol === "https:";
-      if (generated) {
-        response.cookies.set("installation_id", installationId, {
-          httpOnly: true, secure, sameSite: "lax", path: "/", maxAge: 31536000,
-        });
-      }
-      response.cookies.set("session", tokens.refreshToken, {
-        httpOnly: true, secure, sameSite: "strict", path: "/api/login", maxAge: tokens.refreshSeconds,
+    // STEP 3: Only native apps receive tokens in the response body.
+    const headers = { "Cache-Control": "no-store" };
+    if (!browser) {
+      return NextResponse.json({
+        access_token: tokens.accessToken,
+        token_type: "Bearer",
+        expires_in: tokens.expiresIn,
+        installation_id: installationId,
+        refresh_token: tokens.refreshToken,
+      }, { headers });
+    }
+
+    const response = NextResponse.json({ success: true, expires_in: tokens.expiresIn }, { headers });
+    const cookie = { httpOnly: true, secure: true, sameSite: "strict" } as const;
+    if (generated) {
+      response.cookies.set("installation_id", installationId, {
+        ...cookie, sameSite: "lax", path: "/", maxAge: 31536000,
       });
     }
+    response.cookies.set("access_token", tokens.accessToken, {
+      ...cookie, path: "/api", maxAge: tokens.expiresIn,
+    });
+    response.cookies.set("session", tokens.refreshToken, {
+      ...cookie, path: "/api/login", maxAge: tokens.refreshSeconds,
+    });
     return response;
   } catch (error) {
     // STEP 4: Never log credentials, tokens, or database parameters.
