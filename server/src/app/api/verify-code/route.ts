@@ -2,13 +2,14 @@ import type { NextRequest } from "next/server";
 import { resolveInstallationId } from "../../../../lib/auth/resolve-installation-id";
 import { verifyCodeSchema, verifySignupCode } from "../../../../lib/auth/verify-code";
 import { readJsonBody } from "../../../../lib/validate/request";
-import { error_input } from "../../../../lib/errors/requests";
+import { ERRORS } from "../../../../lib/errors/codes";
+import { errorResponse, validationError } from "../../../../lib/errors/requests";
 
-const ERRORS = {
-  DEVICE_REQUIRED: { status: 400, error: "Registered device required" },
-  INVALID_CODE: { status: 400, error: "Invalid or expired verification code" },
-  EMAIL_REGISTERED: { status: 409, error: "Account already registered" },
-};
+const VERIFICATION_ERRORS = {
+  DEVICE_REQUIRED: ERRORS.DEVICE_NOT_REGISTERED,
+  INVALID_CODE: ERRORS.VERIFICATION_CODE_INVALID,
+  EMAIL_REGISTERED: ERRORS.USER_ALREADY_REGISTERED,
+} as const;
 
 /**
  * Completes registration without returning account details or issuing a session.
@@ -22,23 +23,19 @@ export async function POST(request: NextRequest): Promise<Response> {
     const parsed = await readJsonBody(request);
     if (parsed instanceof Response) return parsed;
     const { body } = parsed;
-    if (!body || typeof body !== "object" || Array.isArray(body)) return error_input("JSON body is invalid");
+    if (!body || typeof body !== "object" || Array.isArray(body)) return errorResponse(ERRORS.VALIDATION_INVALID_JSON);
     const installationId = resolveInstallationId(request, { ...body });
     if (installationId instanceof Response) return installationId;
     const validation = verifyCodeSchema.safeParse(body);
-    if (!validation.success) {
-      const field = validation.error.issues[0]?.path.join(".") || "JSON body";
-      return error_input(`${field} is invalid`);
-    }
+    if (!validation.success) return validationError(validation.error);
 
     // STEP 2: A successful signup leaves login to the client.
     const result = await verifySignupCode(validation.data, installationId);
     if (result === "CREATED") return Response.json({ success: true }, { status: 201 });
-    const { status, error } = ERRORS[result];
-    return Response.json({ error }, { status });
+    return errorResponse(VERIFICATION_ERRORS[result]);
   } catch (error) {
     // STEP 3: Database errors may contain private query parameters.
     console.error("Signup verification failed", error instanceof Error ? error.name : "UnknownError");
-    return Response.json({ error: "Internal server error" }, { status: 500 });
+    return errorResponse(ERRORS.SYSTEM_INTERNAL_ERROR);
   }
 }

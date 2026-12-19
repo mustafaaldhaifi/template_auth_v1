@@ -3,7 +3,9 @@ import { Devices_T_MS } from "../auth/database/devices";
 import { readJsonBody } from "../validate/request";
 import { resolveInstallationId } from "../auth/resolve-installation-id";
 import { checkJWT } from "./jwtms";
-import { isSessionActive } from "../auth/session";
+import { ERRORS } from "../errors/codes";
+import { errorResponse } from "../errors/requests";
+// import { isSessionActive } from "../auth/session";
 
 type AuthenticatedRequest = { user_id: string; body: Record<string, unknown> };
 
@@ -12,7 +14,7 @@ type AuthenticatedRequest = { user_id: string; body: Record<string, unknown> };
  * 1. Require a bearer token and parse the JSON body.
  * 2. Resolve the installation ID from the shared platform rule.
  * 3. Verify the JWT against the installation ID.
- * 4. Require an active session and registered device before returning the user ID.
+ * 4. Require a registered device and handle database failures.
  */
 export async function authenticateRequest(
   request: NextRequest,
@@ -20,7 +22,7 @@ export async function authenticateRequest(
   // STEP 1: Require a bearer token and a JSON object body.
   const bearer = /^Bearer (\S+)$/i.exec(request.headers.get("authorization") ?? "");
   if (!bearer) {
-    return Response.json({ error: "Bearer JWT required" }, { status: 401 });
+    return errorResponse(ERRORS.AUTH_TOKEN_REQUIRED);
   }
 
   const parsed = await readJsonBody(request);
@@ -37,24 +39,23 @@ export async function authenticateRequest(
   // STEP 3: Verify the token against the resolved installation ID.
   const result = await checkJWT(bearer[1], installation_id);
   if (result.error !== null) {
-    const message =
-      result.error === "expired"
-        ? "JWT has expired"
-        : result.error === "installation_mismatch"
-          ? "JWT installation_id does not match"
-          : "Invalid JWT";
-    return Response.json({ error: message }, { status: 401 });
+    if (result.error === "expired") return errorResponse(ERRORS.AUTH_TOKEN_EXPIRED);
+    if (result.error === "installation_mismatch") return errorResponse(ERRORS.AUTH_TOKEN_DEVICE_MISMATCH);
+    return errorResponse(ERRORS.AUTH_TOKEN_INVALID);
   }
 
-  // STEP 4: Reject revoked sessions and removed installations.
+  // STEP 4: Require the device before returning the authenticated identity.
   // try {
   //   if (!await isSessionActive(result.session_id, result.user_id, installation_id, body.platform_id)) {
-  //     return Response.json({ error: "Invalid session" }, { status: 401 });
+  //     return errorResponse(ERRORS.AUTH_SESSION_INVALID);
   //   }
   // } catch {
-  //   return Response.json({ error: "Session service unavailable" }, { status: 503 });
+  //   return errorResponse(ERRORS.SYSTEM_SESSION_UNAVAILABLE);
   // }
-  if ((await Devices_T_MS.read(installation_id)) === null)
-    return Response.json({ error: "Registered device required" }, { status: 400 });
+  try {
+    if ((await Devices_T_MS.read(installation_id)) === null) return errorResponse(ERRORS.DEVICE_NOT_REGISTERED);
+  } catch {
+    return errorResponse(ERRORS.SYSTEM_INTERNAL_ERROR);
+  }
   return { user_id: result.user_id, body: { ...body, installation_id } };
 }

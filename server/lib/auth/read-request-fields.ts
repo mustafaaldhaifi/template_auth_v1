@@ -1,3 +1,5 @@
+import { ERRORS } from "../errors/codes";
+import { errorResponse } from "../errors/requests";
 import type { NextRequest } from "next/server";
 import { readJsonBody } from "../validate/request";
 import { resolveInstallationId } from "./resolve-installation-id";
@@ -28,7 +30,7 @@ function isConfigRule(rule: FieldRule): rule is ConfigRule {
 function validateFields(body: unknown, fields: Record<string, FieldRule>, path = ""): Record<string, unknown> | Response {
   // STEP 1: Require an object for these fields.
   if (body === null || typeof body !== "object" || Array.isArray(body))
-    return Response.json({ error: `${path || "JSON body"} is invalid` }, { status: 400 });
+    return errorResponse(ERRORS.VALIDATION_FAILED, { errors: [`${path || "JSON body"} is invalid`] });
 
   // STEP 2: Validate required values and recurse into nested objects.
   const values: Record<string, unknown> = {};
@@ -57,7 +59,7 @@ function validateFields(body: unknown, fields: Record<string, FieldRule>, path =
           (textRule.maxLength === undefined || value.length <= textRule.maxLength)))) values[name] = value;
       else if (kind === "integer" && typeof value === "number" && Number.isSafeInteger(value)) values[name] = value;
       else if (kind === "platform" && (value === 1 || value === 2 || value === 3)) values[name] = value;
-      else return Response.json({ error: `${fieldPath} is invalid` }, { status: 400 });
+      else return errorResponse(ERRORS.VALIDATION_FAILED, { errors: [`${fieldPath} is invalid`] });
     }
   }
   return values;

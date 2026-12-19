@@ -4,8 +4,8 @@ import { Devices_T_MS } from "../../../../lib/auth/database/devices";
 import { readCredentials } from "../../../../lib/auth/read-credentials";
 import { issueSession, refreshSession } from "../../../../lib/auth/session";
 import { getUser } from "../../../../lib/db/neon/db";
-
-const unauthorized = (error: string) => Response.json({ error }, { status: 401 });
+import { ERRORS } from "../../../../lib/errors/codes";
+import { errorResponse } from "../../../../lib/errors/requests";
 
 /**
  * Authenticate credentials or rotate an existing session.
@@ -30,11 +30,11 @@ export async function POST(request: NextRequest): Promise<Response> {
     } else {
       const email = credentials.identifier ?? credentials.email!;
       const user = await getUser(email, credentials.password);
-      if (!user) return unauthorized("Invalid email or password");
+      if (!user) return errorResponse(ERRORS.AUTH_INVALID_CREDENTIALS);
       await Devices_T_MS.getOrCreate(installationId, platform, credentials.device_detail);
       tokens = await issueSession(user.id, installationId, platform);
     }
-    if (!tokens) return unauthorized("Invalid refresh token");
+    if (!tokens) return errorResponse(ERRORS.AUTH_REFRESH_TOKEN_INVALID);
 
     // STEP 3: Protected routes expect Authorization: Bearer on every platform.
     const response = NextResponse.json({
@@ -58,6 +58,6 @@ export async function POST(request: NextRequest): Promise<Response> {
   } catch (error) {
     // STEP 4: Never log credentials, tokens, or database parameters.
     console.error("Login unavailable", error instanceof Error ? error.name : "UnknownError");
-    return Response.json({ error: "Login service unavailable" }, { status: 503 });
+    return errorResponse(ERRORS.SYSTEM_LOGIN_UNAVAILABLE);
   }
 }

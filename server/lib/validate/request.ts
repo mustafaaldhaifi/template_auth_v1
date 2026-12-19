@@ -1,3 +1,5 @@
+import { ERRORS } from "../errors/codes";
+import { errorResponse } from "../errors/requests";
 import z from "zod";
 
 export const UUID_PATTERN = /^[0-9a-f]{8}(?:-[0-9a-f]{4}){3}-[0-9a-f]{12}$/i;
@@ -16,13 +18,13 @@ export async function readJsonBody(request: Request): Promise<{ body: unknown } 
   try {
     return { body: await request.json() };
   } catch {
-    return Response.json({ error: "Invalid JSON body" }, { status: 400 });
+    return errorResponse(ERRORS.VALIDATION_INVALID_JSON);
   }
 }
 
 export function validate_platform(platformId: unknown): number | Response {
   const result = platformSchema.safeParse(platformId);
-  if (!result.success) return Response.json({ error: "platform_id must be 1, 2, or 3" }, { status: 400 });
+  if (!result.success) return errorResponse(ERRORS.VALIDATION_INVALID_PLATFORM);
   return result.data;
 }
 

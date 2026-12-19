@@ -1,3 +1,5 @@
+import { ERRORS } from "../errors/codes";
+import { errorResponse, validationError } from "../errors/requests";
 import type { NextRequest } from "next/server";
 import { z } from "zod";
 import { emailSchema, platformSchema, readJsonBody, uuidSchema } from "../validate/request";
@@ -43,7 +45,7 @@ export async function readCredentials(request: NextRequest) {
   const parsed = await readJsonBody(request);
   if (parsed instanceof Response) return parsed;
   const body = requestBodySchema.safeParse(parsed.body);
-  if (!body.success) return Response.json({ error: "Invalid login request" }, { status: 400 });
+  if (!body.success) return errorResponse(ERRORS.VALIDATION_INVALID_JSON);
 
   // STEP 2: Missing browser cookies must never fall back to JSON credentials.
   const fields = body.data;
@@ -56,7 +58,12 @@ export async function readCredentials(request: NextRequest) {
 
   // STEP 3: Preserve the authentication failure status for a malformed refresh token.
   if (result.error.issues[0]?.path[0] === "refresh_token") {
-    return Response.json({ error: "Invalid refresh token" }, { status: 401 });
+    return errorResponse(ERRORS.AUTH_REFRESH_TOKEN_INVALID);
   }
-  return Response.json({ error: "Invalid login request" }, { status: 400 });
+  const field = result.error.issues[0]?.path[0];
+  if (field === "platform_id") return errorResponse(ERRORS.VALIDATION_INVALID_PLATFORM);
+  if (field === "installation_id") {
+    return errorResponse(fields.installation_id === undefined ? ERRORS.DEVICE_INSTALLATION_REQUIRED : ERRORS.DEVICE_INSTALLATION_INVALID);
+  }
+  return validationError(result.error);
 }
