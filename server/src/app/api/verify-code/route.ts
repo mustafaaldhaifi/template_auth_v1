@@ -1,6 +1,7 @@
 import type { NextRequest } from "next/server";
 import { readRequestContext } from "../../../../lib/auth/read-request-context";
-import { verifyCodeSchema, verifySignupCode } from "../../../../lib/auth/verify-code";
+import { verifySignupCode } from "../../../../lib/auth/verify-code";
+import { verifyCodeSchema } from "./schema";
 import { ERRORS } from "../../../../lib/errors/codes";
 import { errorResponse } from "../../../../lib/errors/requests";
 

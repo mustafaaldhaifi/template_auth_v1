@@ -1,7 +1,8 @@
 import { randomUUID } from "node:crypto";
 import { z } from "zod";
 import { create_random as createRandom, hashValue, SCRYPT_HASH_PATTERN, verifyValue } from "../crypto/cryptoms";
-import { emailSchema, nonBlank, platformSchema, uuidSchema } from "../validate/request";
+import type { RegisterInput } from "../../src/app/api/register/schema";
+import { signupNameSchema } from "../validate/request";
 import { Devices_T_MS } from "./database/devices";
 import { SentCodes_T_MS, type SentCodeRow } from "./database/sent_codes";
 import { UserEmails_T_MS } from "./database/user_emails";
@@ -9,38 +10,13 @@ import { UserPhones_T_MS } from "./database/user_phones";
 import { send_email as sendEmail } from "./email/emai_ms";
 
 export const SIGNUP_CODE_TYPE = "signup";
-const identifierSchema = z
-  .string()
-  .trim()
-  .pipe(
-    z.union([
-      emailSchema.transform(value => ({ type: "email" as const, value })),
-      z
-        .string()
-        .regex(/^\+[1-9]\d{1,14}$/)
-        .transform((value) => ({ type: "phone" as const, value })),
-    ]),
-  );
 
-export const registerSchema = z.object({
-  code_identifier: uuidSchema.optional(),
-  platform_id: platformSchema,
-  first_name: nonBlank(80),
-  last_name: nonBlank(80),
-  password: nonBlank(128).min(8),
-  device_detail: z.object({ name: nonBlank(100), os_version: nonBlank(50) }),
-  identifier: identifierSchema,
-});
-
-export const signupAttemptSchema = registerSchema.pick({ identifier: true, platform_id: true }).extend({
-  code_identifier: uuidSchema.transform(id => id.toLowerCase()),
-});
-
-export const signupPayloadSchema = registerSchema.pick({ first_name: true, last_name: true }).extend({
+export const signupPayloadSchema = z.object({
+  first_name: signupNameSchema,
+  last_name: signupNameSchema,
   password_hash: z.string().regex(SCRYPT_HASH_PATTERN),
 });
 
-type RegisterValues = z.infer<typeof registerSchema>;
 export type RegistrationResult =
   | { success: true; code_identifier: string; expire_at: Date }
   | {
@@ -53,12 +29,12 @@ export type RegistrationResult =
         | "DELIVERY_FAILED";
     };
 
-async function isIdentifierRegistered({ type, value }: RegisterValues["identifier"]) {
+async function isIdentifierRegistered({ type, value }: RegisterInput["identifier"]) {
   const repository = type === "email" ? UserEmails_T_MS : UserPhones_T_MS;
   return (await repository.read(value)) !== null;
 }
 
-async function matchesSignupPayload(payload: SentCodeRow["payload"], values: RegisterValues) {
+async function matchesSignupPayload(payload: SentCodeRow["payload"], values: RegisterInput) {
   if (payload?.first_name !== values.first_name || payload.last_name !== values.last_name)
     return false;
   return (
@@ -74,7 +50,7 @@ async function matchesSignupPayload(payload: SentCodeRow["payload"], values: Reg
  * 4. Replace the code atomically and expire it if delivery fails.
  */
 export async function processRegistration(
-  values: RegisterValues,
+  values: RegisterInput,
   installationId: string,
 ): Promise<RegistrationResult> {
   const { identifier, code_identifier: codeId } = values;

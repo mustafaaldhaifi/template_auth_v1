@@ -1,7 +1,7 @@
 import type { NextRequest } from "next/server";
 import { resendSignupCode } from "../../../../lib/auth/resend-code";
 import { readRequestContext } from "../../../../lib/auth/read-request-context";
-import { signupAttemptSchema } from "../../../../lib/auth/signup";
+import { resendCodeSchema } from "./schema";
 import { ERRORS } from "../../../../lib/errors/codes";
 import { errorResponse } from "../../../../lib/errors/requests";
 
@@ -22,7 +22,7 @@ const RESEND_ERRORS = {
 export async function POST(request: NextRequest): Promise<Response> {
   try {
     // STEP 1: Require an installation before validating the attempt.
-    const context = await readRequestContext(request, signupAttemptSchema);
+    const context = await readRequestContext(request, resendCodeSchema);
     if (context instanceof Response) return context;
     const { body, installationId } = context;
 

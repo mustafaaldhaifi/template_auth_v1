@@ -13,6 +13,21 @@ export const nonBlank = (maxLength: number) =>
     .max(maxLength)
     .refine((value) => value.trim().length > 0);
 
+export const deviceDetailSchema = z.object({ name: nonBlank(100), os_version: nonBlank(50) });
+export const signupNameSchema = nonBlank(80);
+export const identifierSchema = z.string().trim().pipe(
+  z.union([
+    emailSchema.transform(value => ({ type: "email" as const, value })),
+    z.string().regex(/^\+[1-9]\d{1,14}$/).transform(value => ({ type: "phone" as const, value })),
+  ]),
+);
+
+export const signupAttemptFields = {
+  identifier: identifierSchema,
+  platform_id: platformSchema,
+  code_identifier: uuidSchema.transform(id => id.toLowerCase()),
+};
+
 /** Parses a JSON request body and returns a 400 response for invalid JSON. */
 export async function readJsonBody(request: Request): Promise<{ body: unknown } | Response> {
   try {

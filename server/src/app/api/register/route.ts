@@ -1,6 +1,7 @@
 import type { NextRequest } from "next/server";
 import { readRequestContext } from "../../../../lib/auth/read-request-context";
-import { processRegistration, registerSchema, type RegistrationResult } from "../../../../lib/auth/signup";
+import { processRegistration, type RegistrationResult } from "../../../../lib/auth/signup";
+import { registerSchema } from "./schema";
 import { ERRORS } from "../../../../lib/errors/codes";
 import { errorResponse } from "../../../../lib/errors/requests";
 

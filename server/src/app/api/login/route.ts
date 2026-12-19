@@ -1,6 +1,6 @@
 import { NextResponse, type NextRequest } from "next/server";
 import { Devices_T_MS } from "../../../../lib/auth/database/devices";
-import { loginSchema } from "../../../../lib/auth/read-credentials";
+import { loginSchema } from "./schema";
 import { readRequestContext } from "../../../../lib/auth/read-request-context";
 import { issueSession } from "../../../../lib/auth/session";
 import { getUser } from "../../../../lib/db/neon/db";
@@ -45,7 +45,7 @@ export async function POST(request: NextRequest): Promise<Response> {
           httpOnly: true, secure, sameSite: "lax", path: "/", maxAge: 31536000,
         });
       }
-      response.cookies.set("refresh_token", tokens.refreshToken, {
+      response.cookies.set("session", tokens.refreshToken, {
         httpOnly: true, secure, sameSite: "strict", path: "/api/login", maxAge: tokens.refreshSeconds,
       });
     }

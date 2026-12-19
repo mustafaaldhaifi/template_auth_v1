@@ -1,4 +1,4 @@
-import type { z } from "zod";
+import type { ResendCodeInput } from "../../src/app/api/resend-code/schema";
 import { create_random as createRandom, SCRYPT_HASH_PATTERN, verifyValue } from "../crypto/cryptoms";
 import { Devices_T_MS } from "./database/devices";
 import { SentCodes_T_MS } from "./database/sent_codes";
@@ -7,7 +7,6 @@ import {
   deliverSignupCode,
   renewSentCode,
   SIGNUP_CODE_TYPE,
-  type signupAttemptSchema,
   signupPayloadSchema,
 } from "./signup";
 
@@ -17,7 +16,7 @@ import {
  * 2. Reject stale, used, incomplete, or already registered attempts.
  * 3. Rotate the code and send only if the database accepted this renewal.
  */
-export async function resendSignupCode(values: z.infer<typeof signupAttemptSchema>, installationId: string) {
+export async function resendSignupCode(values: ResendCodeInput, installationId: string) {
   // STEP 1: Resending must never create a new installation.
   const deviceId = await Devices_T_MS.read(installationId);
   if (deviceId === null) return { success: false, error: "DEVICE_REQUIRED" } as const;
