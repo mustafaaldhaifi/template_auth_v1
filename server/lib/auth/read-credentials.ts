@@ -1,9 +1,8 @@
-import { ERRORS } from "../errors/codes";
-import { errorResponse, validationError } from "../errors/requests";
+import { validationError } from "../errors/requests";
 import type { NextRequest } from "next/server";
 import { z } from "zod";
-import { emailSchema, platformSchema, readJsonBody } from "../validate/request";
-import { resolveInstallationId } from "./resolve-installation-id";
+import { emailSchema, platformSchema } from "../validate/request";
+import { readRequestContext } from "./read-request-context";
 import { registerSchema } from "./signup";
 
 const email = z.string().trim().pipe(emailSchema);
@@ -20,27 +19,19 @@ export const loginSchema = z.object({
   { message: "Provide one email address", path: ["identifier"] },
 );
 
-const requestBodySchema = z.looseObject({});
-
 /**
  * Read and validate password login credentials.
- * 1. Reject malformed JSON and non-object bodies.
- * 2. Resolve the optional installation ID using the shared platform rules.
- * 3. Validate login fields and attach the resolved ID and generation flag.
+ * 1. Read the request context, allowing a new installation.
+ * 2. Validate login fields and attach the resolved ID and generation flag.
  */
 export async function readCredentials(request: NextRequest) {
-  // STEP 1: Require a JSON object before selecting the installation ID.
-  const parsed = await readJsonBody(request);
-  if (parsed instanceof Response) return parsed;
-  const body = requestBodySchema.safeParse(parsed.body);
-  if (!body.success) return errorResponse(ERRORS.VALIDATION_INVALID_JSON);
+  // STEP 1: Allow new installations while rejecting malformed IDs.
+  const context = await readRequestContext(request, true);
+  if (context instanceof Response) return context;
+  const { body, installationId, generated } = context;
 
-  // STEP 2: Allow new installations while rejecting malformed IDs.
-  const installation = resolveInstallationId(request, body.data, true);
-  if (installation instanceof Response) return installation;
-
-  // STEP 3: The raw body must never override the platform-selected ID.
-  const result = loginSchema.safeParse(body.data);
+  // STEP 2: Return only validated credentials and trusted installation metadata.
+  const result = loginSchema.safeParse(body);
   if (!result.success) return validationError(result.error);
-  return { ...result.data, ...installation };
+  return { ...result.data, installationId, generated };
 }

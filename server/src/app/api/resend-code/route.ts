@@ -1,10 +1,9 @@
 import type { NextRequest } from "next/server";
 import { resendSignupCode } from "../../../../lib/auth/resend-code";
-import { resolveInstallationId } from "../../../../lib/auth/resolve-installation-id";
+import { readRequestContext } from "../../../../lib/auth/read-request-context";
 import { signupAttemptSchema } from "../../../../lib/auth/signup";
 import { ERRORS } from "../../../../lib/errors/codes";
 import { errorResponse, validationError } from "../../../../lib/errors/requests";
-import { readJsonBody } from "../../../../lib/validate/request";
 
 const RESEND_ERRORS = {
   DEVICE_REQUIRED: ERRORS.DEVICE_NOT_REGISTERED,
@@ -22,18 +21,15 @@ const RESEND_ERRORS = {
  */
 export async function POST(request: NextRequest): Promise<Response> {
   try {
-    // STEP 1: Use the browser cookie or the native app's installation ID.
-    const parsed = await readJsonBody(request);
-    if (parsed instanceof Response) return parsed;
-    const { body } = parsed;
-    if (!body || typeof body !== "object" || Array.isArray(body)) return errorResponse(ERRORS.VALIDATION_INVALID_JSON);
-    const installation = resolveInstallationId(request, { ...body });
-    if (installation instanceof Response) return installation;
+    // STEP 1: Require an installation before validating the attempt.
+    const context = await readRequestContext(request);
+    if (context instanceof Response) return context;
+    const { body, installationId } = context;
     const validation = signupAttemptSchema.safeParse(body);
     if (!validation.success) return validationError(validation.error);
 
     // STEP 2: Keep the response limited to public attempt metadata.
-    const result = await resendSignupCode(validation.data, installation.installationId);
+    const result = await resendSignupCode(validation.data, installationId);
     if (!result.success) {
       return errorResponse(RESEND_ERRORS[result.error]);
     }

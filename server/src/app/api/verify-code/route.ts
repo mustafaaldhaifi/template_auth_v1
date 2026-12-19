@@ -1,7 +1,6 @@
 import type { NextRequest } from "next/server";
-import { resolveInstallationId } from "../../../../lib/auth/resolve-installation-id";
+import { readRequestContext } from "../../../../lib/auth/read-request-context";
 import { verifyCodeSchema, verifySignupCode } from "../../../../lib/auth/verify-code";
-import { readJsonBody } from "../../../../lib/validate/request";
 import { ERRORS } from "../../../../lib/errors/codes";
 import { errorResponse, validationError } from "../../../../lib/errors/requests";
 
@@ -19,18 +18,15 @@ const VERIFICATION_ERRORS = {
  */
 export async function POST(request: NextRequest): Promise<Response> {
   try {
-    // STEP 1: Read the installation ID from the same source used by registration.
-    const parsed = await readJsonBody(request);
-    if (parsed instanceof Response) return parsed;
-    const { body } = parsed;
-    if (!body || typeof body !== "object" || Array.isArray(body)) return errorResponse(ERRORS.VALIDATION_INVALID_JSON);
-    const installation = resolveInstallationId(request, { ...body });
-    if (installation instanceof Response) return installation;
+    // STEP 1: Require an installation before validating the attempt.
+    const context = await readRequestContext(request);
+    if (context instanceof Response) return context;
+    const { body, installationId } = context;
     const validation = verifyCodeSchema.safeParse(body);
     if (!validation.success) return validationError(validation.error);
 
     // STEP 2: A successful signup leaves login to the client.
-    const result = await verifySignupCode(validation.data, installation.installationId);
+    const result = await verifySignupCode(validation.data, installationId);
     if (result === "CREATED") return Response.json({ success: true }, { status: 201 });
     return errorResponse(VERIFICATION_ERRORS[result]);
   } catch (error) {

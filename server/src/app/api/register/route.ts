@@ -1,9 +1,8 @@
 import type { NextRequest } from "next/server";
-import { resolveInstallationId } from "../../../../lib/auth/resolve-installation-id";
+import { readRequestContext } from "../../../../lib/auth/read-request-context";
 import { processRegistration, registerSchema, type RegistrationResult } from "../../../../lib/auth/signup";
 import { ERRORS } from "../../../../lib/errors/codes";
 import { errorResponse, validationError } from "../../../../lib/errors/requests";
-import { readJsonBody } from "../../../../lib/validate/request";
 
 const REGISTRATION_ERRORS = {
   EMAIL_REGISTERED: ERRORS.USER_EMAIL_REGISTERED,
@@ -30,19 +29,14 @@ function registrationResponse(result: RegistrationResult, installationId: string
  */
 export async function POST(request: NextRequest): Promise<Response> {
   try {
-    // STEP 1: Require an object before reading platform-specific fields.
-    const parsed = await readJsonBody(request);
-    if (parsed instanceof Response) return parsed;
-    const { body } = parsed;
-    if (!body || typeof body !== "object" || Array.isArray(body)) return errorResponse(ERRORS.VALIDATION_INVALID_JSON);
-
-    const installation = resolveInstallationId(request, { ...body }, true);
-    if (installation instanceof Response) return installation;
+    // STEP 1: Allow a new installation and validate the signup fields.
+    const context = await readRequestContext(request, true);
+    if (context instanceof Response) return context;
+    const { body, installationId, generated } = context;
     const validation = registerSchema.safeParse(body);
     if (!validation.success) return validationError(validation.error);
 
     // STEP 2: Use only the installation ID selected for this platform.
-    const { installationId, generated } = installation;
     const result = await processRegistration(validation.data, installationId);
 
     // STEP 3: Keep browser installation IDs out of the JSON response.
