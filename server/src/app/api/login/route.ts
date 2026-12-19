@@ -1,5 +1,4 @@
 import { NextResponse, type NextRequest } from "next/server";
-import { Devices_T_MS } from "../../../../lib/auth/database/devices";
 import { loginSchema } from "./schema";
 import { readRequestContext } from "../../../../lib/auth/read-request-context";
 import { issueSession } from "../../../../lib/auth/session";
@@ -27,9 +26,8 @@ export async function POST(request: NextRequest): Promise<Response> {
     const email = credentials.identifier ?? credentials.email!;
     const user = await getUser(email, credentials.password);
     if (!user) return errorResponse(ERRORS.AUTH_INVALID_CREDENTIALS);
-    await Devices_T_MS.getOrCreate(installationId, platform, credentials.device_detail);
-    const tokens = await issueSession(user.id, installationId, platform);
-    if (!tokens) return errorResponse(ERRORS.SYSTEM_LOGIN_UNAVAILABLE);
+    const tokens = await issueSession(user.id, installationId, platform, credentials.device_detail);
+    if (!tokens) return errorResponse(ERRORS.DEVICE_INSTALLATION_INVALID);
 
     // STEP 3: Protected routes expect Authorization: Bearer on every platform.
     const response = NextResponse.json({

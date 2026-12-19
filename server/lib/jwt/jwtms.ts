@@ -13,18 +13,17 @@ export async function createJWT(
   user_id: string,
   iid: string,
   tid: string,
-  expiresAt: number,
 ): Promise<string> {
   // STEP 1: Retrieve the signing key without exposing it to the caller.
   const signingKey = await get_signin_key();
 
-  // STEP 2: Cap the access lifetime at the session deadline.
+  // STEP 2: Sign the session ID as a string to preserve PostgreSQL bigint precision.
   const now = Math.floor(Date.now() / 1000);
   const encode = (value: object) =>
     Buffer.from(JSON.stringify(value)).toString("base64url");
   const payload = [
     encode({ alg: "HS256", typ: "JWT", kid: signingKey.id, iid, tid }),
-    encode({ sub: user_id, iat: now, exp: Math.min(expiresAt, now + ACCESS_SECONDS) }),
+    encode({ sub: user_id, iat: now, exp: now + ACCESS_SECONDS }),
   ].join(".");
   const signature = createHmac("sha256", Buffer.from(signingKey.value, "hex"))
     .update(payload)
@@ -87,9 +86,10 @@ export async function checkJWT(
     typeof header.kid !== "string" ||
     !/^[0-9a-f]{8}(?:-[0-9a-f]{4}){3}-[0-9a-f]{12}$/i.test(header.kid) ||
     typeof header.iid !== "string" ||
-    typeof header.tid !== "string" || !UUID_PATTERN.test(header.tid) ||
+    typeof header.tid !== "string" || !/^[1-9]\d{0,18}$/.test(header.tid) ||
+    BigInt(header.tid) > BigInt("9223372036854775807") ||
     typeof claims.sub !== "string" ||
-    claims.sub.length === 0 ||
+    !UUID_PATTERN.test(claims.sub) ||
     !Number.isSafeInteger(claims.iat) ||
     !Number.isSafeInteger(claims.exp) ||
     (claims.exp as number) <= (claims.iat as number)
