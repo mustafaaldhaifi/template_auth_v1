@@ -2,39 +2,34 @@ import { randomUUID } from "node:crypto";
 import { NextResponse, type NextRequest } from "next/server";
 import { Devices_T_MS } from "../../../../lib/auth/database/devices";
 import { readCredentials } from "../../../../lib/auth/read-credentials";
-import { issueSession, refreshSession } from "../../../../lib/auth/session";
+import { issueSession } from "../../../../lib/auth/session";
 import { getUser } from "../../../../lib/db/neon/db";
 import { ERRORS } from "../../../../lib/errors/codes";
 import { errorResponse } from "../../../../lib/errors/requests";
 
 /**
- * Authenticate credentials or rotate an existing session.
+ * Start a new session with an email address and password.
  * 1. Validate the request and select the platform-specific installation ID.
- * 2. Refresh a bound session or authenticate before registering the device.
+ * 2. Verify the password before registering the device and creating a session.
  * 3. Return bearer credentials and protect browser refresh tokens with HttpOnly.
  * 4. Fail closed when a dependency is unavailable.
  */
 export async function POST(request: NextRequest): Promise<Response> {
   try {
-    // STEP 1: Only password login can start on a new installation.
+    // STEP 1: Generate an installation ID when the client has none.
     const credentials = await readCredentials(request);
     if (credentials instanceof Response) return credentials;
     const { installation_id: selected, platform_id: platform } = credentials;
     const installationId = selected ?? randomUUID();
     const browser = platform === 3;
 
-    // STEP 2: Rotate an existing session or authenticate before creating a device.
-    let tokens;
-    if (credentials.grant_type === "refresh_token") {
-      tokens = await refreshSession(credentials.refresh_token, installationId, platform);
-    } else {
-      const email = credentials.identifier ?? credentials.email!;
-      const user = await getUser(email, credentials.password);
-      if (!user) return errorResponse(ERRORS.AUTH_INVALID_CREDENTIALS);
-      await Devices_T_MS.getOrCreate(installationId, platform, credentials.device_detail);
-      tokens = await issueSession(user.id, installationId, platform);
-    }
-    if (!tokens) return errorResponse(ERRORS.AUTH_REFRESH_TOKEN_INVALID);
+    // STEP 2: Reject invalid credentials before writing device or session records.
+    const email = credentials.identifier ?? credentials.email!;
+    const user = await getUser(email, credentials.password);
+    if (!user) return errorResponse(ERRORS.AUTH_INVALID_CREDENTIALS);
+    await Devices_T_MS.getOrCreate(installationId, platform, credentials.device_detail);
+    const tokens = await issueSession(user.id, installationId, platform);
+    if (!tokens) return errorResponse(ERRORS.SYSTEM_LOGIN_UNAVAILABLE);
 
     // STEP 3: Protected routes expect Authorization: Bearer on every platform.
     const response = NextResponse.json({
