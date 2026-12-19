@@ -36,7 +36,6 @@ export async function POST(request: NextRequest): Promise<Response> {
     if (!browser) {
       return NextResponse.json({
         access_token: tokens.accessToken,
-        token_type: "Bearer",
         expires_in: tokens.expiresIn,
         installation_id: installationId,
         refresh_token: tokens.refreshToken,
