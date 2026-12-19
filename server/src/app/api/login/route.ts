@@ -6,15 +6,18 @@ import { issueSession } from "../../../../lib/auth/session";
 import { getUser } from "../../../../lib/db/neon/db";
 import { ERRORS } from "../../../../lib/errors/codes";
 import { errorResponse } from "../../../../lib/errors/requests";
+import { logServerError } from "../../../../lib/errors/server-log";
 
 /**
  * Start a new session with an email address and password.
  * 1. Validate credentials, resolve the installation and check browser origin.
  * 2. Verify the password before registering the device and creating a session.
  * 3. Set HttpOnly cookies for browsers or return credentials to native apps.
- * 4. Fail closed when a dependency is unavailable.
+ * 4. Log sanitized diagnostics and return a hidden error when a dependency fails.
  */
 export async function POST(request: NextRequest): Promise<Response> {
+  let stage = "request_validation";
+  const privateValues: string[] = [];
   try {
     // STEP 1: Reject cross-origin browser login before starting a session.
     const context = await readRequestContext(request, loginSchema, true);
@@ -26,10 +29,16 @@ export async function POST(request: NextRequest): Promise<Response> {
 
     // STEP 2: Reject invalid credentials before writing device or session records.
     const email = credentials.identifier ?? credentials.email!;
+    privateValues.push(email, credentials.password, installationId);
+    stage = "credentials_verification";
     const user = await getUser(email, credentials.password);
     if (!user) return errorResponse(ERRORS.AUTH_INVALID_CREDENTIALS);
+    privateValues.push(user.id);
+    stage = "session_creation";
     const tokens = await issueSession(user.id, installationId, platform, credentials.device_detail);
     if (!tokens) return errorResponse(ERRORS.DEVICE_INSTALLATION_INVALID);
+    privateValues.push(tokens.accessToken, tokens.refreshToken);
+    stage = "response_creation";
 
     // STEP 3: Only native apps receive tokens in the response body.
     const headers = { "Cache-Control": "no-store" };
@@ -58,7 +67,7 @@ export async function POST(request: NextRequest): Promise<Response> {
     return response;
   } catch (error) {
     // STEP 4: Never log credentials, tokens, or database parameters.
-    console.error("Login unavailable", error instanceof Error ? error.name : "UnknownError");
-    return errorResponse(ERRORS.SYSTEM_LOGIN_UNAVAILABLE);
+    logServerError("Login unavailable", error, stage, privateValues);
+    return errorResponse(ERRORS.SYSTEM_LOGIN_UNAVAILABLE, { hideDetails: true });
   }
 }
