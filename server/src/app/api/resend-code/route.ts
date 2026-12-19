@@ -3,7 +3,7 @@ import { resendSignupCode } from "../../../../lib/auth/resend-code";
 import { readRequestContext } from "../../../../lib/auth/read-request-context";
 import { signupAttemptSchema } from "../../../../lib/auth/signup";
 import { ERRORS } from "../../../../lib/errors/codes";
-import { errorResponse, validationError } from "../../../../lib/errors/requests";
+import { errorResponse } from "../../../../lib/errors/requests";
 
 const RESEND_ERRORS = {
   DEVICE_REQUIRED: ERRORS.DEVICE_NOT_REGISTERED,
@@ -22,14 +22,12 @@ const RESEND_ERRORS = {
 export async function POST(request: NextRequest): Promise<Response> {
   try {
     // STEP 1: Require an installation before validating the attempt.
-    const context = await readRequestContext(request);
+    const context = await readRequestContext(request, signupAttemptSchema);
     if (context instanceof Response) return context;
     const { body, installationId } = context;
-    const validation = signupAttemptSchema.safeParse(body);
-    if (!validation.success) return validationError(validation.error);
 
     // STEP 2: Keep the response limited to public attempt metadata.
-    const result = await resendSignupCode(validation.data, installationId);
+    const result = await resendSignupCode(body, installationId);
     if (!result.success) {
       return errorResponse(RESEND_ERRORS[result.error]);
     }

@@ -1,6 +1,7 @@
 import { NextResponse, type NextRequest } from "next/server";
 import { Devices_T_MS } from "../../../../lib/auth/database/devices";
-import { readCredentials } from "../../../../lib/auth/read-credentials";
+import { loginSchema } from "../../../../lib/auth/read-credentials";
+import { readRequestContext } from "../../../../lib/auth/read-request-context";
 import { issueSession } from "../../../../lib/auth/session";
 import { getUser } from "../../../../lib/db/neon/db";
 import { ERRORS } from "../../../../lib/errors/codes";
@@ -16,9 +17,10 @@ import { errorResponse } from "../../../../lib/errors/requests";
 export async function POST(request: NextRequest): Promise<Response> {
   try {
     // STEP 1: Read the validated credentials and resolved installation.
-    const credentials = await readCredentials(request);
-    if (credentials instanceof Response) return credentials;
-    const { installationId, generated, platform_id: platform } = credentials;
+    const context = await readRequestContext(request, loginSchema, true);
+    if (context instanceof Response) return context;
+    const { body: credentials, installationId, generated } = context;
+    const platform = credentials.platform_id;
     const browser = platform === 3;
 
     // STEP 2: Reject invalid credentials before writing device or session records.

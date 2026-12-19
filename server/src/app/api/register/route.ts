@@ -2,7 +2,7 @@ import type { NextRequest } from "next/server";
 import { readRequestContext } from "../../../../lib/auth/read-request-context";
 import { processRegistration, registerSchema, type RegistrationResult } from "../../../../lib/auth/signup";
 import { ERRORS } from "../../../../lib/errors/codes";
-import { errorResponse, validationError } from "../../../../lib/errors/requests";
+import { errorResponse } from "../../../../lib/errors/requests";
 
 const REGISTRATION_ERRORS = {
   EMAIL_REGISTERED: ERRORS.USER_EMAIL_REGISTERED,
@@ -30,17 +30,15 @@ function registrationResponse(result: RegistrationResult, installationId: string
 export async function POST(request: NextRequest): Promise<Response> {
   try {
     // STEP 1: Allow a new installation and validate the signup fields.
-    const context = await readRequestContext(request, true);
+    const context = await readRequestContext(request, registerSchema, true);
     if (context instanceof Response) return context;
     const { body, installationId, generated } = context;
-    const validation = registerSchema.safeParse(body);
-    if (!validation.success) return validationError(validation.error);
 
     // STEP 2: Use only the installation ID selected for this platform.
-    const result = await processRegistration(validation.data, installationId);
+    const result = await processRegistration(body, installationId);
 
     // STEP 3: Keep browser installation IDs out of the JSON response.
-    const isBrowser = validation.data.platform_id === 3;
+    const isBrowser = body.platform_id === 3;
     const response = registrationResponse(result, installationId, isBrowser);
     if (isBrowser && generated) {
       const secure = request.nextUrl.protocol === "https:" ? "; Secure" : "";

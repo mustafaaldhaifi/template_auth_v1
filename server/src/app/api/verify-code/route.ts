@@ -2,7 +2,7 @@ import type { NextRequest } from "next/server";
 import { readRequestContext } from "../../../../lib/auth/read-request-context";
 import { verifyCodeSchema, verifySignupCode } from "../../../../lib/auth/verify-code";
 import { ERRORS } from "../../../../lib/errors/codes";
-import { errorResponse, validationError } from "../../../../lib/errors/requests";
+import { errorResponse } from "../../../../lib/errors/requests";
 
 const VERIFICATION_ERRORS = {
   DEVICE_REQUIRED: ERRORS.DEVICE_NOT_REGISTERED,
@@ -19,14 +19,12 @@ const VERIFICATION_ERRORS = {
 export async function POST(request: NextRequest): Promise<Response> {
   try {
     // STEP 1: Require an installation before validating the attempt.
-    const context = await readRequestContext(request);
+    const context = await readRequestContext(request, verifyCodeSchema);
     if (context instanceof Response) return context;
     const { body, installationId } = context;
-    const validation = verifyCodeSchema.safeParse(body);
-    if (!validation.success) return validationError(validation.error);
 
     // STEP 2: A successful signup leaves login to the client.
-    const result = await verifySignupCode(validation.data, installationId);
+    const result = await verifySignupCode(body, installationId);
     if (result === "CREATED") return Response.json({ success: true }, { status: 201 });
     return errorResponse(VERIFICATION_ERRORS[result]);
   } catch (error) {
