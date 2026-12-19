@@ -1,6 +1,5 @@
 import type { NextRequest } from "next/server";
 import { z } from "zod";
-import { hasTrustedOrigin } from "../auth/browser-origin";
 import { AuthSessions_T_MS } from "../auth/database/auth_sessions";
 import { readRequestContext } from "../auth/read-request-context";
 import { platformSchema } from "../validate/request";
@@ -15,7 +14,7 @@ type AuthenticatedRequest = { user_id: string; body: Record<string, unknown> };
 /**
  * Authenticates a browser cookie or native bearer token.
  * 1. Resolve the platform and required installation ID.
- * 2. Check browser origin and use only the platform's credential source.
+ * 2. Use only the platform's credential source after Proxy's CSRF checks.
  * 3. Verify the JWT against the installation ID.
  * 4. Require a live session matching the user, installation, and platform.
  */
@@ -29,7 +28,6 @@ export async function authenticateRequest(
 
   // STEP 2: Never fall back to a cookie for a native request or a header for a browser.
   const browser = body.platform_id === 3;
-  if (browser && !hasTrustedOrigin(request)) return errorResponse(ERRORS.AUTH_ORIGIN_REJECTED);
   const token = browser
     ? request.cookies.get("access_token")?.value
     : /^Bearer (\S+)$/i.exec(request.headers.get("authorization") ?? "")?.[1];
