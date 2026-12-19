@@ -3,9 +3,10 @@ import type { LoginInput } from "../../../src/app/api/login/schema";
 
 export class AuthSessions_T_MS {
   /**
-   * Create a session and resolve its device in one PostgreSQL statement.
-   * 1. Resolve the installation only on its original platform.
-   * 2. Store the refresh digest and return the session ID without numeric conversion.
+   * Replace sessions for one user and device in one transaction.
+   * 1. Resolve and lock the installation on its original platform.
+   * 2. Revoke this user's previous device sessions after acquiring the lock.
+   * 3. Insert the replacement, rolling back revocation if insertion fails.
    */
   static async create(
     userId: string,
@@ -16,21 +17,32 @@ export class AuthSessions_T_MS {
     lifetimeSeconds: number,
   ): Promise<string | null> {
     const sql = getDb();
-    const [row] = await sql`
-      -- STEP 1: Preserve existing device details and reject platform mismatches.
-      WITH device AS (
+    const [, , rows] = await sql.transaction([
+      // STEP 1: Hold a device row lock until the transaction finishes.
+      sql`
         INSERT INTO devices (intallation_id, platform_id, detail)
         VALUES (${installationId}, ${platform}, ${detail ? JSON.stringify(detail) : null}::json)
         ON CONFLICT (intallation_id) DO UPDATE SET intallation_id = EXCLUDED.intallation_id
         WHERE devices.platform_id = EXCLUDED.platform_id
-        RETURNING id
-      )
-      -- STEP 2: Keep bigint IDs in PostgreSQL and expose the session ID as text.
+      `,
+      // STEP 2: A new statement sees sessions committed by a preceding login.
+      sql`
+        UPDATE auth_sessions s SET revoked_at = clock_timestamp()
+        FROM devices d
+        WHERE s.device_id = d.id AND s.user_id = ${userId}
+          AND d.intallation_id = ${installationId} AND d.platform_id = ${platform}
+          AND s.revoked_at IS NULL
+      `,
+      // STEP 3: Start expiry after any lock wait and keep bigint IDs as text.
+      sql`
       INSERT INTO auth_sessions (user_id, device_id, token_hash, expires_at)
-      SELECT ${userId}, id, ${tokenHash}, now() + ${lifetimeSeconds}::int * interval '1 second'
-      FROM device
+      SELECT ${userId}, id, ${tokenHash}, clock_timestamp() + ${lifetimeSeconds}::int * interval '1 second'
+      FROM devices
+      WHERE intallation_id = ${installationId} AND platform_id = ${platform}
       RETURNING id::text AS id
-    `;
+      `,
+    ]);
+    const [row] = rows;
     return row?.id ?? null;
   }
 
