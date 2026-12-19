@@ -26,7 +26,7 @@ const requestBodySchema = z.looseObject({});
  * Read and validate password login credentials.
  * 1. Reject malformed JSON and non-object bodies.
  * 2. Resolve the optional installation ID using the shared platform rules.
- * 3. Validate login fields and attach only the resolved ID.
+ * 3. Validate login fields and attach the resolved ID and generation flag.
  */
 export async function readCredentials(request: NextRequest) {
   // STEP 1: Require a JSON object before selecting the installation ID.
@@ -36,11 +36,11 @@ export async function readCredentials(request: NextRequest) {
   if (!body.success) return errorResponse(ERRORS.VALIDATION_INVALID_JSON);
 
   // STEP 2: Allow new installations while rejecting malformed IDs.
-  const installationId = resolveInstallationId(request, body.data, true);
-  if (installationId instanceof Response) return installationId;
+  const installation = resolveInstallationId(request, body.data, true);
+  if (installation instanceof Response) return installation;
 
   // STEP 3: The raw body must never override the platform-selected ID.
   const result = loginSchema.safeParse(body.data);
   if (!result.success) return validationError(result.error);
-  return { ...result.data, installation_id: installationId };
+  return { ...result.data, ...installation };
 }

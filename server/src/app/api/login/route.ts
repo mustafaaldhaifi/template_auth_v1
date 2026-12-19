@@ -1,4 +1,3 @@
-import { randomUUID } from "node:crypto";
 import { NextResponse, type NextRequest } from "next/server";
 import { Devices_T_MS } from "../../../../lib/auth/database/devices";
 import { readCredentials } from "../../../../lib/auth/read-credentials";
@@ -16,11 +15,10 @@ import { errorResponse } from "../../../../lib/errors/requests";
  */
 export async function POST(request: NextRequest): Promise<Response> {
   try {
-    // STEP 1: Generate an installation ID when the client has none.
+    // STEP 1: Read the validated credentials and resolved installation.
     const credentials = await readCredentials(request);
     if (credentials instanceof Response) return credentials;
-    const { installation_id: selected, platform_id: platform } = credentials;
-    const installationId = selected ?? randomUUID();
+    const { installationId, generated, platform_id: platform } = credentials;
     const browser = platform === 3;
 
     // STEP 2: Reject invalid credentials before writing device or session records.
@@ -40,7 +38,7 @@ export async function POST(request: NextRequest): Promise<Response> {
     }, { headers: { "Cache-Control": "no-store" } });
     if (browser) {
       const secure = process.env.NODE_ENV === "production" || request.nextUrl.protocol === "https:";
-      if (!selected) {
+      if (generated) {
         response.cookies.set("installation_id", installationId, {
           httpOnly: true, secure, sameSite: "lax", path: "/", maxAge: 31536000,
         });

@@ -84,9 +84,9 @@ export async function readRequestFields<const T extends Record<string, FieldRule
   if (body !== null && typeof body === "object" && !Array.isArray(body) && "installation_id" in fields) {
     const installationRule = fields.installation_id;
     const optional = isConfigRule(installationRule) && installationRule.required === false;
-    const installationId = resolveInstallationId(request, body as Record<string, unknown>, optional);
-    if (installationId instanceof Response) return installationId;
-    body = { ...body, installation_id: installationId };
+    const installation = resolveInstallationId(request, body as Record<string, unknown>, optional);
+    if (installation instanceof Response) return installation;
+    body = { ...body, installation_id: installation.installationId };
   }
 
   // STEP 3: Validate the requested fields at every declared level.

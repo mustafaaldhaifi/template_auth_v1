@@ -33,8 +33,9 @@ export async function authenticateRequest(
       : {};
 
   // STEP 2: Resolve and validate the platform-specific installation ID.
-  const installation_id = resolveInstallationId(request, body);
-  if (installation_id instanceof Response) return installation_id;
+  const installation = resolveInstallationId(request, body);
+  if (installation instanceof Response) return installation;
+  const { installationId: installation_id } = installation;
 
   // STEP 3: Verify the token against the resolved installation ID.
   const result = await checkJWT(bearer[1], installation_id);

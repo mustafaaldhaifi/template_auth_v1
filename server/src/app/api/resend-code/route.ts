@@ -27,13 +27,13 @@ export async function POST(request: NextRequest): Promise<Response> {
     if (parsed instanceof Response) return parsed;
     const { body } = parsed;
     if (!body || typeof body !== "object" || Array.isArray(body)) return errorResponse(ERRORS.VALIDATION_INVALID_JSON);
-    const installationId = resolveInstallationId(request, { ...body });
-    if (installationId instanceof Response) return installationId;
+    const installation = resolveInstallationId(request, { ...body });
+    if (installation instanceof Response) return installation;
     const validation = signupAttemptSchema.safeParse(body);
     if (!validation.success) return validationError(validation.error);
 
     // STEP 2: Keep the response limited to public attempt metadata.
-    const result = await resendSignupCode(validation.data, installationId);
+    const result = await resendSignupCode(validation.data, installation.installationId);
     if (!result.success) {
       return errorResponse(RESEND_ERRORS[result.error]);
     }

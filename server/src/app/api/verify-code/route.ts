@@ -24,13 +24,13 @@ export async function POST(request: NextRequest): Promise<Response> {
     if (parsed instanceof Response) return parsed;
     const { body } = parsed;
     if (!body || typeof body !== "object" || Array.isArray(body)) return errorResponse(ERRORS.VALIDATION_INVALID_JSON);
-    const installationId = resolveInstallationId(request, { ...body });
-    if (installationId instanceof Response) return installationId;
+    const installation = resolveInstallationId(request, { ...body });
+    if (installation instanceof Response) return installation;
     const validation = verifyCodeSchema.safeParse(body);
     if (!validation.success) return validationError(validation.error);
 
     // STEP 2: A successful signup leaves login to the client.
-    const result = await verifySignupCode(validation.data, installationId);
+    const result = await verifySignupCode(validation.data, installation.installationId);
     if (result === "CREATED") return Response.json({ success: true }, { status: 201 });
     return errorResponse(VERIFICATION_ERRORS[result]);
   } catch (error) {

@@ -1,4 +1,3 @@
-import { randomUUID } from "node:crypto";
 import type { NextRequest } from "next/server";
 import { resolveInstallationId } from "../../../../lib/auth/resolve-installation-id";
 import { processRegistration, registerSchema, type RegistrationResult } from "../../../../lib/auth/signup";
@@ -25,7 +24,7 @@ function registrationResponse(result: RegistrationResult, installationId: string
 /**
  * Starts registration and translates the outcome into an HTTP response.
  * 1. Reject malformed JSON, invalid installation IDs, and invalid signup fields.
- * 2. Supply a missing installation ID and process the validated signup.
+ * 2. Process the validated signup with the resolved installation ID.
  * 3. Map the result to HTTP and set a new browser installation cookie when needed.
  * 4. Report unexpected failures without exposing request or database details.
  */
@@ -37,19 +36,19 @@ export async function POST(request: NextRequest): Promise<Response> {
     const { body } = parsed;
     if (!body || typeof body !== "object" || Array.isArray(body)) return errorResponse(ERRORS.VALIDATION_INVALID_JSON);
 
-    const selectedId = resolveInstallationId(request, { ...body }, true);
-    if (selectedId instanceof Response) return selectedId;
+    const installation = resolveInstallationId(request, { ...body }, true);
+    if (installation instanceof Response) return installation;
     const validation = registerSchema.safeParse(body);
     if (!validation.success) return validationError(validation.error);
 
     // STEP 2: Use only the installation ID selected for this platform.
-    const installationId = selectedId ?? randomUUID();
+    const { installationId, generated } = installation;
     const result = await processRegistration(validation.data, installationId);
 
     // STEP 3: Keep browser installation IDs out of the JSON response.
     const isBrowser = validation.data.platform_id === 3;
     const response = registrationResponse(result, installationId, isBrowser);
-    if (isBrowser && selectedId === undefined) {
+    if (isBrowser && generated) {
       const secure = request.nextUrl.protocol === "https:" ? "; Secure" : "";
       response.headers.append(
         "Set-Cookie",
