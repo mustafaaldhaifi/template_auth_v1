@@ -1,5 +1,4 @@
 import type { NextRequest } from "next/server";
-import { authenticateRequest } from "../../../../lib/auth/jwt/authenticate-request";
 
 /**
  * Returns a profile response for an authenticated request.
