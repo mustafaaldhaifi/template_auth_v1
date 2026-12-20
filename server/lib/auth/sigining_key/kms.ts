@@ -1,5 +1,5 @@
 import { randomBytes, randomUUID } from "node:crypto";
-import { decrypt, encrypt } from "./crypto";
+import { decrypt, encrypt } from "../crypto/cryptoms";
 import {
   read_all_signin_keys,
   write,

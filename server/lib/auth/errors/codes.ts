@@ -8,6 +8,8 @@ export const ERRORS = {
   AUTH_REFRESH_TOKEN_INVALID: { code: 1006, status: 401, message: "Invalid refresh token", hideDetails: false },
   AUTH_SESSION_INVALID: { code: 1007, status: 401, message: "Invalid session", hideDetails: false },
   AUTH_ORIGIN_REJECTED: { code: 1008, status: 403, message: "Invalid request origin", hideDetails: false },
+  AUTH_REFRESH_NOT_IMPLEMENTED: { code: 1009, status: 501, message: "Token refresh is not implemented yet", hideDetails: false },
+  AUTH_TOKEN_NOT_EXPIRED: { code: 1010, status: 409, message: "Access token has not expired yet", hideDetails: false },
   VALIDATION_FAILED: { code: 2001, status: 400, message: "Validation failed", hideDetails: false },
   VALIDATION_INVALID_JSON: { code: 2002, status: 400, message: "Invalid JSON body", hideDetails: false },
   VALIDATION_INVALID_PLATFORM: { code: 2003, status: 400, message: "platform_id must be 1, 2, or 3", hideDetails: false },

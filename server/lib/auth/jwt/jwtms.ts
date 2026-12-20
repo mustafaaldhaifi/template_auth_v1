@@ -8,11 +8,13 @@ export const ACCESS_SECONDS = 20 * 60;
  * Creates a session-bound JWT valid for at most 20 minutes.
  * 1. Retrieve the current signing key.
  * 2. Encode the header and claims, then sign them with HS256.
+ * The optional session deadline limits access tokens issued near session expiry.
  */
 export async function createJWT(
   user_id: string,
   iid: string,
   tid: string,
+  expiresAt = Math.floor(Date.now() / 1000) + ACCESS_SECONDS,
 ): Promise<string> {
   // STEP 1: Retrieve the signing key without exposing it to the caller.
   const signingKey = await get_signin_key();
@@ -23,7 +25,7 @@ export async function createJWT(
     Buffer.from(JSON.stringify(value)).toString("base64url");
   const payload = [
     encode({ alg: "HS256", typ: "JWT", kid: signingKey.id, iid, tid }),
-    encode({ sub: user_id, iat: now, exp: now + ACCESS_SECONDS }),
+    encode({ sub: user_id, iat: now, exp: Math.min(now + ACCESS_SECONDS, expiresAt) }),
   ].join(".");
   const signature = createHmac("sha256", Buffer.from(signingKey.value, "hex"))
     .update(payload)
@@ -33,7 +35,7 @@ export async function createJWT(
 }
 
 /**
- * Returns the verified user and session IDs or a rejection reason.
+ * Returns signed user and session IDs for valid or expired tokens, or a rejection reason.
  * 1. Parse and validate the token structure.
  * 2. Verify the HS256 signature before checking expiration and installation.
  */
@@ -42,7 +44,9 @@ export async function checkJWT(
   installation_id: string,
 ): Promise<
   | { user_id: string; session_id: string; error: null }
-  | { user_id: null; error: "invalid" | "expired" | "installation_mismatch" }
+  | { user_id: string; session_id: string; error: "expired" }
+  | { user_id: null; error: "invalid" }
+  | { user_id: null; error: "installation_mismatch" }
 > {
   const invalid = { user_id: null, error: "invalid" } as const;
   // STEP 1: Reject malformed tokens and unsupported claims.
@@ -117,10 +121,10 @@ export async function checkJWT(
   if (header.iid !== installation_id) {
     return { user_id: null, error: "installation_mismatch" };
   }
-  if ((claims.exp as number) <= now) {
-    return { user_id: null, error: "expired" };
-  }
   if ((claims.iat as number) > now) return invalid;
+  if ((claims.exp as number) <= now) {
+    return { user_id: claims.sub, session_id: header.tid, error: "expired" };
+  }
 
   return { user_id: claims.sub, session_id: header.tid, error: null };
 }

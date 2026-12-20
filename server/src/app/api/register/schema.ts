@@ -6,7 +6,7 @@ import {
   platformSchema,
   signupNameSchema,
   uuidSchema,
-} from "../../../../lib/validate/request";
+} from "../../../../lib/auth/validate/request";
 
 export const registerSchema = z.object({
   code_identifier: uuidSchema.optional(),

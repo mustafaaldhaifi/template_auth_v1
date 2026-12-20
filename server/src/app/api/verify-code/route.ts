@@ -1,9 +1,9 @@
 import type { NextRequest } from "next/server";
-import { readRequestContext } from "../../../../lib/auth/read-request-context";
-import { verifySignupCode } from "../../../../lib/auth/verify-code";
+import { readRequestContext } from "../../../../lib/auth/request/read-request-context";
+import { verifySignupCode } from "../../../../lib/auth/registration/verify-code";
 import { verifyCodeSchema } from "./schema";
-import { ERRORS } from "../../../../lib/errors/codes";
-import { errorResponse } from "../../../../lib/errors/requests";
+import { ERRORS } from "../../../../lib/auth/errors/codes";
+import { errorResponse } from "../../../../lib/auth/errors/requests";
 
 const VERIFICATION_ERRORS = {
   DEVICE_REQUIRED: ERRORS.DEVICE_NOT_REGISTERED,

@@ -1,9 +1,9 @@
 import type { NextRequest } from "next/server";
-import { readRequestContext } from "../../../../lib/auth/read-request-context";
-import { processRegistration, type RegistrationResult } from "../../../../lib/auth/signup";
+import { readRequestContext } from "../../../../lib/auth/request/read-request-context";
+import { processRegistration, type RegistrationResult } from "../../../../lib/auth/registration/signup";
 import { registerSchema } from "./schema";
-import { ERRORS } from "../../../../lib/errors/codes";
-import { errorResponse } from "../../../../lib/errors/requests";
+import { ERRORS } from "../../../../lib/auth/errors/codes";
+import { errorResponse } from "../../../../lib/auth/errors/requests";
 
 const REGISTRATION_ERRORS = {
   EMAIL_REGISTERED: ERRORS.USER_EMAIL_REGISTERED,

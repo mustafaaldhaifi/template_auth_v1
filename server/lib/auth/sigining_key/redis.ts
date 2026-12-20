@@ -1,4 +1,4 @@
-import { getRedis } from "../redis/redis-client";
+import { getRedis } from "../../redis/redis-client";
 
 const signingKeyName = (id: string) => `signing_keys:${id}`;
 
@@ -23,13 +23,14 @@ export async function write(
     if redis.call('SET', KEYS[1], ARGV[2], 'NX') then return {KEYS[1], ARGV[2]} end
     return redis.error_reply('Signing key identifier already exists')
   `,
-    {
-      keys: [signingKeyName(id)],
-      arguments: [signingKeyName(month), value],
-    },
+    { keys: [signingKeyName(id)], arguments: [signingKeyName(month), value] },
   );
-  if (!Array.isArray(result) || result.length !== 2 ||
-      typeof result[0] !== "string" || typeof result[1] !== "string") {
+  if (
+    !Array.isArray(result) ||
+    result.length !== 2 ||
+    typeof result[0] !== "string" ||
+    typeof result[1] !== "string"
+  ) {
     throw new Error("Unexpected Redis signing key result.");
   }
   return { redisKey: result[0], value: result[1] };
@@ -62,10 +63,7 @@ export async function read_all_signin_keys(): Promise<Record<string, string>> {
   const prefix = "signing_keys:";
   const values: Record<string, string> = {};
 
-  for await (const keys of client.scanIterator({
-    MATCH: `${prefix}????-??_*`,
-    COUNT: 100,
-  })) {
+  for await (const keys of client.scanIterator({ MATCH: `${prefix}????-??_*`, COUNT: 100 })) {
     if (keys.length === 0) continue;
 
     const results = await client.mGet(keys);

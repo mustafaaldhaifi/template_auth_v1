@@ -1,14 +1,14 @@
 import { randomUUID } from "node:crypto";
 import { z } from "zod";
 import { create_random as createRandom, hashValue, SCRYPT_HASH_PATTERN, verifyValue } from "../crypto/cryptoms";
-import type { RegisterInput } from "../../src/app/api/register/schema";
+import type { RegisterInput } from "../../../src/app/api/register/schema";
 import { signupNameSchema } from "../validate/request";
-import { Devices_T_MS } from "./database/devices";
-import { SentCodes_T_MS, type SentCodeRow } from "./database/sent_codes";
-import { UserEmails_T_MS } from "./database/user_emails";
-import { UserPhones_T_MS } from "./database/user_phones";
-import type { CodeSender } from "./delivery/code-sender";
-import { getCodeSender } from "./delivery/senders";
+import { Devices_T_MS } from "../database/devices";
+import { SentCodes_T_MS, type SentCodeRow } from "../database/sent_codes";
+import { UserEmails_T_MS } from "../database/user_emails";
+import { UserPhones_T_MS } from "../database/user_phones";
+import type { CodeSender } from "../delivery/code-sender";
+import { getCodeSender } from "../delivery/senders";
 
 export const SIGNUP_CODE_TYPE = "signup";
 

@@ -1,8 +1,8 @@
 import { NextResponse, type NextRequest } from "next/server";
-import { uuidSchema } from "../lib/validate/request";
-import { hasTrustedOrigin } from "../lib/auth/browser-origin";
-import { ERRORS } from "../lib/errors/codes";
-import { errorResponse } from "../lib/errors/requests";
+import { uuidSchema } from "../lib/auth/validate/request";
+import { hasTrustedOrigin } from "../lib/auth/security/browser-origin";
+import { ERRORS } from "../lib/auth/errors/codes";
+import { errorResponse } from "../lib/auth/errors/requests";
 
 /**
  * Protect cookie-authenticated API writes and renew browser installation cookies.

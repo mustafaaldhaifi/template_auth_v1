@@ -1,5 +1,5 @@
 import { z } from "zod";
-import { signupAttemptFields } from "../../../../lib/validate/request";
+import { signupAttemptFields } from "../../../../lib/auth/validate/request";
 
 export const verifyCodeSchema = z.object({
   ...signupAttemptFields,

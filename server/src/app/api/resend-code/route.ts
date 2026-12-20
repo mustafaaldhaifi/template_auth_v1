@@ -1,9 +1,9 @@
 import type { NextRequest } from "next/server";
-import { resendSignupCode } from "../../../../lib/auth/resend-code";
-import { readRequestContext } from "../../../../lib/auth/read-request-context";
+import { resendSignupCode } from "../../../../lib/auth/registration/resend-code";
+import { readRequestContext } from "../../../../lib/auth/request/read-request-context";
 import { resendCodeSchema } from "./schema";
-import { ERRORS } from "../../../../lib/errors/codes";
-import { errorResponse } from "../../../../lib/errors/requests";
+import { ERRORS } from "../../../../lib/auth/errors/codes";
+import { errorResponse } from "../../../../lib/auth/errors/requests";
 
 const RESEND_ERRORS = {
   DEVICE_REQUIRED: ERRORS.DEVICE_NOT_REGISTERED,

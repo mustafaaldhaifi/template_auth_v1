@@ -1,12 +1,12 @@
 import { NextResponse, type NextRequest } from "next/server";
 import { loginSchema } from "./schema";
-import { hasTrustedOrigin } from "../../../../lib/auth/browser-origin";
-import { readRequestContext } from "../../../../lib/auth/read-request-context";
-import { issueSession } from "../../../../lib/auth/session";
+import { hasTrustedOrigin } from "../../../../lib/auth/security/browser-origin";
+import { readRequestContext } from "../../../../lib/auth/request/read-request-context";
+import { issueSession } from "../../../../lib/auth/sessions/session";
 import { getUser } from "../../../../lib/db/neon/db";
-import { ERRORS } from "../../../../lib/errors/codes";
-import { errorResponse } from "../../../../lib/errors/requests";
-import { logServerError } from "../../../../lib/errors/server-log";
+import { ERRORS } from "../../../../lib/auth/errors/codes";
+import { errorResponse } from "../../../../lib/auth/errors/requests";
+import { logServerError } from "../../../../lib/auth/errors/server-log";
 
 /**
  * Start a new session with an email address and password.
@@ -59,10 +59,11 @@ export async function POST(request: NextRequest): Promise<Response> {
       });
     }
     response.cookies.set("access_token", tokens.accessToken, {
-      ...cookie, path: "/api", maxAge: tokens.expiresIn,
+      // NOTE: Retain the expired JWT for refresh verification. Its signed exp still limits API access.
+      ...cookie, path: "/api", maxAge: tokens.refreshSeconds,
     });
     response.cookies.set("session", tokens.refreshToken, {
-      ...cookie, path: "/api/login", maxAge: tokens.refreshSeconds,
+      ...cookie, path: "/api/refresh-token", maxAge: tokens.refreshSeconds,
     });
     return response;
   } catch (error) {

@@ -1,4 +1,4 @@
-import { send_email as sendEmail } from "../email/emai_ms";
+import { send_email as sendEmail } from "./email/transport";
 import type { CodeSender } from "./code-sender";
 
 export class EmailCodeSender implements CodeSender {

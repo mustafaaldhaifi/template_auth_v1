@@ -1,8 +1,8 @@
-import type { VerifyCodeInput } from "../../src/app/api/verify-code/schema";
+import type { VerifyCodeInput } from "../../../src/app/api/verify-code/schema";
 import { SCRYPT_HASH_PATTERN, verifyValue } from "../crypto/cryptoms";
-import { Devices_T_MS } from "./database/devices";
-import { SentCodes_T_MS } from "./database/sent_codes";
-import { Users_T_MS } from "./database/users";
+import { Devices_T_MS } from "../database/devices";
+import { SentCodes_T_MS } from "../database/sent_codes";
+import { Users_T_MS } from "../database/users";
 import { signupPayloadSchema, SIGNUP_CODE_TYPE } from "./signup";
 
 /**

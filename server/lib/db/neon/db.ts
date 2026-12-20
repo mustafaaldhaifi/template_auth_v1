@@ -1,6 +1,6 @@
 import { randomUUID } from "node:crypto";
 import { neon } from "@neondatabase/serverless";
-import { hashValue, verifyValue } from "../../crypto/cryptoms";
+import { hashValue, verifyValue } from "../../auth/crypto/cryptoms";
 
 /**
  * Creates a reusable Neon HTTP query function for server-side database calls.

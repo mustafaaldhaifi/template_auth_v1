@@ -59,6 +59,39 @@ export class AuthSessions_T_MS {
     return rows.length === 1;
   }
 
+  /** Read the original expiry only for a live session matching every refresh credential. */
+  static async readRefreshSession(
+    tokenHash: string, id: string, userId: string, installationId: string, platform: number,
+  ): Promise<{ expiresAt: number } | null> {
+    const sql = getDb();
+    const rows = await sql`
+      SELECT floor(extract(epoch FROM s.expires_at)) AS expires_at FROM auth_sessions s
+      JOIN devices d ON d.id = s.device_id
+      WHERE s.token_hash = ${tokenHash} AND s.id = ${id} AND s.user_id = ${userId}
+        AND d.intallation_id = ${installationId} AND d.platform_id = ${platform}
+        AND s.revoked_at IS NULL AND s.expires_at > now()
+    `;
+    return rows.length === 1 ? { expiresAt: Number(rows[0].expires_at) } : null;
+  }
+
+  /** Replace the presented digest atomically without changing session identity or expiry. */
+  static async rotateRefresh(
+    oldHash: string, newHash: string, id: string,
+    userId: string, installationId: string, platform: number,
+  ): Promise<boolean> {
+    const sql = getDb();
+    const rows = await sql`
+      UPDATE auth_sessions s SET token_hash = ${newHash}
+      FROM devices d
+      WHERE s.device_id = d.id AND s.id = ${id} AND s.user_id = ${userId}
+        AND s.token_hash = ${oldHash} AND s.revoked_at IS NULL
+        AND s.expires_at > clock_timestamp()
+        AND d.intallation_id = ${installationId} AND d.platform_id = ${platform}
+      RETURNING s.id
+    `;
+    return rows.length === 1;
+  }
+
   /** Invalidate an undelivered session if JWT signing fails. */
   static async revoke(id: string) {
     const sql = getDb();

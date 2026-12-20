@@ -1,5 +1,5 @@
 import { z } from "zod";
-import { deviceDetailSchema, emailSchema, platformSchema } from "../../../../lib/validate/request";
+import { deviceDetailSchema, emailSchema, platformSchema } from "../../../../lib/auth/validate/request";
 
 const email = z.string().trim().pipe(emailSchema);
 
