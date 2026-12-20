@@ -27,6 +27,10 @@ export default function AppTabs() {
           renderingMode="template"
         />
       </NativeTabs.Trigger>
+      <NativeTabs.Trigger name="register">
+        <NativeTabs.Trigger.Label>إنشاء حساب</NativeTabs.Trigger.Label>
+        <NativeTabs.Trigger.Icon sf="person.badge.plus" md="person_add" />
+      </NativeTabs.Trigger>
     </NativeTabs>
   );
 }
