@@ -73,5 +73,5 @@ export function useRegister() {
     }
   }
 
-  return { ready, loading, error, attempt, complete, run, reset: () => setError('') };
+  return { ready, loading, error, attempt, complete, setComplete, run, reset: () => setError('') };
 }

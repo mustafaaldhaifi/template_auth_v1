@@ -1,5 +1,6 @@
+import { Link, router } from 'expo-router';
 import { SymbolView } from 'expo-symbols';
-import { useState } from 'react';
+import { useEffect, useState } from 'react';
 import {
   ActivityIndicator, Keyboard, KeyboardAvoidingView, Platform, Pressable, ScrollView,
   Text, TextInput, useColorScheme, useWindowDimensions, View,
@@ -42,15 +43,24 @@ function fieldError(key: Field, values: typeof initial) {
 
 /**
  * Show the saved signup step inside the existing registration route.
- * 1. Wait for storage, then select the appropriate form or success message.
+ * 1. Wait for storage, show the active form and redirect after verification.
  * 2. Render the selected step and any feedback in the shared card.
  */
 export default function RegisterScreen() {
-  // STEP 1: Unmount the signup form after submission to release both password fields.
+  // STEP 1: Release the signup form on submission and briefly confirm success before login.
   const registration = useRegister();
   const { ready, attempt, complete, error } = registration;
   const colors = useColorScheme() === 'dark' ? dark : light;
   const { width } = useWindowDimensions();
+  const { setComplete } = registration;
+  useEffect(() => {
+    if (!complete) return;
+    const timer = setTimeout(() => {
+      setComplete(false);
+      router.replace('/login');
+    }, 1200);
+    return () => clearTimeout(timer);
+  }, [complete, setComplete]);
   let content;
   if (!ready) content = <ActivityIndicator color={colors.accent} />;
   else if (complete) content = (
@@ -194,6 +204,7 @@ function SignupForm({ loading, run, reset }: Registration) {
             tintColor={colors.surface} size={21} />
         )}
       </Pressable>
+      <Link href="/login" style={[styles.subtitle, { color: colors.accent }]}>لديك حساب؟ تسجيل الدخول</Link>
     </>
   );
 }

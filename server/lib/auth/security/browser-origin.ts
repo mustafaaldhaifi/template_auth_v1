@@ -1,8 +1,10 @@
 import type { NextRequest } from "next/server";
 
-/** Require the same origin when setting session cookies or authorizing unsafe API requests. */
+/** Allow same-origin browser requests through the deployed frontend rewrite. */
 export function hasTrustedOrigin(request: NextRequest): boolean {
   const site = request.headers.get("sec-fetch-site");
-  return request.headers.get("origin") === request.nextUrl.origin &&
+  const origin = request.headers.get("origin");
+  const frontend = process.env.WEB_ORIGIN || "https://template-auth-web.vercel.app";
+  return (origin === request.nextUrl.origin || origin === frontend) &&
     (site === null || site === "same-origin");
 }

@@ -1,0 +1,115 @@
+import { Link, router } from 'expo-router';
+import { SymbolView } from 'expo-symbols';
+import { useRef, useState } from 'react';
+import {
+  ActivityIndicator, Keyboard, KeyboardAvoidingView, Platform, Pressable, ScrollView,
+  Text, TextInput, useColorScheme, useWindowDimensions, View,
+} from 'react-native';
+import { SafeAreaView } from 'react-native-safe-area-context';
+
+import { dark, light, styles } from '@/components/auth/registration-styles';
+import { login } from '@/services/auth/login';
+
+/**
+ * Present email sign-in using the registration screen's layout.
+ * 1. Keep credentials and validation feedback in this screen.
+ * 2. Offer sign-in and a link to registration.
+ */
+export default function LoginScreen() {
+  // STEP 1: Never persist the password.
+  const colors = useColorScheme() === 'dark' ? dark : light;
+  const { width } = useWindowDimensions();
+  const [email, setEmail] = useState('');
+  const [password, setPassword] = useState('');
+  const [visible, setVisible] = useState(false);
+  const [error, setError] = useState('');
+  const [loading, setLoading] = useState(false);
+  const pending = useRef(false);
+
+  /**
+   * Start one login request at a time.
+   * 1. Reject duplicate taps and incomplete credentials.
+   * 2. Clear the password and open Home only after successful sign-in.
+   * 3. Report failures inline and release the request lock.
+   */
+  async function submit() {
+    // STEP 1: Existing accounts need only a nonempty password.
+    if (pending.current) return;
+    if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email.trim())) return setError('أدخل بريدًا إلكترونيًا صحيحًا.');
+    if (!password) return setError('أدخل كلمة المرور.');
+    Keyboard.dismiss();
+    pending.current = true;
+    setLoading(true);
+    setError('');
+
+    // STEP 2: Wait for the session before leaving this tab.
+    try {
+      await login(email, password);
+      setPassword('');
+      setVisible(false);
+      router.replace('/');
+    } catch (cause) {
+      // STEP 3: Keep the form available for a retry.
+      setError(cause instanceof Error ? cause.message : 'تعذّر تسجيل الدخول.');
+    } finally {
+      pending.current = false;
+      setLoading(false);
+    }
+  }
+
+  // STEP 2: Keep the submit button reachable when the keyboard is open.
+  return (
+    <SafeAreaView style={[styles.page, { backgroundColor: colors.canvas }]} edges={['top', 'left', 'right']}>
+      <KeyboardAvoidingView style={styles.page} behavior={Platform.OS === 'ios' ? 'padding' : undefined}>
+        <ScrollView contentContainerStyle={styles.scroll} keyboardShouldPersistTaps="handled">
+          <View style={[styles.card, { backgroundColor: colors.surface, padding: width < 480 ? 20 : 34 }]}>
+            <View style={styles.header}>
+              <View style={[styles.badge, { backgroundColor: colors.soft }]}>
+                <SymbolView name={{ ios: 'person.circle', android: 'account_circle', web: 'account_circle' }}
+                  tintColor={colors.accent} size={34} />
+              </View>
+              <Text accessibilityRole="header" style={[styles.title, { color: colors.ink }]}>تسجيل الدخول</Text>
+              <Text style={[styles.subtitle, { color: colors.muted }]}>أدخل بريدك الإلكتروني وكلمة المرور</Text>
+            </View>
+            <View style={styles.field}>
+              <Text style={[styles.label, { color: colors.ink }]}>البريد الإلكتروني</Text>
+              <View style={[styles.control, { borderColor: colors.border }]}>
+                <TextInput accessibilityLabel="البريد الإلكتروني" placeholder="name@example.com"
+                  autoComplete="email" keyboardType="email-address" autoCorrect={false} autoCapitalize="none"
+                  editable={!loading} value={email} maxLength={254} placeholderTextColor={colors.muted}
+                  style={[styles.input, { color: colors.ink }]}
+                  onChangeText={text => { setEmail(text); setError(''); }} />
+              </View>
+            </View>
+            <View style={styles.field}>
+              <Text style={[styles.label, { color: colors.ink }]}>كلمة المرور</Text>
+              <View style={[styles.control, { borderColor: colors.border }]}>
+                <Pressable accessibilityRole="button" style={styles.toggle}
+                  accessibilityLabel={visible ? 'إخفاء كلمة المرور' : 'إظهار كلمة المرور'}
+                  onPress={() => setVisible(!visible)}>
+                  <SymbolView name={visible
+                    ? { ios: 'eye.slash', android: 'visibility_off', web: 'visibility_off' }
+                    : { ios: 'eye', android: 'visibility', web: 'visibility' }}
+                    size={21} tintColor={colors.muted} />
+                </Pressable>
+                <TextInput accessibilityLabel="كلمة المرور" placeholder="أدخل كلمة المرور"
+                  autoComplete="current-password" autoCorrect={false} autoCapitalize="none"
+                  editable={!loading} value={password} maxLength={128} placeholderTextColor={colors.muted}
+                  secureTextEntry={!visible} returnKeyType="go" onSubmitEditing={submit}
+                  style={[styles.input, { color: colors.ink }]}
+                  onChangeText={text => { setPassword(text); setError(''); }} />
+              </View>
+            </View>
+            {!!error && <Text accessibilityRole="alert" style={[styles.error, { color: colors.error }]}>{error}</Text>}
+            <Pressable accessibilityRole="button" accessibilityLabel="تسجيل الدخول" disabled={loading}
+              onPress={submit} style={({ pressed }) => [styles.button, { backgroundColor: colors.accent, opacity: pressed ? 0.8 : 1 }]}>
+              {loading ? <ActivityIndicator color={colors.surface} /> :
+                <Text style={[styles.buttonText, { color: colors.surface }]}>تسجيل الدخول</Text>}
+            </Pressable>
+            <Link href="/register" style={[styles.subtitle, { color: colors.accent }]}>ليس لديك حساب؟ إنشاء حساب</Link>
+          </View>
+        </ScrollView>
+      </KeyboardAvoidingView>
+    </SafeAreaView>
+  );
+}

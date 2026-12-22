@@ -1,5 +1,6 @@
+import { router } from 'expo-router';
 import * as Device from 'expo-device';
-import { Platform, StyleSheet } from 'react-native';
+import { Platform, Pressable, StyleSheet } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 
 import { AnimatedIcon } from '@/components/animated-icon';
@@ -39,9 +40,10 @@ export default function HomeScreen() {
           </ThemedText>
         </ThemedView>
 
-        <ThemedText type="code" style={styles.code}>
-          get started
-        </ThemedText>
+        <Pressable accessibilityRole="button" onPress={() => router.replace('/login')}
+          style={({ pressed }) => [styles.logout, { opacity: pressed ? 0.75 : 1 }]}>
+          <ThemedText type="smallBold" style={{ color: '#fff' }}>تسجيل الخروج</ThemedText>
+        </Pressable>
 
         <ThemedView type="backgroundElement" style={styles.stepContainer}>
           <HintRow
@@ -85,9 +87,7 @@ const styles = StyleSheet.create({
   title: {
     textAlign: 'center',
   },
-  code: {
-    textTransform: 'uppercase',
-  },
+  logout: { backgroundColor: '#006F62', paddingHorizontal: 28, paddingVertical: 13, borderRadius: 14 },
   stepContainer: {
     gap: Spacing.three,
     alignSelf: 'stretch',
