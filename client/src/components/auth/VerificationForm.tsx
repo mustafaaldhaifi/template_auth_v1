@@ -1,0 +1,101 @@
+import { SymbolView } from 'expo-symbols';
+import { useEffect, useState } from 'react';
+import { ActivityIndicator, Keyboard, Pressable, Text, TextInput, useColorScheme, View } from 'react-native';
+
+import type { useRegister } from '@/hooks/use-register';
+import { codeLifetimeMinutes, verificationTimes, type Attempt } from '@/services/auth/register';
+
+import { dark, light, styles } from './registration-styles';
+
+type Props = ReturnType<typeof useRegister> & { attempt: Attempt };
+
+/**
+ * Verify an email or request a replacement code.
+ * 1. Read the saved local cooldown and the server's code expiry independently.
+ * 2. Return to signup after the grace period unless a request is pending.
+ * 3. Show code entry while valid and allow resend after the cooldown.
+ */
+export function VerificationForm({ attempt, run, loading, reset }: Props) {
+  // STEP 1: Recalculate from wall time so refreshing never restarts the wait.
+  const colors = useColorScheme() === 'dark' ? dark : light;
+  const [code, setCode] = useState('');
+  const [now, setNow] = useState(Date.now);
+  const { expiresAt, resendAt, closeAt } = verificationTimes(attempt);
+  const expired = now >= expiresAt;
+  const remaining = Math.max(0, Math.ceil((resendAt - now) / 1000));
+  useEffect(() => {
+    const timer = setInterval(() => setNow(Date.now()), 1000);
+    return () => clearInterval(timer);
+  }, []);
+
+  // STEP 2: A resend started before closing may still return a fresh deadline.
+  useEffect(() => {
+    if (now >= closeAt && !loading) void run({ type: 'cancel' });
+  }, [now, closeAt, loading, run]);
+
+  // STEP 3: Keep the code in memory only until this attempt changes.
+  const disabled = loading || code.length !== 6;
+  if (now >= closeAt && !loading) return null;
+  return (
+    <>
+      <View style={styles.header}>
+        <View style={[styles.badge, { backgroundColor: colors.soft }]}>
+          <SymbolView name={{ ios: 'envelope', android: 'mail', web: 'mail' }} size={32} tintColor={colors.accent} />
+        </View>
+        <Text accessibilityRole="header" style={[styles.title, { color: colors.ink }]}>تأكيد البريد الإلكتروني</Text>
+        <Text style={[styles.subtitle, { color: colors.muted }]}>
+          {expired ? 'انتهت صلاحية الرمز المرسل إلى' : 'أدخل الرمز المكوّن من ٦ أرقام المرسل إلى'}
+        </Text>
+        <Text style={[styles.label, { color: colors.accent }]}>{attempt.identifier}</Text>
+      </View>
+      {!expired && (
+        <>
+          <TextInput
+            accessibilityLabel="رمز التحقق"
+            autoComplete="one-time-code"
+            keyboardType="number-pad"
+            editable={!loading}
+            value={code}
+            placeholder="000000"
+            placeholderTextColor={colors.muted}
+            style={[styles.code, { color: colors.ink, borderColor: colors.border }]}
+            onChangeText={text => {
+              const digits = text.replace(/[٠-٩۰-۹]/g, digit => String(digit.charCodeAt(0) & 15));
+              setCode(digits.replace(/\D/g, '').slice(0, 6));
+              reset();
+            }}
+          />
+          <Text style={[styles.subtitle, { color: colors.muted }]}>
+            تنتهي صلاحية الرمز خلال {codeLifetimeMinutes} دقائق من إرساله
+          </Text>
+          <Pressable accessibilityRole="button" disabled={disabled}
+            style={[styles.button, { backgroundColor: colors.accent, opacity: disabled ? 0.55 : 1 }]}
+            onPress={() => {
+              Keyboard.dismiss();
+              void run({ type: 'verify', code });
+            }}>
+            {loading ? <ActivityIndicator color={colors.surface} /> : (
+              <Text style={[styles.buttonText, { color: colors.surface }]}>تأكيد الرمز</Text>
+            )}
+          </Pressable>
+        </>
+      )}
+      <View style={styles.resendRow}>
+        {!expired && <Text style={[styles.subtitle, { color: colors.muted }]}>لم يصلك رمز التحقق؟</Text>}
+        <Pressable accessibilityRole="button" disabled={loading || remaining > 0} hitSlop={8}
+          onPress={() => {
+            Keyboard.dismiss();
+            void run({ type: 'resend' });
+          }}>
+          <Text style={[styles.resendLink, { color: remaining || loading ? colors.muted : colors.accent }]}>
+            {remaining ? `إعادة الإرسال بعد ${remaining} ثانية` : 'إعادة إرسال الرمز'}
+          </Text>
+        </Pressable>
+        {expired && loading && <ActivityIndicator color={colors.accent} />}
+      </View>
+      <Pressable accessibilityRole="button" disabled={loading} onPress={() => void run({ type: 'cancel' })}>
+        <Text style={[styles.subtitle, { color: colors.muted }]}>العودة إلى التسجيل</Text>
+      </Pressable>
+    </>
+  );
+}
