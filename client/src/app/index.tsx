@@ -1,5 +1,6 @@
 import { router } from 'expo-router';
 import * as Device from 'expo-device';
+import { useRef, useState } from 'react';
 import { Platform, Pressable, StyleSheet } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 
@@ -9,6 +10,7 @@ import { ThemedText } from '@/components/themed-text';
 import { ThemedView } from '@/components/themed-view';
 import { WebBadge } from '@/components/web-badge';
 import { BottomTabInset, MaxContentWidth, Spacing } from '@/constants/theme';
+import { logout } from '@/services/auth/logout';
 
 function getDevMenuHint() {
   if (Platform.OS === 'web') {
@@ -30,6 +32,33 @@ function getDevMenuHint() {
 }
 
 export default function HomeScreen() {
+  const pending = useRef(false);
+  const [loading, setLoading] = useState(false);
+  const [error, setError] = useState('');
+
+  /**
+   * 1. Ignore duplicate logout requests.
+   * 2. Navigate after session cleanup or display the failure for retry.
+   */
+  async function handleLogout() {
+    // STEP 1: Lock immediately while React updates the button.
+    if (pending.current) return;
+    pending.current = true;
+    setLoading(true);
+    setError('');
+
+    // STEP 2: Stay on Home if logout cannot be confirmed.
+    try {
+      await logout();
+      router.replace('/login');
+    } catch (cause) {
+      setError(cause instanceof Error ? cause.message : 'تعذّر تسجيل الخروج.');
+    } finally {
+      pending.current = false;
+      setLoading(false);
+    }
+  }
+
   return (
     <ThemedView style={styles.container}>
       <SafeAreaView style={styles.safeArea}>
@@ -40,10 +69,13 @@ export default function HomeScreen() {
           </ThemedText>
         </ThemedView>
 
-        <Pressable accessibilityRole="button" onPress={() => router.replace('/login')}
+        <Pressable accessibilityRole="button" onPress={handleLogout} disabled={loading}
           style={({ pressed }) => [styles.logout, { opacity: pressed ? 0.75 : 1 }]}>
-          <ThemedText type="smallBold" style={{ color: '#fff' }}>تسجيل الخروج</ThemedText>
+          <ThemedText type="smallBold" style={{ color: '#fff' }}>
+            {loading ? 'جارٍ تسجيل الخروج…' : 'تسجيل الخروج'}
+          </ThemedText>
         </Pressable>
+        {!!error && <ThemedText accessibilityRole="alert" type="small">{error}</ThemedText>}
 
         <ThemedView type="backgroundElement" style={styles.stepContainer}>
           <HintRow

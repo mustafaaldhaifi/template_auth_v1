@@ -33,8 +33,9 @@ export const web = Platform.OS === 'web';
  * 3. Map failures and persist the native ID for login or registration.
  */
 export async function request(
-  action: 'register' | 'verify-code' | 'resend-code' | 'login',
+  action: 'register' | 'verify-code' | 'resend-code' | 'login' | 'logout',
   fields: Record<string, unknown>,
+  accessToken?: string,
 ) {
   // STEP 1: Browsers use the same-origin rewrite and an HttpOnly cookie.
   if (!origin || !/^https:\/\/[^/?#@\s]+$/i.test(origin) &&
@@ -56,7 +57,10 @@ export async function request(
     response = await fetch((web ? '' : origin) + '/api/' + action, {
       method: 'POST',
       credentials: web ? 'same-origin' : 'omit',
-      headers: { 'Content-Type': 'application/json' },
+      headers: {
+        'Content-Type': 'application/json',
+        ...(!web && accessToken && { Authorization: 'Bearer ' + accessToken }),
+      },
       signal: controller.signal,
       body: JSON.stringify({
         ...fields,

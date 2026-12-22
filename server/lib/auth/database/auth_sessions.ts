@@ -92,7 +92,7 @@ export class AuthSessions_T_MS {
     return rows.length === 1;
   }
 
-  /** Invalidate an undelivered session if JWT signing fails. */
+  /** Revoke a session on logout or signing failure. Repeated calls are harmless. */
   static async revoke(id: string) {
     const sql = getDb();
     await sql`UPDATE auth_sessions SET revoked_at = now() WHERE id = ${id} AND revoked_at IS NULL`;
