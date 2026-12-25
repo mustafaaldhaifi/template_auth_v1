@@ -31,7 +31,7 @@ export default function AppTabs() {
         <NativeTabs.Trigger.Label>إنشاء حساب</NativeTabs.Trigger.Label>
         <NativeTabs.Trigger.Icon sf="person.badge.plus" md="person_add" />
       </NativeTabs.Trigger>
-      <NativeTabs.Trigger name="login">
+      <NativeTabs.Trigger name="(auth)">
         <NativeTabs.Trigger.Label>تسجيل الدخول</NativeTabs.Trigger.Label>
         <NativeTabs.Trigger.Icon sf="person.circle" md="account_circle" />
       </NativeTabs.Trigger>

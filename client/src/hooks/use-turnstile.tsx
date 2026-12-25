@@ -5,7 +5,7 @@ import { Pressable, Text, useColorScheme, View } from 'react-native';
 import { dark, light, styles } from '@/components/auth/registration-styles';
 import { TurnstileWidget } from '@/components/auth/TurnstileWidget';
 
-type Action = 'register' | 'resend-code' | 'login';
+type Action = 'register' | 'resend-code' | 'login' | 'forgot-password';
 export type WidgetProps = {
   sitekey: string;
   action: Action;

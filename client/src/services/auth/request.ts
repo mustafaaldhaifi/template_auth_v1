@@ -17,6 +17,7 @@ const messages: Record<number, string> = {
   3003: 'معرّف الجهاز غير صالح.',
   4001: 'البريد الإلكتروني مسجّل مسبقًا.',
   4003: 'هذا الحساب مسجّل مسبقًا.',
+  5006: 'انتظر 30 ثانية قبل طلب رمز جديد.',
   5001: 'الرمز غير صحيح أو انتهت صلاحيته.',
   5002: 'محاولة التسجيل غير صالحة. ابدأ التسجيل من جديد.',
   5003: 'تعذّر إرسال رمز التحقق. حاول لاحقًا.',
@@ -39,10 +40,10 @@ export class ApiError extends Error {
  * Send authentication requests with their device context.
  * 1. Resolve the backend, platform and installation.
  * 2. Send the action fields with a timeout.
- * 3. Map failures and persist the native ID for login or registration.
+ * 3. Map failures and persist the native ID for login, registration or recovery.
  */
 export async function request(
-  action: 'register' | 'verify-code' | 'resend-code' | 'login' | 'logout' | 'profile' | 'sessions' | 'refresh-token',
+  action: 'forgot-password' | 'reset-password' | 'register' | 'verify-code' | 'resend-code' | 'login' | 'logout' | 'profile' | 'sessions' | 'refresh-token',
   fields: Record<string, unknown>,
   accessToken?: string,
 ) {
@@ -51,6 +52,7 @@ export async function request(
       !(__DEV__ && /^http:\/\/[^/?#@\s]+$/i.test(origin))) {
     throw new Error('رابط خادم المصادقة غير مضبوط.');
   }
+  const establishesDevice = action === 'register' || action === 'login' || action === 'forgot-password';
   const platform = web ? 3 : Platform.OS === 'android' ? 1 : 2;
   const key = 'installation_id.' + new URL(origin).hostname;
   const installation = web ? null : await SecureStore.getItemAsync(key).catch(() => {
@@ -73,7 +75,7 @@ export async function request(
       signal: controller.signal,
       body: JSON.stringify({
         ...fields,
-        ...((action === 'register' || action === 'login') && {
+        ...(establishesDevice && {
           device_detail: {
             name: (Device.modelName || (web ? 'Web' : Platform.OS)).slice(0, 100),
             os_version: ([Device.osName, Device.osVersion].filter(Boolean).join(' ') || Platform.OS).slice(0, 50),
@@ -90,10 +92,10 @@ export async function request(
     clearTimeout(timeout);
   }
 
-  // STEP 3: Login and registration can establish a new installation.
+  // STEP 3: Login, registration and recovery can establish a new installation.
   if (response.status === 404) throw new Error('مسار المصادقة غير موجود. راجع عنوان الخادم.');
   if (!response.ok) throw new ApiError(data?.code);
-  if (!web && (action === 'register' || action === 'login') && installation !== data?.installation_id) {
+  if (!web && establishesDevice && installation !== data?.installation_id) {
     if (!uuid.test(data?.installation_id)) throw new Error('معرّف الجهاز غير صالح.');
     await SecureStore.setItemAsync(key, data.installation_id).catch(() => {
       throw new Error('تعذّر حفظ معرّف الجهاز. أعد المحاولة.');

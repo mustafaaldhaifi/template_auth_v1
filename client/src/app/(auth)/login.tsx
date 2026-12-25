@@ -14,7 +14,7 @@ import { useTurnstile } from '@/hooks/use-turnstile';
 /**
  * Present email sign-in using the registration screen's layout.
  * 1. Keep credentials and validation feedback in this screen.
- * 2. Offer sign-in and a link to registration.
+ * 2. Offer sign-in, recovery and registration.
  */
 export default function LoginScreen() {
   // STEP 1: Never persist the password.
@@ -104,6 +104,10 @@ export default function LoginScreen() {
                   onChangeText={text => { setPassword(text); setError(''); }} />
               </View>
             </View>
+            <Link href="/forgot-password" onPress={() => { setPassword(''); setVisible(false); setError(''); }}
+              style={[styles.resendLink, { color: colors.accent, alignSelf: 'flex-end' }]}>
+              نسيت كلمة المرور؟
+            </Link>
             {verification.inline}
             {!!error && <Text accessibilityRole="alert" style={[styles.error, { color: colors.error }]}>{error}</Text>}
             <Pressable accessibilityRole="button" accessibilityLabel="تسجيل الدخول" disabled={disabled}

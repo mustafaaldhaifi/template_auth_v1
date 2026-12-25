@@ -15,7 +15,7 @@ config.server.enhanceMiddleware = (middleware, metro) => {
   return async (req, res, done) => {
     // STEP 1: Check the incoming origin before translating it for the upstream server.
     const post = req.method === 'POST' && [
-      '/api/register', '/api/verify-code', '/api/resend-code', '/api/login', '/api/logout',
+      '/api/forgot-password', '/api/reset-password', '/api/register', '/api/verify-code', '/api/resend-code', '/api/login', '/api/logout',
       '/api/profile', '/api/sessions', '/api/refresh-token',
     ].includes(req.url);
     if (!server || !post) return next(req, res, done);
