@@ -3,6 +3,20 @@ import { getDb } from "../../db/neon/db";
 import type { SentCodeRow } from "./sent_codes";
 
 export class Users_T_MS {
+  /** Return the signup email and public profile fields for the authenticated account. */
+  static async readProfile(userId: string) {
+    const sql = getDb();
+    const [profile] = await sql`
+      SELECT u.id, u.first_name, u.last_name, e.email
+      FROM users u
+      LEFT JOIN user_emails e ON e.user_id = u.id
+      WHERE u.id = ${userId}
+      ORDER BY e.created_at, e.id
+      LIMIT 1
+    `;
+    return profile ?? null;
+  }
+
   /**
    * Completes an email signup in one atomic PostgreSQL statement.
    * 1. Allocate the account and email IDs.
