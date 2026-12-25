@@ -35,6 +35,10 @@ export default function AppTabs() {
         <NativeTabs.Trigger.Label>تسجيل الدخول</NativeTabs.Trigger.Label>
         <NativeTabs.Trigger.Icon sf="person.circle" md="account_circle" />
       </NativeTabs.Trigger>
+      <NativeTabs.Trigger name="sessions">
+        <NativeTabs.Trigger.Label>الجلسات</NativeTabs.Trigger.Label>
+        <NativeTabs.Trigger.Icon sf="desktopcomputer" md="devices" />
+      </NativeTabs.Trigger>
     </NativeTabs>
   );
 }

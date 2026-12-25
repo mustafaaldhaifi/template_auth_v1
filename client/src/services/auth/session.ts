@@ -111,7 +111,7 @@ async function renew(version: number, tokens?: Tokens) {
  * 2. Refresh only on the server's explicit token-expired code.
  * 3. End rejected sessions while leaving network and server failures retryable.
  */
-export async function protectedRequest(action: 'profile', fields: Record<string, unknown> = {}) {
+export async function protectedRequest(action: 'profile' | 'sessions', fields: Record<string, unknown> = {}) {
   let version = revision;
   try {
     // STEP 1: Avoid sending a known stale token while rotation is pending.

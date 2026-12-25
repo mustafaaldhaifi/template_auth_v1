@@ -14,7 +14,7 @@ import { SessionEnded } from '@/services/auth/session';
  * Show the current account whenever Home receives focus.
  * 1. Load the authenticated profile and ignore results after leaving Home.
  * 2. Redirect ended sessions and offer retries for temporary failures.
- * 3. Render account details and logout only after authentication.
+ * 3. Render account details, session management and logout only after authentication.
  */
 export default function HomeScreen() {
   const colors = useColorScheme() === 'dark' ? dark : light;
@@ -89,6 +89,12 @@ export default function HomeScreen() {
           ) : !error && <ActivityIndicator accessibilityLabel="جارٍ تحميل الملف الشخصي" color={colors.accent} />}
           {!!error && (
             <Text accessibilityRole="alert" style={[styles.subtitle, { color: colors.error }]}>{error}</Text>
+          )}
+          {profile && (
+            <Pressable accessibilityRole="link" disabled={leaving} onPress={() => router.push('/sessions')}
+              style={({ pressed }) => [styles.button, { backgroundColor: colors.soft, opacity: pressed ? 0.8 : 1 }]}>
+              <Text style={[styles.buttonText, { color: colors.accent }]}>إدارة الجلسات</Text>
+            </Pressable>
           )}
           {!!(profile || error) && (
             <Pressable accessibilityRole="button" disabled={leaving}

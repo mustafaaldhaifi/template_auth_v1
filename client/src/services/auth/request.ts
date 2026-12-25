@@ -39,7 +39,7 @@ export class ApiError extends Error {
  * 3. Map failures and persist the native ID for login or registration.
  */
 export async function request(
-  action: 'register' | 'verify-code' | 'resend-code' | 'login' | 'logout' | 'profile' | 'refresh-token',
+  action: 'register' | 'verify-code' | 'resend-code' | 'login' | 'logout' | 'profile' | 'sessions' | 'refresh-token',
   fields: Record<string, unknown>,
   accessToken?: string,
 ) {

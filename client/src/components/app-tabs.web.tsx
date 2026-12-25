@@ -34,6 +34,7 @@ export default function AppTabs() {
           <TabTrigger name="login" href="/login" asChild>
             <TabButton>دخول</TabButton>
           </TabTrigger>
+          <TabTrigger name="sessions" href="/sessions" style={styles.hidden} />
         </CustomTabList>
       </TabList>
     </Tabs>
