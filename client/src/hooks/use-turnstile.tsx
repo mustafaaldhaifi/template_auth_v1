@@ -1,6 +1,6 @@
 import { useFocusEffect } from 'expo-router';
 import { useCallback, useRef, useState } from 'react';
-import { Pressable, Text, useColorScheme, useWindowDimensions, View } from 'react-native';
+import { Pressable, Text, useColorScheme, View } from 'react-native';
 
 import { dark, light, styles } from '@/components/auth/registration-styles';
 import { TurnstileWidget } from '@/components/auth/TurnstileWidget';
@@ -9,7 +9,6 @@ type Action = 'register' | 'resend-code' | 'login';
 export type WidgetProps = {
   sitekey: string;
   action: Action;
-  size: 'normal' | 'compact';
   finish: (token?: string) => void;
 };
 const sitekey = process.env.EXPO_PUBLIC_TURNSTILE_SITE_KEY?.trim();
@@ -24,7 +23,9 @@ const tokenLifetime = 270_000;
  */
 export function useTurnstile(action: Action | null) {
   const colors = useColorScheme() === 'dark' ? dark : light;
-  const size = useWindowDimensions().width < 368 ? 'compact' : 'normal';
+  const [width, setWidth] = useState(0);
+  // NOTE: Flexible Turnstile has a minimum width of 300px.
+  const scale = width > 0 ? Math.min(1, width / 300) : 1;
   const [widget, setWidget] = useState<WidgetProps | null>(null);
   const [ready, setReady] = useState(false);
   const [failed, setFailed] = useState(false);
@@ -54,7 +55,7 @@ export function useTurnstile(action: Action | null) {
       timer = setTimeout(retry, tokenLifetime);
     };
     timer = setTimeout(() => finish(), 90000);
-    setWidget({ sitekey: validKey, action, size, finish });
+    setWidget({ sitekey: validKey, action, finish });
     return () => {
       active = false;
       clearTimeout(timer);
@@ -63,7 +64,7 @@ export function useTurnstile(action: Action | null) {
       setWidget(null);
       setFailed(false);
     };
-  }, [action, size, cycle, retry]));
+  }, [action, cycle, retry]));
 
   // STEP 3: The caller pauses the widget while the submitted request is pending.
   function consume() {
@@ -84,10 +85,13 @@ export function useTurnstile(action: Action | null) {
       <Text style={[styles.subtitle, { color: colors.error }]}>تعذّر التحقق. اضغط لإعادة المحاولة</Text>
     </Pressable>
   ) : (
-    <View style={{ alignSelf: 'center', justifyContent: 'center', width: size === 'normal' ? 300 : 150, height: size === 'normal' ? 65 : 140 }}>
-      {widget && widget.action === action ? <TurnstileWidget key={cycle} {...widget} /> : action && (
-        <Text style={[styles.subtitle, { color: colors.muted }]}>جارٍ تحميل التحقق…</Text>
-      )}
+    <View onLayout={event => setWidth(event.nativeEvent.layout.width)}
+      style={{ alignItems: 'center', justifyContent: 'center', height: 65 * scale, marginVertical: -7 }}>
+      <View style={{ width: '100%', minWidth: 300, height: 65, justifyContent: 'center', transform: [{ scale }] }}>
+        {widget && widget.action === action ? <TurnstileWidget key={cycle} {...widget} /> : action && (
+          <Text style={[styles.subtitle, { color: colors.muted }]}>جارٍ تحميل التحقق…</Text>
+        )}
+      </View>
     </View>
   );
   return { inline, ready, consume };

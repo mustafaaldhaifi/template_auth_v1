@@ -107,7 +107,7 @@ export default function LoginScreen() {
             {verification.inline}
             {!!error && <Text accessibilityRole="alert" style={[styles.error, { color: colors.error }]}>{error}</Text>}
             <Pressable accessibilityRole="button" accessibilityLabel="تسجيل الدخول" disabled={disabled}
-              onPress={submit} style={({ pressed }) => [styles.button, { backgroundColor: colors.accent, opacity: disabled ? 0.55 : pressed ? 0.8 : 1 }]}>
+              onPress={submit} style={({ pressed }) => [styles.button, { marginTop: 0, backgroundColor: colors.accent, opacity: disabled ? 0.55 : pressed ? 0.8 : 1 }]}>
               {loading ? <ActivityIndicator color={colors.surface} /> :
                 <Text style={[styles.buttonText, { color: colors.surface }]}>تسجيل الدخول</Text>}
             </Pressable>

@@ -197,7 +197,7 @@ function SignupForm({ loading, run, reset, verification }: Registration) {
           setVisited({ first: true, last: true, email: true, password: true, confirmation: true });
           if (valid) void run({ type: 'register', input: values });
         }}
-        style={({ pressed }) => [styles.button, { backgroundColor: colors.accent, opacity: disabled ? 0.55 : pressed ? 0.8 : 1 }]}>
+        style={({ pressed }) => [styles.button, { marginTop: 0, backgroundColor: colors.accent, opacity: disabled ? 0.55 : pressed ? 0.8 : 1 }]}>
         <Text style={[styles.buttonText, { color: colors.surface }]}>
           {loading ? 'جارٍ الإرسال…' : 'إنشاء الحساب'}
         </Text>
