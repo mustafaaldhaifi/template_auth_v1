@@ -13,9 +13,9 @@ type Props = ReturnType<typeof useRegister> & { attempt: Attempt };
  * Verify an email or request a replacement code.
  * 1. Read the saved local cooldown and the server's code expiry independently.
  * 2. Return to signup after the grace period unless a request is pending.
- * 3. Show code entry while valid and allow resend after the cooldown.
+ * 3. Show code entry while valid and require both cooldown and challenge for resend.
  */
-export function VerificationForm({ attempt, run, loading, reset }: Props) {
+export function VerificationForm({ attempt, run, loading, reset, verification }: Props) {
   // STEP 1: Recalculate from wall time so refreshing never restarts the wait.
   const colors = useColorScheme() === 'dark' ? dark : light;
   const [code, setCode] = useState('');
@@ -33,7 +33,8 @@ export function VerificationForm({ attempt, run, loading, reset }: Props) {
     if (now >= closeAt && !loading) void run({ type: 'cancel' });
   }, [now, closeAt, loading, run]);
 
-  // STEP 3: Keep the code in memory only until this attempt changes.
+  // STEP 3: Verification of the email code never waits for Turnstile.
+  const resendDisabled = loading || remaining > 0 || !verification.ready;
   const disabled = loading || code.length !== 6;
   if (now >= closeAt && !loading) return null;
   return (
@@ -80,14 +81,15 @@ export function VerificationForm({ attempt, run, loading, reset }: Props) {
           </Pressable>
         </>
       )}
+      {verification.inline}
       <View style={styles.resendRow}>
         {!expired && <Text style={[styles.subtitle, { color: colors.muted }]}>لم يصلك رمز التحقق؟</Text>}
-        <Pressable accessibilityRole="button" disabled={loading || remaining > 0} hitSlop={8}
+        <Pressable accessibilityRole="button" disabled={resendDisabled} hitSlop={8}
           onPress={() => {
             Keyboard.dismiss();
             void run({ type: 'resend' });
           }}>
-          <Text style={[styles.resendLink, { color: remaining || loading ? colors.muted : colors.accent }]}>
+          <Text style={[styles.resendLink, { color: resendDisabled ? colors.muted : colors.accent }]}>
             {remaining ? `إعادة الإرسال بعد ${remaining} ثانية` : 'إعادة إرسال الرمز'}
           </Text>
         </Pressable>

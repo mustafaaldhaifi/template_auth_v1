@@ -31,7 +31,7 @@ export function useRegister() {
   // STEP 2: A synchronous lock also covers taps before the next render.
   const pending = useRef(false);
   const [loading, setLoading] = useState(false);
-  const { challenge, dialog } = useTurnstile();
+  const verification = useTurnstile(!ready || complete || loading ? null : attempt ? 'resend-code' : 'register');
 
   /**
    * Transition between registration, verification and completion.
@@ -54,13 +54,12 @@ export function useRegister() {
     setLoading(true);
     setError('');
 
-    // STEP 2: Request fresh tokens only for actions that send an email.
+    // STEP 2: Consume preloaded tokens only for actions that send an email.
     try {
       let next: Attempt | null = null;
-      if (action.type === 'register') next = await register(action.input, await challenge('register'));
+      if (action.type === 'register') next = await register(action.input, verification.consume());
       else if (attempt && action.type === 'resend') {
-        const token = await challenge('resend-code');
-        if (Date.now() < verificationTimes(attempt).closeAt) next = await resendCode(attempt, token);
+        next = await resendCode(attempt, verification.consume());
       } else if (attempt && action.type === 'verify') await verifyCode(attempt, action.code);
 
       await saveAttempt(next).catch(() => {
@@ -77,5 +76,5 @@ export function useRegister() {
     }
   }
 
-  return { ready, loading, error, attempt, complete, setComplete, run, dialog, reset: () => setError('') };
+  return { ready, loading, error, attempt, complete, setComplete, run, verification, reset: () => setError('') };
 }

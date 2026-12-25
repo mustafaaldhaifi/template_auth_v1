@@ -43,11 +43,11 @@ function loadScript() {
 }
 
 /**
- * Render one challenge per submission.
+ * Render the inline challenge before submission.
  * 1. Attach the widget after the script loads.
- * 2. Remove it and ignore late callbacks on dismissal.
+ * 2. Remove it and ignore late callbacks on cleanup.
  */
-export function TurnstileWidget({ sitekey, action, finish }: WidgetProps) {
+export function TurnstileWidget({ sitekey, action, size, finish }: WidgetProps) {
   const container = useRef<HTMLDivElement>(null);
   useEffect(() => {
     // STEP 1: A challenge may be cancelled while the script is loading.
@@ -57,14 +57,14 @@ export function TurnstileWidget({ sitekey, action, finish }: WidgetProps) {
     loadScript().then(api => {
       if (!active || !container.current) return;
       const id = api.render(container.current, {
-        sitekey, action, language: 'ar', size: 'compact', retry: 'never',
+        sitekey, action, language: 'ar', size, retry: 'never',
         callback: (token: string) => { if (active) finish(token); },
         'error-callback': fail, 'expired-callback': fail, 'timeout-callback': fail,
       });
       remove = () => api.remove(id);
     }).catch(fail);
-    // STEP 2: Release Cloudflare's iframe on completion or cancellation.
+    // STEP 2: Release Cloudflare's iframe when the form changes or loses focus.
     return () => { active = false; remove?.(); };
-  }, [sitekey, action, finish]);
+  }, [sitekey, action, size, finish]);
   return <div ref={container} />;
 }

@@ -77,10 +77,9 @@ export default function RegisterScreen() {
   );
   else content = <SignupForm {...registration} />;
 
-  // STEP 2: Keep the challenge outside the scrollable form.
+  // STEP 2: Render the inline challenge with the active form.
   return (
     <SafeAreaView style={[styles.page, { backgroundColor: colors.canvas }]} edges={['top', 'left', 'right']}>
-      {registration.dialog}
       <KeyboardAvoidingView style={styles.page} behavior={Platform.OS === 'ios' ? 'padding' : undefined}>
         <ScrollView contentContainerStyle={styles.scroll} keyboardShouldPersistTaps="handled">
           <View style={[styles.card, { backgroundColor: colors.surface, padding: width < 480 ? 20 : 34 }]}>
@@ -103,7 +102,7 @@ type Registration = ReturnType<typeof useRegister>;
  * 2. Show field errors after blur or a local submission attempt.
  * 3. Submit only a valid draft.
  */
-function SignupForm({ loading, run, reset }: Registration) {
+function SignupForm({ loading, run, reset, verification }: Registration) {
   // STEP 1: Keep all form state local to this screen.
   const colors = useColorScheme() === 'dark' ? dark : light;
   const { width } = useWindowDimensions();
@@ -169,7 +168,8 @@ function SignupForm({ loading, run, reset }: Registration) {
     );
   }
 
-  // STEP 3: Validate all fields before posting the draft.
+  // STEP 3: Require the inline challenge and validate all fields before sending.
+  const disabled = loading || !verification.ready;
   return (
     <>
       <View style={styles.header}>
@@ -187,16 +187,17 @@ function SignupForm({ loading, run, reset }: Registration) {
       {renderField('email')}
       {renderField('password')}
       {renderField('confirmation')}
+      {verification.inline}
       <Pressable
         accessibilityRole="button"
-        disabled={loading}
-        accessibilityState={{ busy: loading, disabled: loading }}
+        disabled={disabled}
+        accessibilityState={{ busy: loading, disabled }}
         onPress={() => {
           Keyboard.dismiss();
           setVisited({ first: true, last: true, email: true, password: true, confirmation: true });
           if (valid) void run({ type: 'register', input: values });
         }}
-        style={({ pressed }) => [styles.button, { backgroundColor: colors.accent, opacity: pressed ? 0.8 : 1 }]}>
+        style={({ pressed }) => [styles.button, { backgroundColor: colors.accent, opacity: disabled ? 0.55 : pressed ? 0.8 : 1 }]}>
         <Text style={[styles.buttonText, { color: colors.surface }]}>
           {loading ? 'جارٍ الإرسال…' : 'إنشاء الحساب'}
         </Text>

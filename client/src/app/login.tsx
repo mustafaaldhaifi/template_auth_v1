@@ -26,7 +26,8 @@ export default function LoginScreen() {
   const [error, setError] = useState('');
   const [loading, setLoading] = useState(false);
   const pending = useRef(false);
-  const { challenge, dialog } = useTurnstile();
+  const verification = useTurnstile(loading ? null : 'login');
+  const disabled = loading || !verification.ready;
 
   /**
    * Start one login request at a time.
@@ -36,7 +37,7 @@ export default function LoginScreen() {
    */
   async function submit() {
     // STEP 1: Existing accounts need only a nonempty password.
-    if (pending.current) return;
+    if (pending.current || disabled) return;
     if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email.trim())) return setError('أدخل بريدًا إلكترونيًا صحيحًا.');
     if (!password) return setError('أدخل كلمة المرور.');
     Keyboard.dismiss();
@@ -44,9 +45,9 @@ export default function LoginScreen() {
     setLoading(true);
     setError('');
 
-    // STEP 2: Obtain a fresh token before sending credentials.
+    // STEP 2: Consume the preloaded token before sending credentials.
     try {
-      const token = await challenge('login');
+      const token = verification.consume();
       await login(email, password, token);
       setPassword('');
       setVisible(false);
@@ -63,7 +64,6 @@ export default function LoginScreen() {
   // STEP 2: Keep the submit button reachable when the keyboard is open.
   return (
     <SafeAreaView style={[styles.page, { backgroundColor: colors.canvas }]} edges={['top', 'left', 'right']}>
-      {dialog}
       <KeyboardAvoidingView style={styles.page} behavior={Platform.OS === 'ios' ? 'padding' : undefined}>
         <ScrollView contentContainerStyle={styles.scroll} keyboardShouldPersistTaps="handled">
           <View style={[styles.card, { backgroundColor: colors.surface, padding: width < 480 ? 20 : 34 }]}>
@@ -104,9 +104,10 @@ export default function LoginScreen() {
                   onChangeText={text => { setPassword(text); setError(''); }} />
               </View>
             </View>
+            {verification.inline}
             {!!error && <Text accessibilityRole="alert" style={[styles.error, { color: colors.error }]}>{error}</Text>}
-            <Pressable accessibilityRole="button" accessibilityLabel="تسجيل الدخول" disabled={loading}
-              onPress={submit} style={({ pressed }) => [styles.button, { backgroundColor: colors.accent, opacity: pressed ? 0.8 : 1 }]}>
+            <Pressable accessibilityRole="button" accessibilityLabel="تسجيل الدخول" disabled={disabled}
+              onPress={submit} style={({ pressed }) => [styles.button, { backgroundColor: colors.accent, opacity: disabled ? 0.55 : pressed ? 0.8 : 1 }]}>
               {loading ? <ActivityIndicator color={colors.surface} /> :
                 <Text style={[styles.buttonText, { color: colors.surface }]}>تسجيل الدخول</Text>}
             </Pressable>
