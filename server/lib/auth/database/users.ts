@@ -2,7 +2,71 @@ import { randomUUID } from "node:crypto";
 import { getDb } from "../../db/neon/db";
 import type { SentCodeRow } from "./sent_codes";
 
+type RecoveryAttempt = {
+  id: string;
+  user_id: string;
+  identifier: string;
+  device_id: number;
+  hash_code: string;
+};
+
 export class Users_T_MS {
+  /** Bind the recovery payload to the current email owner and requesting device. */
+  static async readRecovery(id: string, email: string, installationId: string, platform: number) {
+    const sql = getDb();
+    const [attempt] = await sql`
+      SELECT c.id, e.user_id, c.identifier, c.device_id, c.hash_code
+      FROM sent_codes c
+      JOIN user_emails e ON e.email = c.identifier AND e.user_id::text = c.payload->>'user_id'
+      JOIN devices d ON d.id = c.device_id
+      WHERE c.id = ${id} AND c.identifier = ${email} AND c.type = 'forgot-password'
+        AND d.intallation_id = ${installationId} AND d.platform_id = ${platform}
+        AND NOT c.used AND c.expire_after > (clock_timestamp() AT TIME ZONE 'UTC')
+    `;
+    return (attempt as RecoveryAttempt | undefined) ?? null;
+  }
+
+  /**
+   * Commit password replacement and account-wide invalidation together.
+   * 1. Serialize competing resets for the same password row.
+   * 2. Recheck the verified snapshot and email ownership after acquiring the lock.
+   * 3. Revoke sessions and consume all recovery codes only for the changed account.
+   */
+  static async completeRecovery(attempt: RecoveryAttempt, passwordHash: string): Promise<boolean> {
+    const sql = getDb();
+    const [, rows] = await sql.transaction([
+      // STEP 1: The next statement gets a fresh snapshot after any competing reset.
+      sql`SELECT user_id FROM user_passwords WHERE user_id = ${attempt.user_id} FOR UPDATE`,
+      // STEP 2: Lock the code and email before changing the password.
+      sql`
+        WITH verified AS (
+          SELECT e.user_id FROM sent_codes c
+          JOIN user_emails e ON e.email = c.identifier AND e.user_id::text = c.payload->>'user_id'
+          WHERE e.user_id = ${attempt.user_id} AND c.id = ${attempt.id}
+            AND c.identifier = ${attempt.identifier} AND c.device_id = ${attempt.device_id}
+            AND c.hash_code = ${attempt.hash_code} AND c.type = 'forgot-password'
+            AND NOT c.used AND c.expire_after > (clock_timestamp() AT TIME ZONE 'UTC')
+          FOR UPDATE OF c, e
+        ), changed AS (
+          UPDATE user_passwords SET password_hash = ${passwordHash}
+          WHERE user_id IN (SELECT user_id FROM verified)
+          RETURNING user_id
+        ),
+        /* STEP 3: Both invalidations depend on the successful password update. */
+        revoked AS (
+          UPDATE auth_sessions SET revoked_at = clock_timestamp()
+          WHERE user_id IN (SELECT user_id FROM changed) AND revoked_at IS NULL
+        ), consumed AS (
+          UPDATE sent_codes SET used = true, payload = NULL, updated_at = clock_timestamp() AT TIME ZONE 'UTC'
+          WHERE type = 'forgot-password' AND NOT used
+            AND payload->>'user_id' IN (SELECT user_id::text FROM changed)
+        )
+        SELECT 1 FROM changed
+      `,
+    ]);
+    return rows.length === 1;
+  }
+
   /** Return the signup email and public profile fields for the authenticated account. */
   static async readProfile(userId: string) {
     const sql = getDb();
