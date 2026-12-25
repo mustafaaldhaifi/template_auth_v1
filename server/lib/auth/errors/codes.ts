@@ -27,6 +27,7 @@ export const ERRORS = {
   VERIFICATION_DELIVERY_FAILED: { code: 5003, status: 503, message: "Could not send verification code", hideDetails: false },
   VERIFICATION_PHONE_UNAVAILABLE: { code: 5004, status: 501, message: "Phone verification is not available yet", hideDetails: false },
   VERIFICATION_CODE_NOT_FOUND: { code: 5005, status: 400, message: "code_identifier was not found", hideDetails: false },
+  RECOVERY_COOLDOWN: { code: 5006, status: 429, message: "Wait before requesting another recovery code", hideDetails: false },
   SYSTEM_INTERNAL_ERROR: { code: 9001, status: 500, message: "Internal server error", hideDetails: true },
   SYSTEM_LOGIN_UNAVAILABLE: { code: 9002, status: 503, message: "Login service unavailable", hideDetails: true },
   SYSTEM_SESSION_UNAVAILABLE: { code: 9003, status: 503, message: "Session service unavailable", hideDetails: true },

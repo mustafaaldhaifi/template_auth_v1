@@ -10,7 +10,10 @@ export const turnstileToken = z.string().trim().min(1).max(2048).optional();
  * 2. Submit the token directly to Cloudflare under a deadline.
  * 3. Bind successful results to the configured site and expected action.
  */
-export async function verifyTurnstile(token: string | undefined, action: "register" | "resend-code" | "login") {
+export async function verifyTurnstile(
+  token: string | undefined,
+  action: "register" | "resend-code" | "login" | "forgot-password",
+) {
   // STEP 1: Reject missing tokens before contacting Cloudflare.
   if (!token) return errorResponse(ERRORS.TURNSTILE_REQUIRED);
   const secret = process.env.TURNSTILE_SECRET_KEY?.trim();
