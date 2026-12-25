@@ -11,13 +11,13 @@ const profileSchema = z.object({ platform_id: platformSchema });
 
 /**
  * Return the current user's profile.
- * 1. Validate the request and require an existing installation.
+ * 1. Validate the installation and browser origin.
  * 2. Authenticate the session and load only its owner's profile.
  * 3. Prevent caching and hide internal failures.
  */
 export async function POST(request: NextRequest): Promise<Response> {
   try {
-    // STEP 1: Reject invalid device context before authentication.
+    // STEP 1: Validate the device and browser origin before authentication.
     const context = await readRequestContext(request, profileSchema);
     if (context instanceof Response) return context;
 

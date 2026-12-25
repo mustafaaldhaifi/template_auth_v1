@@ -31,7 +31,7 @@ function registrationResponse(result: RegistrationResult, installationId: string
 export async function POST(request: NextRequest): Promise<Response> {
   try {
     // STEP 1: Allow a new installation and validate the signup fields.
-    const context = await readRequestContext(request, registerSchema, true);
+    const context = await readRequestContext(request, registerSchema, { allowNewInstallation: true });
     if (context instanceof Response) return context;
     const { body, installationId, generated } = context;
 
@@ -39,7 +39,7 @@ export async function POST(request: NextRequest): Promise<Response> {
     const result = await processRegistration(body, installationId);
 
     // STEP 3: Keep browser installation IDs out of the JSON response.
-    const isBrowser = body.platform_id === 3;
+    const isBrowser = context.browser;
     const response = registrationResponse(result, installationId, isBrowser);
     if (isBrowser && generated) {
       const secure = request.nextUrl.protocol === "https:" ? "; Secure" : "";

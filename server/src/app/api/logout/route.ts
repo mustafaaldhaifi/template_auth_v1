@@ -5,7 +5,6 @@ import { ERRORS } from "../../../../lib/auth/errors/codes";
 import { errorResponse } from "../../../../lib/auth/errors/requests";
 import { checkJWT } from "../../../../lib/auth/jwt/jwtms";
 import { readRequestContext } from "../../../../lib/auth/request/read-request-context";
-import { hasTrustedOrigin } from "../../../../lib/auth/security/browser-origin";
 import { platformSchema } from "../../../../lib/auth/validate/request";
 
 const logoutSchema = z.object({ platform_id: platformSchema });
@@ -22,10 +21,11 @@ export async function POST(request: NextRequest): Promise<Response> {
     // STEP 1: A repeat browser logout may have no credentials left.
     const cookie = request.cookies.get("access_token")?.value;
     const bearer = /^Bearer (\S+)$/i.exec(request.headers.get("authorization") ?? "")?.[1];
-    const context = await readRequestContext(request, logoutSchema, !cookie && !bearer);
+    const context = await readRequestContext(request, logoutSchema, {
+      allowNewInstallation: !cookie && !bearer,
+    });
     if (context instanceof Response) return context;
-    const browser = context.body.platform_id === 3;
-    if (browser && !hasTrustedOrigin(request)) return errorResponse(ERRORS.AUTH_ORIGIN_REJECTED);
+    const { browser } = context;
 
     // STEP 2: checkJWT verifies signature and installation before reporting expiration.
     const token = browser ? cookie : bearer;

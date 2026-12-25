@@ -1,6 +1,5 @@
 import { NextResponse, type NextRequest } from "next/server";
 import { loginSchema } from "./schema";
-import { hasTrustedOrigin } from "../../../../lib/auth/security/browser-origin";
 import { readRequestContext } from "../../../../lib/auth/request/read-request-context";
 import { issueSession } from "../../../../lib/auth/sessions/session";
 import { getUser } from "../../../../lib/db/neon/db";
@@ -20,12 +19,10 @@ export async function POST(request: NextRequest): Promise<Response> {
   const privateValues: string[] = [];
   try {
     // STEP 1: Reject cross-origin browser login before starting a session.
-    const context = await readRequestContext(request, loginSchema, true);
+    const context = await readRequestContext(request, loginSchema, { allowNewInstallation: true });
     if (context instanceof Response) return context;
-    const { body: credentials, installationId, generated } = context;
+    const { body: credentials, installationId, generated, browser } = context;
     const platform = credentials.platform_id;
-    const browser = platform === 3;
-    if (browser && !hasTrustedOrigin(request)) return errorResponse(ERRORS.AUTH_ORIGIN_REJECTED);
 
     // STEP 2: Reject invalid credentials before writing device or session records.
     const email = credentials.identifier ?? credentials.email!;
