@@ -26,6 +26,12 @@ const unavailable = 'تعذّر الاتصال بالخادم. تحقق من ا�
 export const origin = process.env.EXPO_PUBLIC_API_URL?.trim().replace(/\/+$/, '');
 export const web = Platform.OS === 'web';
 
+export class ApiError extends Error {
+  constructor(readonly code: number) {
+    super(messages[code] || 'تعذّر إتمام الطلب. حاول مجددًا.');
+  }
+}
+
 /**
  * Send authentication requests with their device context.
  * 1. Resolve the backend, platform and installation.
@@ -33,7 +39,7 @@ export const web = Platform.OS === 'web';
  * 3. Map failures and persist the native ID for login or registration.
  */
 export async function request(
-  action: 'register' | 'verify-code' | 'resend-code' | 'login' | 'logout',
+  action: 'register' | 'verify-code' | 'resend-code' | 'login' | 'logout' | 'profile' | 'refresh-token',
   fields: Record<string, unknown>,
   accessToken?: string,
 ) {
@@ -83,7 +89,7 @@ export async function request(
 
   // STEP 3: Login and registration can establish a new installation.
   if (response.status === 404) throw new Error('مسار المصادقة غير موجود. راجع عنوان الخادم.');
-  if (!response.ok) throw new Error(messages[data?.code] || 'تعذّر إتمام الطلب. حاول مجددًا.');
+  if (!response.ok) throw new ApiError(data?.code);
   if (!web && (action === 'register' || action === 'login') && installation !== data?.installation_id) {
     if (!uuid.test(data?.installation_id)) throw new Error('معرّف الجهاز غير صالح.');
     await SecureStore.setItemAsync(key, data.installation_id).catch(() => {

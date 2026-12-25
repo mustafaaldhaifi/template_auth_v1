@@ -14,7 +14,10 @@ config.server.enhanceMiddleware = (middleware, metro) => {
   const next = enhance ? enhance(middleware, metro) : middleware;
   return async (req, res, done) => {
     // STEP 1: Check the incoming origin before translating it for the upstream server.
-    const post = req.method === 'POST' && ['/api/register', '/api/verify-code', '/api/resend-code', '/api/login', '/api/logout'].includes(req.url);
+    const post = req.method === 'POST' && [
+      '/api/register', '/api/verify-code', '/api/resend-code', '/api/login', '/api/logout',
+      '/api/profile', '/api/refresh-token',
+    ].includes(req.url);
     if (!server || !post) return next(req, res, done);
     const localOrigin = (req.socket.encrypted ? 'https://' : 'http://') + req.headers.host;
     if (req.headers.origin !== localOrigin ||
@@ -24,8 +27,11 @@ config.server.enhanceMiddleware = (middleware, metro) => {
     }
 
     // STEP 2: Avoid forwarding unrelated localhost cookies or credentials.
+    const needsAccess = ['/api/profile', '/api/refresh-token', '/api/logout'].includes(req.url);
     const cookie = req.headers.cookie?.split(/;\s*/).filter(item =>
-      item.startsWith('installation_id=') || (req.url === '/api/logout' && item.startsWith('access_token='))).join('; ');
+      item.startsWith('installation_id=') ||
+      (needsAccess && item.startsWith('access_token=')) ||
+      (req.url === '/api/refresh-token' && item.startsWith('session='))).join('; ');
     try {
       const response = await fetch(server + req.url, {
         method: req.method,

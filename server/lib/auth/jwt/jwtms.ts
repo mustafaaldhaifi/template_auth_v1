@@ -2,7 +2,9 @@ import { createHmac, timingSafeEqual } from "node:crypto";
 import { get_signin_key, get_signin_key_by_uuid } from "../sigining_key/kms";
 import { UUID_PATTERN } from "../validate/request";
 
-export const ACCESS_SECONDS = 20 * 60;
+// export const ACCESS_SECONDS = 20 * 60;
+export const ACCESS_SECONDS = 30;
+
 
 /**
  * Creates a session-bound JWT valid for at most 20 minutes.
