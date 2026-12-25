@@ -1,4 +1,5 @@
 import { useEffect, useRef, useState } from 'react';
+import { useTurnstile } from './use-turnstile';
 
 import {
   register, resendCode, restoreAttempt, saveAttempt, verificationTimes, verifyCode, type Attempt, type Signup,
@@ -30,11 +31,12 @@ export function useRegister() {
   // STEP 2: A synchronous lock also covers taps before the next render.
   const pending = useRef(false);
   const [loading, setLoading] = useState(false);
+  const { challenge, dialog } = useTurnstile();
 
   /**
    * Transition between registration, verification and completion.
    * 1. Guard against duplicates and recheck deadlines before sending.
-   * 2. Perform the requested action and update the saved attempt.
+   * 2. Challenge signup and resend only, then update the saved attempt.
    * 3. Keep the current step on request failure and unlock the controls.
    */
   async function run(action: Action) {
@@ -52,12 +54,14 @@ export function useRegister() {
     setLoading(true);
     setError('');
 
-    // STEP 2: Storage failures must not undo a successful server response.
+    // STEP 2: Request fresh tokens only for actions that send an email.
     try {
       let next: Attempt | null = null;
-      if (action.type === 'register') next = await register(action.input);
-      else if (attempt && action.type === 'resend') next = await resendCode(attempt);
-      else if (attempt && action.type === 'verify') await verifyCode(attempt, action.code);
+      if (action.type === 'register') next = await register(action.input, await challenge('register'));
+      else if (attempt && action.type === 'resend') {
+        const token = await challenge('resend-code');
+        if (Date.now() < verificationTimes(attempt).closeAt) next = await resendCode(attempt, token);
+      } else if (attempt && action.type === 'verify') await verifyCode(attempt, action.code);
 
       await saveAttempt(next).catch(() => {
         setError(next ? 'تعذّر حفظ المحاولة. لا تحدّث الصفحة.' : 'تعذّر حذف المحاولة من الجهاز.');
@@ -73,5 +77,5 @@ export function useRegister() {
     }
   }
 
-  return { ready, loading, error, attempt, complete, setComplete, run, reset: () => setError('') };
+  return { ready, loading, error, attempt, complete, setComplete, run, dialog, reset: () => setError('') };
 }

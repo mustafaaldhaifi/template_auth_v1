@@ -1,4 +1,5 @@
 import type { NextRequest } from "next/server";
+import { verifyTurnstile } from "../../../../lib/auth/security/turnstile";
 import { readRequestContext } from "../../../../lib/auth/request/read-request-context";
 import { processRegistration, type RegistrationResult } from "../../../../lib/auth/registration/signup";
 import { registerSchema } from "./schema";
@@ -24,7 +25,7 @@ function registrationResponse(result: RegistrationResult, installationId: string
 /**
  * Starts registration and translates the outcome into an HTTP response.
  * 1. Reject malformed JSON, invalid installation IDs, and invalid signup fields.
- * 2. Process the validated signup with the resolved installation ID.
+ * 2. Verify Turnstile before processing the signup.
  * 3. Map the result to HTTP and set a new browser installation cookie when needed.
  * 4. Report unexpected failures without exposing request or database details.
  */
@@ -35,8 +36,11 @@ export async function POST(request: NextRequest): Promise<Response> {
     if (context instanceof Response) return context;
     const { body, installationId, generated } = context;
 
-    // STEP 2: Use only the installation ID selected for this platform.
-    const result = await processRegistration(body, installationId);
+    // STEP 2: Keep the challenge token out of signup storage.
+    const { turnstile_token, ...signup } = body;
+    const failure = await verifyTurnstile(turnstile_token, "register");
+    if (failure) return failure;
+    const result = await processRegistration(signup, installationId);
 
     // STEP 3: Keep browser installation IDs out of the JSON response.
     const isBrowser = context.browser;

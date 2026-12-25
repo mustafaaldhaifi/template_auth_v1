@@ -69,9 +69,10 @@ function readAttempt(identifier: string, data: CodeResponse): Attempt {
   return attempt;
 }
 
-export async function register(input: Signup): Promise<Attempt> {
+export async function register(input: Signup, turnstile_token: string): Promise<Attempt> {
   const identifier = input.email.trim().toLowerCase();
   const data = await request('register', {
+    turnstile_token,
     first_name: input.first.trim(),
     last_name: input.last.trim(),
     identifier,
@@ -80,8 +81,8 @@ export async function register(input: Signup): Promise<Attempt> {
   return readAttempt(identifier, data);
 }
 
-export async function resendCode({ identifier, code_identifier }: Attempt) {
-  const data = await request('resend-code', { identifier, code_identifier });
+export async function resendCode({ identifier, code_identifier }: Attempt, turnstile_token: string) {
+  const data = await request('resend-code', { identifier, code_identifier, turnstile_token });
   return readAttempt(identifier, data);
 }
 

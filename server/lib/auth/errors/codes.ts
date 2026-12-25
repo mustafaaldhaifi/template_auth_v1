@@ -1,5 +1,8 @@
 // Public numeric codes are stable across message and HTTP status changes.
 export const ERRORS = {
+  TURNSTILE_REQUIRED: { code: 1011, status: 403, message: "Verification required", hideDetails: false },
+  TURNSTILE_INVALID: { code: 1012, status: 403, message: "Verification failed", hideDetails: false },
+  TURNSTILE_UNAVAILABLE: { code: 1013, status: 503, message: "Verification unavailable", hideDetails: false },
   AUTH_TOKEN_REQUIRED: { code: 1001, status: 401, message: "Access token required", hideDetails: false },
   AUTH_TOKEN_INVALID: { code: 1002, status: 401, message: "Invalid JWT", hideDetails: false },
   AUTH_TOKEN_EXPIRED: { code: 1003, status: 401, message: "JWT has expired", hideDetails: false },

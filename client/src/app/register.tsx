@@ -44,7 +44,7 @@ function fieldError(key: Field, values: typeof initial) {
 /**
  * Show the saved signup step inside the existing registration route.
  * 1. Wait for storage, show the active form and redirect after verification.
- * 2. Render the selected step and any feedback in the shared card.
+ * 2. Render the selected step, feedback and any pending challenge.
  */
 export default function RegisterScreen() {
   // STEP 1: Release the signup form on submission and briefly confirm success before login.
@@ -77,9 +77,10 @@ export default function RegisterScreen() {
   );
   else content = <SignupForm {...registration} />;
 
-  // STEP 2: Keep the same scroll and keyboard behavior across steps.
+  // STEP 2: Keep the challenge outside the scrollable form.
   return (
     <SafeAreaView style={[styles.page, { backgroundColor: colors.canvas }]} edges={['top', 'left', 'right']}>
+      {registration.dialog}
       <KeyboardAvoidingView style={styles.page} behavior={Platform.OS === 'ios' ? 'padding' : undefined}>
         <ScrollView contentContainerStyle={styles.scroll} keyboardShouldPersistTaps="handled">
           <View style={[styles.card, { backgroundColor: colors.surface, padding: width < 480 ? 20 : 34 }]}>

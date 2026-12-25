@@ -1,4 +1,5 @@
 import { z } from "zod";
+import { turnstileToken } from "../../../../lib/auth/security/turnstile";
 import {
   deviceDetailSchema,
   identifierSchema,
@@ -9,6 +10,7 @@ import {
 } from "../../../../lib/auth/validate/request";
 
 export const registerSchema = z.object({
+  turnstile_token: turnstileToken,
   code_identifier: uuidSchema.optional(),
   platform_id: platformSchema,
   first_name: signupNameSchema,

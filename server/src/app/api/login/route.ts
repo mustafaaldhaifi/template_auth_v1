@@ -1,5 +1,6 @@
 import { NextResponse, type NextRequest } from "next/server";
 import { loginSchema } from "./schema";
+import { verifyTurnstile } from "../../../../lib/auth/security/turnstile";
 import { readRequestContext } from "../../../../lib/auth/request/read-request-context";
 import { issueSession } from "../../../../lib/auth/sessions/session";
 import { getUser } from "../../../../lib/db/neon/db";
@@ -10,7 +11,7 @@ import { logServerError } from "../../../../lib/auth/errors/server-log";
 /**
  * Start a new session with an email address and password.
  * 1. Validate credentials, resolve the installation and check browser origin.
- * 2. Verify the password before registering the device and creating a session.
+ * 2. Verify Turnstile and the password before issuing a session.
  * 3. Set HttpOnly cookies for browsers or return credentials to native apps.
  * 4. Log sanitized diagnostics and return a hidden error when a dependency fails.
  */
@@ -24,9 +25,12 @@ export async function POST(request: NextRequest): Promise<Response> {
     const { body: credentials, installationId, generated, browser } = context;
     const platform = credentials.platform_id;
 
-    // STEP 2: Reject invalid credentials before writing device or session records.
+    // STEP 2: Require a fresh challenge before every password check.
     const email = credentials.identifier ?? credentials.email!;
     privateValues.push(email, credentials.password, installationId);
+    stage = "login_challenge";
+    const failure = await verifyTurnstile(credentials.turnstile_token, "login");
+    if (failure) return failure;
     stage = "credentials_verification";
     const user = await getUser(email, credentials.password);
     if (!user) return errorResponse(ERRORS.AUTH_INVALID_CREDENTIALS);

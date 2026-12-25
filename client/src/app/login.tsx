@@ -9,6 +9,7 @@ import { SafeAreaView } from 'react-native-safe-area-context';
 
 import { dark, light, styles } from '@/components/auth/registration-styles';
 import { login } from '@/services/auth/login';
+import { useTurnstile } from '@/hooks/use-turnstile';
 
 /**
  * Present email sign-in using the registration screen's layout.
@@ -25,11 +26,12 @@ export default function LoginScreen() {
   const [error, setError] = useState('');
   const [loading, setLoading] = useState(false);
   const pending = useRef(false);
+  const { challenge, dialog } = useTurnstile();
 
   /**
    * Start one login request at a time.
    * 1. Reject duplicate taps and incomplete credentials.
-   * 2. Clear the password and open Home only after successful sign-in.
+   * 2. Complete Turnstile before signing in and opening Home.
    * 3. Report failures inline and release the request lock.
    */
   async function submit() {
@@ -42,9 +44,10 @@ export default function LoginScreen() {
     setLoading(true);
     setError('');
 
-    // STEP 2: Wait for the session before leaving this tab.
+    // STEP 2: Obtain a fresh token before sending credentials.
     try {
-      await login(email, password);
+      const token = await challenge('login');
+      await login(email, password, token);
       setPassword('');
       setVisible(false);
       router.replace('/');
@@ -60,6 +63,7 @@ export default function LoginScreen() {
   // STEP 2: Keep the submit button reachable when the keyboard is open.
   return (
     <SafeAreaView style={[styles.page, { backgroundColor: colors.canvas }]} edges={['top', 'left', 'right']}>
+      {dialog}
       <KeyboardAvoidingView style={styles.page} behavior={Platform.OS === 'ios' ? 'padding' : undefined}>
         <ScrollView contentContainerStyle={styles.scroll} keyboardShouldPersistTaps="handled">
           <View style={[styles.card, { backgroundColor: colors.surface, padding: width < 480 ? 20 : 34 }]}>

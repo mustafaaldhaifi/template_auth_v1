@@ -1,4 +1,5 @@
 import type { NextRequest } from "next/server";
+import { verifyTurnstile } from "../../../../lib/auth/security/turnstile";
 import { resendSignupCode } from "../../../../lib/auth/registration/resend-code";
 import { readRequestContext } from "../../../../lib/auth/request/read-request-context";
 import { resendCodeSchema } from "./schema";
@@ -16,7 +17,7 @@ const RESEND_ERRORS = {
 /**
  * Requests a replacement code for an existing signup.
  * 1. Validate the request and resolve the required installation ID.
- * 2. Return the existing attempt ID and new expiry or a delivery error.
+ * 2. Verify Turnstile before requesting a replacement code.
  * 3. Handle unexpected failures without exposing private data.
  */
 export async function POST(request: NextRequest): Promise<Response> {
@@ -26,8 +27,11 @@ export async function POST(request: NextRequest): Promise<Response> {
     if (context instanceof Response) return context;
     const { body, installationId } = context;
 
-    // STEP 2: Keep the response limited to public attempt metadata.
-    const result = await resendSignupCode(body, installationId);
+    // STEP 2: Never send a replacement code without a new challenge.
+    const { turnstile_token, ...attempt } = body;
+    const failure = await verifyTurnstile(turnstile_token, "resend-code");
+    if (failure) return failure;
+    const result = await resendSignupCode(attempt, installationId);
     if (!result.success) {
       return errorResponse(RESEND_ERRORS[result.error]);
     }
