@@ -1,6 +1,6 @@
 import { Link } from 'expo-router';
 import { SymbolView } from 'expo-symbols';
-import { useRef, useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import {
   ActivityIndicator, Keyboard, KeyboardAvoidingView, Platform, Pressable, ScrollView,
   Text, useWindowDimensions, View,
@@ -12,13 +12,15 @@ import { AuthInput } from '@/components/auth/AuthInput';
 import { useAppearance } from '@/hooks/use-appearance';
 import { errorKey, useLanguage } from '@/hooks/use-language';
 import { login } from '@/services/auth/login';
+import { ApiError } from '@/services/auth/request';
 import { useAuth } from '@/hooks/use-auth';
 import { useTurnstile } from '@/hooks/use-turnstile';
 
 /**
  * Present email sign-in using the registration screen's layout.
  * 1. Keep credentials and validation feedback in this screen.
- * 2. Offer sign-in, recovery and registration.
+ * 2. Pause sign-in until the server's retry deadline.
+ * 3. Offer sign-in, recovery and registration.
  */
 export default function LoginScreen() {
   // STEP 1: Never persist the password.
@@ -32,8 +34,21 @@ export default function LoginScreen() {
   const [error, setError] = useState<TranslationKey | ''>('');
   const [loading, setLoading] = useState(false);
   const pending = useRef(false);
-  const verification = useTurnstile(loading ? null : 'login');
-  const disabled = loading || !verification.ready;
+
+  // STEP 2: Use elapsed time so backgrounding the app does not extend the wait.
+  const [retryAt, setRetryAt] = useState(0);
+  const [remaining, setRemaining] = useState(0);
+  useEffect(() => {
+    if (!retryAt) return;
+    const timer = setInterval(() => {
+      const seconds = Math.max(0, Math.ceil((retryAt - Date.now()) / 1000));
+      setRemaining(seconds);
+      if (!seconds) clearInterval(timer);
+    }, 1000);
+    return () => clearInterval(timer);
+  }, [retryAt]);
+  const verification = useTurnstile(loading || remaining > 0 ? null : 'login');
+  const disabled = loading || remaining > 0 || !verification.ready;
 
   /**
    * Start one login request at a time.
@@ -59,15 +74,20 @@ export default function LoginScreen() {
       setVisible(false);
       signedIn();
     } catch (cause) {
-      // STEP 3: Keep the form available for a retry.
-      setError(errorKey(cause, 'signInFailed'));
+      // STEP 3: Show a countdown only when the server supplies a retry delay.
+      if (cause instanceof ApiError && cause.code === 1014 && cause.retryAfter) {
+        setRemaining(cause.retryAfter);
+        setRetryAt(Date.now() + cause.retryAfter * 1000);
+      } else {
+        setError(errorKey(cause, 'signInFailed'));
+      }
     } finally {
       pending.current = false;
       setLoading(false);
     }
   }
 
-  // STEP 2: Keep the submit button reachable when the keyboard is open.
+  // STEP 3: Keep the submit button reachable when the keyboard is open.
   return (
     <SafeAreaView style={[styles.page, { backgroundColor: colors.canvas }]}>
       <KeyboardAvoidingView style={styles.page} behavior={Platform.OS === 'ios' ? 'padding' : undefined}>
@@ -112,7 +132,9 @@ export default function LoginScreen() {
               style={[styles.resendLink, { color: colors.accent, alignSelf: rtl ? 'flex-end' : 'flex-start' }]}>
               {t('forgotPassword')}
             </Link>
-            {verification.inline}
+            {remaining > 0 ? (
+              <Text style={[styles.subtitle, { color: colors.error }]}>{t('loginRetryIn', remaining)}</Text>
+            ) : verification.inline}
             {!!error && <Text accessibilityRole="alert" style={[styles.error, { color: colors.error }]}>{t(error)}</Text>}
             <Pressable accessibilityRole="button" accessibilityLabel={t('signIn')} disabled={disabled}
               onPress={submit} style={({ pressed }) => [styles.button, { marginTop: 0, backgroundColor: colors.accent, opacity: disabled ? 0.55 : pressed ? 0.8 : 1 }]}>

@@ -7,27 +7,42 @@ import { getUser } from "../../../../lib/db/neon/db";
 import { ERRORS } from "../../../../lib/auth/errors/codes";
 import { errorResponse } from "../../../../lib/auth/errors/requests";
 import { logServerError } from "../../../../lib/auth/errors/server-log";
+import { checkRateLimit, loginIp } from "../../../../lib/security/rate-limiter";
 
 /**
  * Start a new session with an email address and password.
- * 1. Validate credentials, resolve the installation and check browser origin.
- * 2. Verify Turnstile and the password before issuing a session.
- * 3. Set HttpOnly cookies for browsers or return credentials to native apps.
- * 4. Log sanitized diagnostics and return a hidden error when a dependency fails.
+ * 1. Limit requests by IP before reading the body.
+ * 2. Validate the request and limit existing installations independently.
+ * 3. Verify Turnstile and the password before issuing a session.
+ * 4. Set HttpOnly cookies for browsers or return credentials to native apps.
+ * 5. Log sanitized diagnostics and return a hidden error when a dependency fails.
  */
 export async function POST(request: NextRequest): Promise<Response> {
-  let stage = "request_validation";
+  let stage = "login_ip_limit";
   const privateValues: string[] = [];
   try {
-    // STEP 1: Reject cross-origin browser login before starting a session.
+    // STEP 1: Count all login requests, including malformed submissions.
+    const ip = loginIp(request.headers);
+    privateValues.push(ip);
+    const ipLimit = await checkRateLimit("login_ip", ip);
+    if (ipLimit) return ipLimit;
+
+    // STEP 2: A newly generated ID is not retained by the client until login succeeds.
+    stage = "request_validation";
     const context = await readRequestContext(request, loginSchema, { allowNewInstallation: true });
     if (context instanceof Response) return context;
     const { body: credentials, installationId, generated, browser } = context;
     const platform = credentials.platform_id;
 
-    // STEP 2: Require a fresh challenge before every password check.
     const email = credentials.identifier ?? credentials.email!;
     privateValues.push(email, credentials.password, installationId);
+    if (!generated) {
+      stage = "login_device_limit";
+      const deviceLimit = await checkRateLimit("login_device", installationId.toLowerCase());
+      if (deviceLimit) return deviceLimit;
+    }
+
+    // STEP 3: Require a fresh challenge before every password check.
     stage = "login_challenge";
     const failure = await verifyTurnstile(credentials.turnstile_token, "login");
     if (failure) return failure;
@@ -41,7 +56,7 @@ export async function POST(request: NextRequest): Promise<Response> {
     privateValues.push(tokens.accessToken, tokens.refreshToken);
     stage = "response_creation";
 
-    // STEP 3: Only native apps receive tokens in the response body.
+    // STEP 4: Only native apps receive tokens in the response body.
     const headers = { "Cache-Control": "no-store" };
     if (!browser) {
       return NextResponse.json({
@@ -68,7 +83,7 @@ export async function POST(request: NextRequest): Promise<Response> {
     });
     return response;
   } catch (error) {
-    // STEP 4: Never log credentials, tokens, or database parameters.
+    // STEP 5: Never log credentials, tokens, or database parameters.
     logServerError("Login unavailable", error, stage, privateValues);
     return errorResponse(ERRORS.SYSTEM_LOGIN_UNAVAILABLE, { hideDetails: true });
   }

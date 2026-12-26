@@ -1,5 +1,6 @@
 // Public numeric codes are stable across message and HTTP status changes.
 export const ERRORS = {
+  LOGIN_RATE_LIMITED: { code: 1014, status: 429, message: "Too many login requests", hideDetails: false },
   TURNSTILE_REQUIRED: { code: 1011, status: 403, message: "Verification required", hideDetails: false },
   TURNSTILE_INVALID: { code: 1012, status: 403, message: "Verification failed", hideDetails: false },
   TURNSTILE_UNAVAILABLE: { code: 1013, status: 503, message: "Verification unavailable", hideDetails: false },

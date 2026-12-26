@@ -23,6 +23,8 @@ export const en = {
   invalidEmail: 'Enter a valid email address.',
   passwordRequired: 'Enter your password.',
   signInFailed: 'Couldn’t sign in.',
+  loginRateLimited: 'Too many sign-in requests. Try again later.',
+  loginRetryIn: 'Too many sign-in requests. Try again in {count}s.',
   signIn: 'Sign in',
   signInPrompt: 'Enter your email and password',
   password: 'Password',

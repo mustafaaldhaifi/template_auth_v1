@@ -8,6 +8,7 @@ const messages: Record<number, TranslationKey> = {
   1011: 'securityCheckRequired',
   1012: 'securityCheckFailed',
   1013: 'securityCheckUnavailable',
+  1014: 'loginRateLimited',
   1005: 'invalidCredentials',
   9002: 'signInUnavailable',
   9003: 'sessionsUnavailable',
@@ -33,7 +34,7 @@ export const origin = process.env.EXPO_PUBLIC_API_URL?.trim().replace(/\/+$/, ''
 export const web = Platform.OS === 'web';
 
 export class ApiError extends Error {
-  constructor(readonly code: number) {
+  constructor(readonly code: number, readonly retryAfter?: number) {
     super(messages[code] || 'requestRetry');
   }
 }
@@ -96,7 +97,10 @@ export async function request(
 
   // STEP 3: Login, registration and recovery can establish a new installation.
   if (response.status === 404) throw new Error('authEndpointMissing');
-  if (!response.ok) throw new ApiError(data?.code);
+  if (!response.ok) {
+    const wait = Number(response.headers.get('Retry-After') ?? data?.retry_after);
+    throw new ApiError(data?.code, Number.isSafeInteger(wait) && wait > 0 ? wait : undefined);
+  }
   if (!web && establishesDevice && installation !== data?.installation_id) {
     if (!uuid.test(data?.installation_id)) throw new Error('invalidDeviceId');
     await SecureStore.setItemAsync(key, data.installation_id).catch(() => {

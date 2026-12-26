@@ -25,6 +25,8 @@ export const ar = {
   invalidEmail: 'أدخل بريدًا إلكترونيًا صحيحًا.',
   passwordRequired: 'أدخل كلمة المرور.',
   signInFailed: 'تعذّر تسجيل الدخول.',
+  loginRateLimited: 'طلبات تسجيل الدخول كثيرة. حاول لاحقًا.',
+  loginRetryIn: 'طلبات تسجيل الدخول كثيرة. حاول مجددًا بعد {count} ثانية.',
   signIn: 'تسجيل الدخول',
   signInPrompt: 'أدخل بريدك الإلكتروني وكلمة المرور',
   password: 'كلمة المرور',
