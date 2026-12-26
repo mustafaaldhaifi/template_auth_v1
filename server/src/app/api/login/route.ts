@@ -7,13 +7,13 @@ import { getUser } from "../../../../lib/db/neon/db";
 import { ERRORS } from "../../../../lib/auth/errors/codes";
 import { errorResponse } from "../../../../lib/auth/errors/requests";
 import { logServerError } from "../../../../lib/auth/errors/server-log";
-import { checkRateLimit, loginIp } from "../../../../lib/security/rate-limiter";
+import { checkRateLimit, requestIp } from "../../../../lib/security/rate-limiter";
 
 /**
  * Start a new session with an email address and password.
  * 1. Limit requests by IP before reading the body.
  * 2. Validate the request and limit existing installations independently.
- * 3. Verify Turnstile and the password before issuing a session.
+ * 3. Verify Turnstile and enforce the email failure limit before issuing a session.
  * 4. Set HttpOnly cookies for browsers or return credentials to native apps.
  * 5. Log sanitized diagnostics and return a hidden error when a dependency fails.
  */
@@ -22,9 +22,9 @@ export async function POST(request: NextRequest): Promise<Response> {
   const privateValues: string[] = [];
   try {
     // STEP 1: Count all login requests, including malformed submissions.
-    const ip = loginIp(request.headers);
+    const ip = requestIp(request.headers);
     privateValues.push(ip);
-    const ipLimit = await checkRateLimit("login_ip", ip);
+    const ipLimit = await checkRateLimit("login", { ip });
     if (ipLimit) return ipLimit;
 
     // STEP 2: A newly generated ID is not retained by the client until login succeeds.
@@ -38,16 +38,17 @@ export async function POST(request: NextRequest): Promise<Response> {
     privateValues.push(email, credentials.password, installationId);
     if (!generated) {
       stage = "login_device_limit";
-      const deviceLimit = await checkRateLimit("login_device", installationId.toLowerCase());
+      const deviceLimit = await checkRateLimit("login", { device: installationId });
       if (deviceLimit) return deviceLimit;
     }
 
-    // STEP 3: Require a fresh challenge before every password check.
+    // STEP 3: A rejected challenge must not consume an email attempt.
     stage = "login_challenge";
     const failure = await verifyTurnstile(credentials.turnstile_token, "login");
     if (failure) return failure;
     stage = "credentials_verification";
-    const user = await getUser(email, credentials.password);
+    const user = await checkRateLimit("login", { value: email }, () => getUser(email, credentials.password));
+    if (user instanceof Response) return user;
     if (!user) return errorResponse(ERRORS.AUTH_INVALID_CREDENTIALS);
     privateValues.push(user.id);
     stage = "session_creation";

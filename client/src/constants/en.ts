@@ -25,6 +25,7 @@ export const en = {
   signInFailed: 'Couldn’t sign in.',
   loginRateLimited: 'Too many sign-in requests. Try again later.',
   loginRetryIn: 'Too many sign-in requests. Try again in {count}s.',
+  loginEmailRetryIn: 'Too many failed attempts for this email. Try again in {count}s.',
   signIn: 'Sign in',
   signInPrompt: 'Enter your email and password',
   password: 'Password',

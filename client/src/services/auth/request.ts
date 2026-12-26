@@ -9,6 +9,7 @@ const messages: Record<number, TranslationKey> = {
   1012: 'securityCheckFailed',
   1013: 'securityCheckUnavailable',
   1014: 'loginRateLimited',
+  1015: 'loginRateLimited',
   1005: 'invalidCredentials',
   9002: 'signInUnavailable',
   9003: 'sessionsUnavailable',

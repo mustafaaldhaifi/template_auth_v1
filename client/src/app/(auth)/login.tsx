@@ -19,7 +19,7 @@ import { useTurnstile } from '@/hooks/use-turnstile';
 /**
  * Present email sign-in using the registration screen's layout.
  * 1. Keep credentials and validation feedback in this screen.
- * 2. Pause sign-in until the server's retry deadline.
+ * 2. Respect the retry deadline for the affected email or all sign-ins.
  * 3. Offer sign-in, recovery and registration.
  */
 export default function LoginScreen() {
@@ -37,6 +37,7 @@ export default function LoginScreen() {
 
   // STEP 2: Use elapsed time so backgrounding the app does not extend the wait.
   const [retryAt, setRetryAt] = useState(0);
+  const [limitedEmail, setLimitedEmail] = useState('');
   const [remaining, setRemaining] = useState(0);
   useEffect(() => {
     if (!retryAt) return;
@@ -47,8 +48,9 @@ export default function LoginScreen() {
     }, 1000);
     return () => clearInterval(timer);
   }, [retryAt]);
-  const verification = useTurnstile(loading || remaining > 0 ? null : 'login');
-  const disabled = loading || remaining > 0 || !verification.ready;
+  const waiting = remaining > 0 && (!limitedEmail || limitedEmail === email.trim().toLowerCase());
+  const verification = useTurnstile(loading || waiting ? null : 'login');
+  const disabled = loading || waiting || !verification.ready;
 
   /**
    * Start one login request at a time.
@@ -75,7 +77,8 @@ export default function LoginScreen() {
       signedIn();
     } catch (cause) {
       // STEP 3: Show a countdown only when the server supplies a retry delay.
-      if (cause instanceof ApiError && cause.code === 1014 && cause.retryAfter) {
+      if (cause instanceof ApiError && (cause.code === 1014 || cause.code === 1015) && cause.retryAfter) {
+        setLimitedEmail(cause.code === 1015 ? email.trim().toLowerCase() : '');
         setRemaining(cause.retryAfter);
         setRetryAt(Date.now() + cause.retryAfter * 1000);
       } else {
@@ -132,8 +135,10 @@ export default function LoginScreen() {
               style={[styles.resendLink, { color: colors.accent, alignSelf: rtl ? 'flex-end' : 'flex-start' }]}>
               {t('forgotPassword')}
             </Link>
-            {remaining > 0 ? (
-              <Text style={[styles.subtitle, { color: colors.error }]}>{t('loginRetryIn', remaining)}</Text>
+            {waiting ? (
+              <Text style={[styles.subtitle, { color: colors.error }]}>
+                {t(limitedEmail ? 'loginEmailRetryIn' : 'loginRetryIn', remaining)}
+              </Text>
             ) : verification.inline}
             {!!error && <Text accessibilityRole="alert" style={[styles.error, { color: colors.error }]}>{t(error)}</Text>}
             <Pressable accessibilityRole="button" accessibilityLabel={t('signIn')} disabled={disabled}
