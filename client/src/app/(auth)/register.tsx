@@ -152,7 +152,7 @@ function SignupForm({ loading, run, reset, verification }: Registration) {
             keyboardType={email ? 'email-address' : 'default'}
             secureTextEntry={secret && !visible[key]}
             selectionColor={colors.accent}
-            style={[styles.input, { color: colors.ink }]}
+            style={[styles.input, (email || secret) && styles.ltrInput, { color: colors.ink }]}
             onFocus={() => setFocused(key)}
             onBlur={() => {
               setFocused(undefined);

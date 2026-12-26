@@ -82,10 +82,10 @@ export default function LoginScreen() {
             <View style={styles.field}>
               <Text style={[styles.label, { color: colors.ink }]}>{t('البريد الإلكتروني')}</Text>
               <View style={[styles.control, { borderColor: colors.border }]}>
-                <TextInput accessibilityLabel={t('البريد الإلكتروني')} placeholder="name@example.com"
+                <TextInput accessibilityLabel={t('البريد الإلكتروني')} 
                   autoComplete="email" keyboardType="email-address" autoCorrect={false} autoCapitalize="none"
                   editable={!loading} value={email} maxLength={254} placeholderTextColor={colors.muted}
-                  style={[styles.input, { color: colors.ink }]}
+                  style={[styles.input, styles.ltrInput, { color: colors.ink }]}
                   onChangeText={text => { setEmail(text); setError(''); }} />
               </View>
             </View>
@@ -100,11 +100,11 @@ export default function LoginScreen() {
                     : { ios: 'eye', android: 'visibility', web: 'visibility' }}
                     size={21} tintColor={colors.muted} />
                 </Pressable>
-                <TextInput accessibilityLabel={t('كلمة المرور')} placeholder={t('أدخل كلمة المرور')}
+                <TextInput accessibilityLabel={t('كلمة المرور')} 
                   autoComplete="current-password" autoCorrect={false} autoCapitalize="none"
                   editable={!loading} value={password} maxLength={128} placeholderTextColor={colors.muted}
                   secureTextEntry={!visible} returnKeyType="go" onSubmitEditing={submit}
-                  style={[styles.input, { color: colors.ink }]}
+                  style={[styles.input, styles.ltrInput, { color: colors.ink }]}
                   onChangeText={text => { setPassword(text); setError(''); }} />
               </View>
             </View>

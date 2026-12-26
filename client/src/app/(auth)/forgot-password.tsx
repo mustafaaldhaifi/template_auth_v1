@@ -31,7 +31,7 @@ function PasswordField({ form, confirm = false }: { form: Recovery; confirm?: bo
         <TextInput accessibilityLabel={label} autoComplete="new-password" autoCorrect={false}
           autoCapitalize="none" secureTextEntry={!visible} maxLength={128} editable={!form.busy}
           placeholder={confirm ? t('أعد كتابة كلمة المرور') : t('٨ أحرف على الأقل')} placeholderTextColor={colors.muted}
-          style={[styles.input, { color: colors.ink }]} value={confirm ? form.confirmation : form.password}
+          style={[styles.input, styles.ltrInput, { color: colors.ink }]} value={confirm ? form.confirmation : form.password}
           onChangeText={text => {
             if (confirm) form.setConfirmation(text);
             else form.setPassword(text);
@@ -67,10 +67,10 @@ function RecoveryForm({ form }: { form: Recovery }) {
         <View style={styles.field}>
           <Text style={[styles.label, { color: colors.ink }]}>{t('البريد الإلكتروني')}</Text>
           <View style={[styles.control, { borderColor: colors.border }]}>
-            <TextInput accessibilityLabel={t('البريد الإلكتروني')} placeholder="name@example.com"
+            <TextInput accessibilityLabel={t('البريد الإلكتروني')}
               autoComplete="email" keyboardType="email-address" autoCorrect={false} autoCapitalize="none"
               editable={!busy} value={form.email} maxLength={254} placeholderTextColor={colors.muted}
-              style={[styles.input, { color: colors.ink }]} returnKeyType="send"
+              style={[styles.input, styles.ltrInput, { color: colors.ink }]} returnKeyType="send"
               onSubmitEditing={() => void form.run('send')}
               onChangeText={text => { form.setEmail(text); form.clearError(); }} />
           </View>

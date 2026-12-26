@@ -38,6 +38,7 @@ function createStyles(rtl: boolean) {
     label: { fontSize: 15, fontWeight: '600', textAlign: align },
     control: { flexDirection: rtl ? 'row' : 'row-reverse', alignItems: 'center', minHeight: 52, borderWidth: 1, borderRadius: 13 },
     input: { flex: 1, minWidth: 0, textAlign: align, fontSize: 16, paddingHorizontal: 13, paddingVertical: 12, outlineWidth: 0 },
+    ltrInput: { writingDirection: 'ltr', textAlign: 'left' },
     toggle: { width: 46, minHeight: 48, alignItems: 'center', justifyContent: 'center' },
     error: { textAlign: align, fontSize: 13 },
     button: {
