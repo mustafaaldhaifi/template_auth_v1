@@ -8,20 +8,21 @@ import {
 import { SafeAreaView } from 'react-native-safe-area-context';
 
 import { useAppearance } from '@/hooks/use-appearance';
-import { styles } from '@/components/auth/registration-styles';
+import { useLanguage } from '@/hooks/use-language';
 import { useRecovery } from '@/hooks/use-recovery';
 
 type Recovery = ReturnType<typeof useRecovery>;
 
 function PasswordField({ form, confirm = false }: { form: Recovery; confirm?: boolean }) {
   const { colors } = useAppearance();
+  const { styles, t } = useLanguage();
   const [visible, setVisible] = useState(false);
-  const label = confirm ? 'تأكيد كلمة المرور' : 'كلمة المرور الجديدة';
+  const label = confirm ? t('تأكيد كلمة المرور') : t('كلمة المرور الجديدة');
   return (
     <View style={styles.field}>
       <Text style={[styles.label, { color: colors.ink }]}>{label}</Text>
       <View style={[styles.control, { borderColor: colors.border }]}>
-        <Pressable accessibilityRole="button" accessibilityLabel={(visible ? 'إخفاء ' : 'إظهار ') + label}
+        <Pressable accessibilityRole="button" accessibilityLabel={t(visible ? 'إخفاء' : 'إظهار') + ' ' + label}
           style={styles.toggle} onPress={() => setVisible(!visible)}>
           <SymbolView size={21} tintColor={colors.muted} name={visible
             ? { ios: 'eye.slash', android: 'visibility_off', web: 'visibility_off' }
@@ -29,7 +30,7 @@ function PasswordField({ form, confirm = false }: { form: Recovery; confirm?: bo
         </Pressable>
         <TextInput accessibilityLabel={label} autoComplete="new-password" autoCorrect={false}
           autoCapitalize="none" secureTextEntry={!visible} maxLength={128} editable={!form.busy}
-          placeholder={confirm ? 'أعد كتابة كلمة المرور' : '٨ أحرف على الأقل'} placeholderTextColor={colors.muted}
+          placeholder={confirm ? t('أعد كتابة كلمة المرور') : t('٨ أحرف على الأقل')} placeholderTextColor={colors.muted}
           style={[styles.input, { color: colors.ink }]} value={confirm ? form.confirmation : form.password}
           onChangeText={text => {
             if (confirm) form.setConfirmation(text);
@@ -43,9 +44,10 @@ function PasswordField({ form, confirm = false }: { form: Recovery; confirm?: bo
 
 function RecoveryForm({ form }: { form: Recovery }) {
   const { colors } = useAppearance();
+  const { styles, t } = useLanguage();
   const { attempt, expired, remaining, busy } = form;
   const disabled = attempt ? !!busy : !form.canSend;
-  const sendLabel = remaining ? `إعادة الإرسال بعد ${remaining} ثانية` : 'إعادة إرسال الرمز';
+  const sendLabel = remaining ? t('إعادة الإرسال بعد {count} ثانية', remaining) : t('إعادة إرسال الرمز');
   return (
     <>
       <View style={styles.header}>
@@ -53,19 +55,19 @@ function RecoveryForm({ form }: { form: Recovery }) {
           <SymbolView name={{ ios: 'lock', android: 'lock', web: 'lock' }} size={32} tintColor={colors.accent} />
         </View>
         <Text accessibilityRole="header" style={[styles.title, { color: colors.ink }]}>
-          {attempt ? 'تعيين كلمة مرور جديدة' : 'استعادة كلمة المرور'}
+          {attempt ? t('تعيين كلمة مرور جديدة') : t('استعادة كلمة المرور')}
         </Text>
         <Text style={[styles.subtitle, { color: colors.muted }]}>
-          {!attempt ? 'أدخل بريدك الإلكتروني لطلب رمز الاستعادة.' : expired
-            ? 'انتهت صلاحية الرمز. اطلب رمزًا جديدًا.' : 'إذا كان البريد مسجّلًا، سيصلك رمز من ٦ أرقام صالح لمدة ٥ دقائق.'}
+          {!attempt ? t('أدخل بريدك الإلكتروني لطلب رمز الاستعادة.') : expired
+            ? t('انتهت صلاحية الرمز. اطلب رمزًا جديدًا.') : t('إذا كان البريد مسجّلًا، سيصلك رمز من ٦ أرقام صالح لمدة ٥ دقائق.')}
         </Text>
         {attempt && <Text selectable style={[styles.label, { color: colors.accent }]}>{attempt.identifier}</Text>}
       </View>
       {!attempt ? (
         <View style={styles.field}>
-          <Text style={[styles.label, { color: colors.ink }]}>البريد الإلكتروني</Text>
+          <Text style={[styles.label, { color: colors.ink }]}>{t('البريد الإلكتروني')}</Text>
           <View style={[styles.control, { borderColor: colors.border }]}>
-            <TextInput accessibilityLabel="البريد الإلكتروني" placeholder="name@example.com"
+            <TextInput accessibilityLabel={t('البريد الإلكتروني')} placeholder="name@example.com"
               autoComplete="email" keyboardType="email-address" autoCorrect={false} autoCapitalize="none"
               editable={!busy} value={form.email} maxLength={254} placeholderTextColor={colors.muted}
               style={[styles.input, { color: colors.ink }]} returnKeyType="send"
@@ -75,7 +77,7 @@ function RecoveryForm({ form }: { form: Recovery }) {
         </View>
       ) : !expired && (
         <>
-          <TextInput accessibilityLabel="رمز الاستعادة" autoComplete="one-time-code" keyboardType="number-pad"
+          <TextInput accessibilityLabel={t('رمز الاستعادة')} autoComplete="one-time-code" keyboardType="number-pad"
             editable={!busy} value={form.code} placeholder="000000" placeholderTextColor={colors.muted}
             style={[styles.code, { color: colors.ink, borderColor: colors.border }]}
             onChangeText={text => {
@@ -88,15 +90,15 @@ function RecoveryForm({ form }: { form: Recovery }) {
         </>
       )}
       {!attempt && form.inline}
-      {!!form.error && <Text accessibilityRole="alert" style={[styles.error, { color: colors.error }]}>{form.error}</Text>}
-      {!!form.notice && <Text accessibilityLiveRegion="polite" style={[styles.subtitle, { color: colors.accent }]}>{form.notice}</Text>}
+      {!!form.error && <Text accessibilityRole="alert" style={[styles.error, { color: colors.error }]}>{t(form.error)}</Text>}
+      {!!form.notice && <Text accessibilityLiveRegion="polite" style={[styles.subtitle, { color: colors.accent }]}>{t(form.notice)}</Text>}
       {!expired && (
         <Pressable accessibilityRole="button" disabled={disabled}
           onPress={() => { Keyboard.dismiss(); void form.run(attempt ? 'reset' : 'send'); }}
           style={({ pressed }) => [styles.button, { marginTop: 0, backgroundColor: colors.accent, opacity: disabled ? 0.55 : pressed ? 0.8 : 1 }]}>
           {busy === (attempt ? 'reset' : 'send') ? <ActivityIndicator color={colors.surface} /> : (
             <Text style={[styles.buttonText, { color: colors.surface }]}>
-              {attempt ? 'حفظ كلمة المرور' : remaining ? sendLabel : 'إرسال رمز الاستعادة'}
+              {attempt ? t('حفظ كلمة المرور') : remaining ? sendLabel : t('إرسال رمز الاستعادة')}
             </Text>
           )}
         </Pressable>
@@ -105,16 +107,16 @@ function RecoveryForm({ form }: { form: Recovery }) {
         <>
           {form.inline}
           <View style={styles.resendRow}>
-            {!expired && <Text style={[styles.subtitle, { color: colors.muted }]}>لم يصلك الرمز؟</Text>}
+            {!expired && <Text style={[styles.subtitle, { color: colors.muted }]}>{t('لم يصلك الرمز؟')}</Text>}
             <Pressable accessibilityRole="button" disabled={!form.canSend} hitSlop={6}
               onPress={() => { Keyboard.dismiss(); void form.run('send'); }}>
               <Text style={[styles.resendLink, { color: form.canSend ? colors.accent : colors.muted }]}>
-                {busy === 'send' ? 'جارٍ الإرسال…' : sendLabel}
+                {busy === 'send' ? t('جارٍ الإرسال…') : sendLabel}
               </Text>
             </Pressable>
           </View>
           <Pressable accessibilityRole="button" disabled={!!busy} onPress={() => void form.run('change')}>
-            <Text style={[styles.subtitle, { color: colors.accent }]}>تغيير البريد الإلكتروني</Text>
+            <Text style={[styles.subtitle, { color: colors.accent }]}>{t('تغيير البريد الإلكتروني')}</Text>
           </Pressable>
         </>
       )}
@@ -124,6 +126,7 @@ function RecoveryForm({ form }: { form: Recovery }) {
 
 export default function ForgotPasswordScreen() {
   const { colors } = useAppearance();
+  const { styles, t } = useLanguage();
   const { width } = useWindowDimensions();
   const form = useRecovery();
   return (
@@ -135,12 +138,12 @@ export default function ForgotPasswordScreen() {
               <View style={styles.header}>
                 <SymbolView name={{ ios: 'checkmark.circle', android: 'check_circle', web: 'check_circle' }}
                   size={52} tintColor={colors.accent} />
-                <Text accessibilityLiveRegion="polite" style={[styles.title, { color: colors.ink }]}>تم تغيير كلمة المرور</Text>
-                {!!form.error && <Text style={[styles.error, { color: colors.error }]}>{form.error}</Text>}
+                <Text accessibilityLiveRegion="polite" style={[styles.title, { color: colors.ink }]}>{t('تم تغيير كلمة المرور')}</Text>
+                {!!form.error && <Text style={[styles.error, { color: colors.error }]}>{t(form.error)}</Text>}
               </View>
             ) : <RecoveryForm form={form} />}
             <Pressable accessibilityRole="link" disabled={!!form.busy} onPress={() => router.dismissTo('/login')}>
-              <Text style={[styles.subtitle, { color: colors.accent }]}>العودة إلى تسجيل الدخول</Text>
+              <Text style={[styles.subtitle, { color: colors.accent }]}>{t('العودة إلى تسجيل الدخول')}</Text>
             </Pressable>
           </View>
         </ScrollView>

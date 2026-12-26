@@ -5,7 +5,7 @@ import {
 import { SafeAreaView } from 'react-native-safe-area-context';
 
 import { useAppearance } from '@/hooks/use-appearance';
-import { styles } from '@/components/auth/registration-styles';
+import { useLanguage } from '@/hooks/use-language';
 import { SettingsHeader } from '@/components/settings-header';
 import { useAuth } from '@/hooks/use-auth';
 import { logout } from '@/services/auth/logout';
@@ -13,6 +13,7 @@ import { useAccountProfile } from '@/hooks/use-account-profile';
 
 export default function ProfileScreen() {
   const { colors } = useAppearance();
+  const { styles, t } = useLanguage();
   const { signedOut } = useAuth();
   const { profile, error, setError, retry } = useAccountProfile();
   const [leaving, setLeaving] = useState(false);
@@ -44,7 +45,7 @@ export default function ProfileScreen() {
 
   return (
     <SafeAreaView style={[styles.page, { backgroundColor: colors.canvas }]}>
-      <SettingsHeader title="الملف الشخصي" />
+      <SettingsHeader title={t('الملف الشخصي')} />
       <ScrollView style={styles.page} contentContainerStyle={styles.scroll}>
         <View style={[styles.card, local.card, { backgroundColor: colors.surface }]}>
           {profile ? (
@@ -56,19 +57,19 @@ export default function ProfileScreen() {
               </View>
               <Text style={[local.name, { color: colors.ink }]}>{profile.first_name} {profile.last_name}</Text>
               <Text selectable style={[local.email, { color: colors.muted }]}>
-                {profile.email || 'لا يوجد بريد إلكتروني'}
+                {profile.email || t('لا يوجد بريد إلكتروني')}
               </Text>
             </View>
-          ) : !error && <ActivityIndicator accessibilityLabel="جارٍ تحميل الملف الشخصي" color={colors.accent} />}
+          ) : !error && <ActivityIndicator accessibilityLabel={t('جارٍ تحميل الملف الشخصي')} color={colors.accent} />}
           {!!error && (
-            <Text accessibilityRole="alert" style={[styles.subtitle, { color: colors.error }]}>{error}</Text>
+            <Text accessibilityRole="alert" style={[styles.subtitle, { color: colors.error }]}>{t(error)}</Text>
           )}
           {!!(profile || error) && (
             <Pressable accessibilityRole="button" disabled={leaving}
               onPress={profile ? handleLogout : retry}
               style={({ pressed }) => [styles.button, { backgroundColor: colors.accent, opacity: pressed ? 0.8 : 1 }]}>
               <Text style={[styles.buttonText, { color: colors.surface }]}>
-                {leaving ? 'جارٍ تسجيل الخروج…' : profile ? 'تسجيل الخروج' : 'إعادة المحاولة'}
+                {leaving ? t('جارٍ تسجيل الخروج…') : profile ? t('تسجيل الخروج') : t('إعادة المحاولة')}
               </Text>
             </Pressable>
           )}

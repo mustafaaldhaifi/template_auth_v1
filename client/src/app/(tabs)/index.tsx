@@ -4,11 +4,12 @@ import { ActivityIndicator, Pressable, ScrollView, Text, View } from 'react-nati
 import { SafeAreaView } from 'react-native-safe-area-context';
 
 import { useAppearance } from '@/hooks/use-appearance';
-import { styles } from '@/components/auth/registration-styles';
+import { useLanguage } from '@/hooks/use-language';
 import { useAccountProfile } from '@/hooks/use-account-profile';
 
 export default function HomeScreen() {
   const { colors } = useAppearance();
+  const { styles, t } = useLanguage();
   const { profile, error, retry } = useAccountProfile(true);
 
   return (
@@ -22,13 +23,13 @@ export default function HomeScreen() {
             </View>
             {profile ? (
               <Text accessibilityRole="header" style={[styles.title, { color: colors.ink }]}>
-                أهلًا، {profile.first_name}
+                {t('أهلًا،')} {profile.first_name}
               </Text>
             ) : error ? (
-              <Text accessibilityRole="alert" style={[styles.subtitle, { color: colors.error }]}>{error}</Text>
-            ) : <ActivityIndicator color={colors.accent} accessibilityLabel="جارٍ التحميل" />}
+              <Text accessibilityRole="alert" style={[styles.subtitle, { color: colors.error }]}>{t(error)}</Text>
+            ) : <ActivityIndicator color={colors.accent} accessibilityLabel={t('جارٍ التحميل')} />}
             {profile && <Text style={[styles.subtitle, { color: colors.muted }]}>
-              يمكنك إدارة ملفك الشخصي وجلساتك من الإعدادات.
+              {t('يمكنك إدارة ملفك الشخصي وجلساتك من الإعدادات.')}
             </Text>}
           </View>
           {!!(profile || error) && (
@@ -36,7 +37,7 @@ export default function HomeScreen() {
               onPress={error ? retry : () => router.navigate('/settings')}
               style={({ pressed }) => [styles.button, { backgroundColor: colors.accent, opacity: pressed ? 0.8 : 1 }]}>
               <Text style={[styles.buttonText, { color: colors.surface }]}>
-                {error ? 'إعادة المحاولة' : 'فتح الإعدادات'}
+                {error ? t('إعادة المحاولة') : t('فتح الإعدادات')}
               </Text>
             </Pressable>
           )}

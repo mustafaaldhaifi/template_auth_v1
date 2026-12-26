@@ -7,7 +7,7 @@ import {
 import { SafeAreaView } from 'react-native-safe-area-context';
 
 import { useAppearance } from '@/hooks/use-appearance';
-import { styles } from '@/components/auth/registration-styles';
+import { useLanguage } from '@/hooks/use-language';
 import { SettingsHeader } from '@/components/settings-header';
 import { useAuth } from '@/hooks/use-auth';
 import { SessionEnded } from '@/services/auth/session';
@@ -15,8 +15,7 @@ import { manageSessions, type AccountSession, type SessionAction } from '@/servi
 
 const platforms = { 1: 'Android', 2: 'iOS', 3: 'متصفح الويب' };
 
-function deviceLabel(row: AccountSession) {
-  const platform = platforms[row.platform_id];
+function deviceLabel(row: AccountSession, platform: string) {
   const name = row.device_name?.trim();
   return name && name !== 'Web' && name !== platform ? platform + ' · ' + name : platform;
 }
@@ -30,6 +29,7 @@ function deviceLabel(row: AccountSession) {
 export default function SessionsScreen() {
   const { signedOut } = useAuth();
   const { colors } = useAppearance();
+  const { styles, t, language } = useLanguage();
   const [rows, setRows] = useState<AccountSession[]>([]);
   const [confirm, setConfirm] = useState<string | null>(null);
   const [busy, setBusy] = useState(true);
@@ -82,7 +82,7 @@ export default function SessionsScreen() {
   // STEP 2: Keep the confirmation in context on both web and native.
   function revokeControl(target: string) {
     const all = target === 'others';
-    const label = all ? 'إنهاء جميع الجلسات الأخرى' : 'إنهاء الجلسة';
+    const label = all ? t('إنهاء جميع الجلسات الأخرى') : t('إنهاء الجلسة');
     if (confirm !== target) {
       return (
         <Pressable accessibilityRole="button" disabled={busy} onPress={() => setConfirm(target)}
@@ -94,16 +94,16 @@ export default function SessionsScreen() {
     return (
       <View style={local.prompt}>
         <Text style={[styles.subtitle, { color: colors.ink }]}>
-          {all ? 'تسجيل الخروج من كل الأجهزة الأخرى؟' : 'تسجيل الخروج من هذا الجهاز؟'}
+          {all ? t('تسجيل الخروج من كل الأجهزة الأخرى؟') : t('تسجيل الخروج من هذا الجهاز؟')}
         </Text>
         <View style={styles.names}>
           <Pressable accessibilityRole="button" style={[local.choice, { backgroundColor: colors.error }]}
             onPress={() => run(all ? { action: 'revoke_others' } : { action: 'revoke', session_id: target })}>
-            <Text style={[local.bold, { color: colors.surface }]}>تأكيد الإنهاء</Text>
+            <Text style={[local.bold, { color: colors.surface }]}>{t('تأكيد الإنهاء')}</Text>
           </Pressable>
           <Pressable accessibilityRole="button" style={[local.choice, { backgroundColor: colors.soft }]}
             onPress={() => setConfirm(null)}>
-            <Text style={[local.bold, { color: colors.accent }]}>إلغاء</Text>
+            <Text style={[local.bold, { color: colors.accent }]}>{t('إلغاء')}</Text>
           </Pressable>
         </View>
       </View>
@@ -113,35 +113,35 @@ export default function SessionsScreen() {
   // STEP 3: Only other devices expose revocation controls.
   return (
     <SafeAreaView style={[styles.page, { backgroundColor: colors.canvas }]}>
-      <SettingsHeader title="إدارة الجلسات" />
+      <SettingsHeader title={t('إدارة الجلسات')} />
       <ScrollView style={styles.page} contentContainerStyle={styles.scroll}>
         <View style={[styles.card, local.card, { backgroundColor: colors.surface }]}>
-          {busy && <ActivityIndicator accessibilityLabel="جارٍ تحديث الجلسات" color={colors.accent} />}
+          {busy && <ActivityIndicator accessibilityLabel={t('جارٍ تحديث الجلسات')} color={colors.accent} />}
           {!!error && (
             <View>
-              <Text accessibilityRole="alert" style={[styles.subtitle, { color: colors.error }]}>{error}</Text>
+              <Text accessibilityRole="alert" style={[styles.subtitle, { color: colors.error }]}>{t(error)}</Text>
               <Pressable accessibilityRole="button" style={local.action} onPress={() => run({ action: 'list' })}>
-                <Text style={[local.bold, { color: colors.accent }]}>إعادة تحميل الجلسات</Text>
+                <Text style={[local.bold, { color: colors.accent }]}>{t('إعادة تحميل الجلسات')}</Text>
               </Pressable>
             </View>
           )}
-          {!!notice && <Text accessibilityLiveRegion="polite" style={[styles.subtitle, { color: colors.accent }]}>{notice}</Text>}
+          {!!notice && <Text accessibilityLiveRegion="polite" style={[styles.subtitle, { color: colors.accent }]}>{t(notice)}</Text>}
           {rows.map(row => (
             <View key={row.id} style={[local.device, { borderColor: row.is_current ? colors.accent : colors.border }]}>
-              <View style={local.row}>
+              <View style={[local.row, styles.row]}>
                 <View style={[local.icon, { backgroundColor: colors.soft }]}>
                   <SymbolView size={24} tintColor={colors.accent} name={row.platform_id === 3
                     ? { ios: 'globe', android: 'language', web: 'language' }
                     : { ios: 'iphone', android: 'smartphone', web: 'smartphone' }} />
                 </View>
                 <View style={local.info}>
-                  {row.is_current && <Text style={[styles.label, { color: colors.accent }]}>الجلسة الحالية</Text>}
-                  <Text style={[styles.label, { color: colors.ink }]}>{deviceLabel(row)}</Text>
-                  {!!row.os_version && <Text style={[local.detail, { color: colors.muted }]}>{row.os_version}</Text>}
+                  {row.is_current && <Text style={[styles.label, { color: colors.accent }]}>{t('الجلسة الحالية')}</Text>}
+                  <Text style={[styles.label, { color: colors.ink }]}>{deviceLabel(row, t(platforms[row.platform_id]))}</Text>
+                  {!!row.os_version && <Text style={[local.detail, styles.align, { color: colors.muted }]}>{row.os_version}</Text>}
                 </View>
               </View>
-              <Text style={[local.detail, { color: colors.muted }]}>
-                تسجيل الدخول في {new Date(row.created_at).toLocaleString('ar', {
+              <Text style={[local.detail, styles.align, { color: colors.muted }]}>
+                {t('تسجيل الدخول في')} {new Date(row.created_at).toLocaleString(language, {
                   day: 'numeric', month: 'short', year: 'numeric', hour: 'numeric', minute: '2-digit',
                 })}
               </Text>
@@ -149,7 +149,7 @@ export default function SessionsScreen() {
             </View>
           ))}
           {rows.length > 1 && revokeControl('others')}
-          {rows.length === 1 && <Text style={[styles.subtitle, { color: colors.muted }]}>لا توجد جلسات أخرى نشطة.</Text>}
+          {rows.length === 1 && <Text style={[styles.subtitle, { color: colors.muted }]}>{t('لا توجد جلسات أخرى نشطة.')}</Text>}
         </View>
       </ScrollView>
     </SafeAreaView>
@@ -159,10 +159,10 @@ export default function SessionsScreen() {
 const local = StyleSheet.create({
   card: { padding: 20, gap: 16 },
   device: { borderWidth: 1, borderRadius: 18, padding: 14, gap: 10 },
-  row: { flexDirection: 'row-reverse', alignItems: 'center', gap: 12 },
+  row: { alignItems: 'center', gap: 12 },
   icon: { width: 46, height: 46, borderRadius: 14, alignItems: 'center', justifyContent: 'center' },
   info: { flex: 1, gap: 4 },
-  detail: { fontSize: 14, lineHeight: 21, textAlign: 'right' },
+  detail: { fontSize: 14, lineHeight: 21 },
   action: { borderRadius: 12, minHeight: 46, alignItems: 'center', justifyContent: 'center' },
   bold: { fontSize: 15, fontWeight: '700', textAlign: 'center' },
   prompt: { gap: 10 },

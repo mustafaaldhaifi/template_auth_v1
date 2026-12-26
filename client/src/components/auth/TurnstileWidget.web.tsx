@@ -47,7 +47,7 @@ function loadScript() {
  * 1. Attach the widget after the script loads.
  * 2. Remove it and ignore late callbacks on cleanup.
  */
-export function TurnstileWidget({ sitekey, action, theme, finish }: WidgetProps) {
+export function TurnstileWidget({ sitekey, action, theme, language, finish }: WidgetProps) {
   const container = useRef<HTMLDivElement>(null);
   useEffect(() => {
     // STEP 1: A challenge may be cancelled while the script is loading.
@@ -57,7 +57,7 @@ export function TurnstileWidget({ sitekey, action, theme, finish }: WidgetProps)
     loadScript().then(api => {
       if (!active || !container.current) return;
       const id = api.render(container.current, {
-        sitekey, action, theme, language: 'ar', size: 'flexible', retry: 'never',
+        sitekey, action, theme, language, size: 'flexible', retry: 'never',
         callback: (token: string) => { if (active) finish(token); },
         'error-callback': fail, 'expired-callback': fail, 'timeout-callback': fail,
       });
@@ -65,6 +65,6 @@ export function TurnstileWidget({ sitekey, action, theme, finish }: WidgetProps)
     }).catch(fail);
     // STEP 2: Release Cloudflare's iframe when the form changes or loses focus.
     return () => { active = false; remove?.(); };
-  }, [sitekey, action, theme, finish]);
+  }, [sitekey, action, theme, language, finish]);
   return <div ref={container} style={{ width: '100%', height: 65 }} />;
 }

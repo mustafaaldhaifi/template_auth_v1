@@ -8,7 +8,7 @@ import {
 import { SafeAreaView } from 'react-native-safe-area-context';
 
 import { useAppearance } from '@/hooks/use-appearance';
-import { styles } from '@/components/auth/registration-styles';
+import { useLanguage } from '@/hooks/use-language';
 import { VerificationForm } from '@/components/auth/VerificationForm';
 import { useRegister } from '@/hooks/use-register';
 
@@ -52,6 +52,7 @@ export default function RegisterScreen() {
   const registration = useRegister();
   const { ready, attempt, complete, error } = registration;
   const { colors } = useAppearance();
+  const { styles, t } = useLanguage();
   const { width } = useWindowDimensions();
   const { setComplete } = registration;
   useEffect(() => {
@@ -69,7 +70,7 @@ export default function RegisterScreen() {
       <SymbolView name={{ ios: 'checkmark.circle', android: 'check_circle', web: 'check_circle' }}
         size={52} tintColor={colors.accent} />
       <Text accessibilityLiveRegion="polite" style={[styles.title, { color: colors.ink }]}>
-        تم إنشاء حسابك بنجاح
+        {t('تم إنشاء حسابك بنجاح')}
       </Text>
     </View>
   );
@@ -86,7 +87,7 @@ export default function RegisterScreen() {
           <View style={[styles.card, { backgroundColor: colors.surface, padding: width < 480 ? 20 : 34 }]}>
             {content}
             {!!error && (
-              <Text accessibilityRole="alert" style={[styles.subtitle, { color: colors.error }]}>{error}</Text>
+              <Text accessibilityRole="alert" style={[styles.subtitle, { color: colors.error }]}>{t(error)}</Text>
             )}
           </View>
         </ScrollView>
@@ -106,6 +107,7 @@ type Registration = ReturnType<typeof useRegister>;
 function SignupForm({ loading, run, reset, verification }: Registration) {
   // STEP 1: Keep all form state local to this screen.
   const { colors } = useAppearance();
+  const { styles, t, rtl } = useLanguage();
   const { width } = useWindowDimensions();
   const [values, setValues] = useState(initial);
   const [visited, setVisited] = useState<Partial<Record<Field, boolean>>>({});
@@ -121,12 +123,12 @@ function SignupForm({ loading, run, reset, verification }: Registration) {
     const borderColor = error ? colors.error : focused === key ? colors.accent : colors.border;
     return (
       <View style={styles.field}>
-        <Text style={[styles.label, { color: colors.ink }]}>{labels[key]}</Text>
+        <Text style={[styles.label, { color: colors.ink }]}>{t(labels[key])}</Text>
         <View style={[styles.control, { borderColor }]}>
           {secret && (
             <Pressable
               accessibilityRole="button"
-              accessibilityLabel={visible[key] ? 'إخفاء ' + labels[key] : 'إظهار ' + labels[key]}
+              accessibilityLabel={t(visible[key] ? 'إخفاء' : 'إظهار') + ' ' + t(labels[key])}
               onPress={() => setVisible(prev => ({ ...prev, [key]: !prev[key] }))}
               style={styles.toggle}>
               <SymbolView
@@ -139,9 +141,9 @@ function SignupForm({ loading, run, reset, verification }: Registration) {
           )}
           <TextInput
             editable={!loading}
-            accessibilityLabel={labels[key]}
+            accessibilityLabel={t(labels[key])}
             value={values[key]}
-            placeholder={hints[key]}
+            placeholder={t(hints[key])}
             placeholderTextColor={colors.muted}
             maxLength={secret ? 128 : email ? 254 : 80}
             autoCorrect={false}
@@ -163,7 +165,7 @@ function SignupForm({ loading, run, reset, verification }: Registration) {
           />
         </View>
         {error ? (
-          <Text accessibilityLiveRegion="polite" style={[styles.error, { color: colors.error }]}>{error}</Text>
+          <Text accessibilityLiveRegion="polite" style={[styles.error, { color: colors.error }]}>{t(error)}</Text>
         ) : null}
       </View>
     );
@@ -178,8 +180,8 @@ function SignupForm({ loading, run, reset, verification }: Registration) {
           <SymbolView name={{ ios: 'person.badge.plus', android: 'person_add', web: 'person_add' }}
             tintColor={colors.accent} size={32} />
         </View>
-        <Text accessibilityRole="header" style={[styles.title, { color: colors.ink }]}>إنشاء حساب</Text>
-        <Text style={[styles.subtitle, { color: colors.muted }]}>أدخل بياناتك لإنشاء حساب جديد</Text>
+        <Text accessibilityRole="header" style={[styles.title, { color: colors.ink }]}>{t('إنشاء حساب')}</Text>
+        <Text style={[styles.subtitle, { color: colors.muted }]}>{t('أدخل بياناتك لإنشاء حساب جديد')}</Text>
       </View>
       <View style={width >= 360 ? styles.names : styles.stacked}>
         {renderField('first')}
@@ -200,14 +202,16 @@ function SignupForm({ loading, run, reset, verification }: Registration) {
         }}
         style={({ pressed }) => [styles.button, { marginTop: 0, backgroundColor: colors.accent, opacity: disabled ? 0.55 : pressed ? 0.8 : 1 }]}>
         <Text style={[styles.buttonText, { color: colors.surface }]}>
-          {loading ? 'جارٍ الإرسال…' : 'إنشاء الحساب'}
+          {loading ? t('جارٍ الإرسال…') : t('إنشاء الحساب')}
         </Text>
         {loading ? <ActivityIndicator color={colors.surface} /> : (
-          <SymbolView name={{ ios: 'arrow.left', android: 'arrow_back', web: 'arrow_back' }}
+          <SymbolView name={rtl
+            ? { ios: 'arrow.left', android: 'arrow_back', web: 'arrow_back' }
+            : { ios: 'arrow.right', android: 'arrow_forward', web: 'arrow_forward' }}
             tintColor={colors.surface} size={21} />
         )}
       </Pressable>
-      <Link replace href="/login" style={[styles.subtitle, { color: colors.accent }]}>لديك حساب؟ تسجيل الدخول</Link>
+      <Link replace href="/login" style={[styles.subtitle, { color: colors.accent }]}>{t('لديك حساب؟ تسجيل الدخول')}</Link>
     </>
   );
 }

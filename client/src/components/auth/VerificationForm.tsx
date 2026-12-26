@@ -6,7 +6,7 @@ import { useAppearance } from '@/hooks/use-appearance';
 import type { useRegister } from '@/hooks/use-register';
 import { codeLifetimeMinutes, verificationTimes, type Attempt } from '@/services/auth/register';
 
-import { styles } from './registration-styles';
+import { useLanguage } from '@/hooks/use-language';
 
 type Props = ReturnType<typeof useRegister> & { attempt: Attempt };
 
@@ -19,6 +19,7 @@ type Props = ReturnType<typeof useRegister> & { attempt: Attempt };
 export function VerificationForm({ attempt, run, loading, reset, verification }: Props) {
   // STEP 1: Recalculate from wall time so refreshing never restarts the wait.
   const { colors } = useAppearance();
+  const { styles, t } = useLanguage();
   const [code, setCode] = useState('');
   const [now, setNow] = useState(Date.now);
   const { expiresAt, resendAt, closeAt } = verificationTimes(attempt);
@@ -44,16 +45,16 @@ export function VerificationForm({ attempt, run, loading, reset, verification }:
         <View style={[styles.badge, { backgroundColor: colors.soft }]}>
           <SymbolView name={{ ios: 'envelope', android: 'mail', web: 'mail' }} size={32} tintColor={colors.accent} />
         </View>
-        <Text accessibilityRole="header" style={[styles.title, { color: colors.ink }]}>تأكيد البريد الإلكتروني</Text>
+        <Text accessibilityRole="header" style={[styles.title, { color: colors.ink }]}>{t('تأكيد البريد الإلكتروني')}</Text>
         <Text style={[styles.subtitle, { color: colors.muted }]}>
-          {expired ? 'انتهت صلاحية الرمز المرسل إلى' : 'أدخل الرمز المكوّن من ٦ أرقام المرسل إلى'}
+          {expired ? t('انتهت صلاحية الرمز المرسل إلى') : t('أدخل الرمز المكوّن من ٦ أرقام المرسل إلى')}
         </Text>
         <Text style={[styles.label, { color: colors.accent }]}>{attempt.identifier}</Text>
       </View>
       {!expired && (
         <>
           <TextInput
-            accessibilityLabel="رمز التحقق"
+            accessibilityLabel={t('رمز التحقق')}
             autoComplete="one-time-code"
             keyboardType="number-pad"
             editable={!loading}
@@ -68,7 +69,7 @@ export function VerificationForm({ attempt, run, loading, reset, verification }:
             }}
           />
           <Text style={[styles.subtitle, { color: colors.muted }]}>
-            تنتهي صلاحية الرمز خلال {codeLifetimeMinutes} دقائق من إرساله
+            {t('تنتهي صلاحية الرمز خلال {count} دقائق من إرساله', codeLifetimeMinutes)}
           </Text>
           <Pressable accessibilityRole="button" disabled={disabled}
             style={[styles.button, { backgroundColor: colors.accent, opacity: disabled ? 0.55 : 1 }]}
@@ -77,27 +78,27 @@ export function VerificationForm({ attempt, run, loading, reset, verification }:
               void run({ type: 'verify', code });
             }}>
             {loading ? <ActivityIndicator color={colors.surface} /> : (
-              <Text style={[styles.buttonText, { color: colors.surface }]}>تأكيد الرمز</Text>
+              <Text style={[styles.buttonText, { color: colors.surface }]}>{t('تأكيد الرمز')}</Text>
             )}
           </Pressable>
         </>
       )}
       {verification.inline}
       <View style={styles.resendRow}>
-        {!expired && <Text style={[styles.subtitle, { color: colors.muted }]}>لم يصلك رمز التحقق؟</Text>}
+        {!expired && <Text style={[styles.subtitle, { color: colors.muted }]}>{t('لم يصلك رمز التحقق؟')}</Text>}
         <Pressable accessibilityRole="button" disabled={resendDisabled} hitSlop={8}
           onPress={() => {
             Keyboard.dismiss();
             void run({ type: 'resend' });
           }}>
           <Text style={[styles.resendLink, { color: resendDisabled ? colors.muted : colors.accent }]}>
-            {remaining ? `إعادة الإرسال بعد ${remaining} ثانية` : 'إعادة إرسال الرمز'}
+            {remaining ? t('إعادة الإرسال بعد {count} ثانية', remaining) : t('إعادة إرسال الرمز')}
           </Text>
         </Pressable>
         {expired && loading && <ActivityIndicator color={colors.accent} />}
       </View>
       <Pressable accessibilityRole="button" disabled={loading} onPress={() => void run({ type: 'cancel' })}>
-        <Text style={[styles.subtitle, { color: colors.muted }]}>العودة إلى التسجيل</Text>
+        <Text style={[styles.subtitle, { color: colors.muted }]}>{t('العودة إلى التسجيل')}</Text>
       </Pressable>
     </>
   );

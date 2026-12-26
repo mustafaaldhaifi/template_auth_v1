@@ -8,7 +8,7 @@ import {
 import { SafeAreaView } from 'react-native-safe-area-context';
 
 import { useAppearance } from '@/hooks/use-appearance';
-import { styles } from '@/components/auth/registration-styles';
+import { useLanguage } from '@/hooks/use-language';
 import { login } from '@/services/auth/login';
 import { useAuth } from '@/hooks/use-auth';
 import { useTurnstile } from '@/hooks/use-turnstile';
@@ -22,6 +22,7 @@ export default function LoginScreen() {
   // STEP 1: Never persist the password.
   const { signedIn } = useAuth();
   const { colors } = useAppearance();
+  const { styles, t, rtl } = useLanguage();
   const { width } = useWindowDimensions();
   const [email, setEmail] = useState('');
   const [password, setPassword] = useState('');
@@ -75,13 +76,13 @@ export default function LoginScreen() {
                 <SymbolView name={{ ios: 'person.circle', android: 'account_circle', web: 'account_circle' }}
                   tintColor={colors.accent} size={34} />
               </View>
-              <Text accessibilityRole="header" style={[styles.title, { color: colors.ink }]}>تسجيل الدخول</Text>
-              <Text style={[styles.subtitle, { color: colors.muted }]}>أدخل بريدك الإلكتروني وكلمة المرور</Text>
+              <Text accessibilityRole="header" style={[styles.title, { color: colors.ink }]}>{t('تسجيل الدخول')}</Text>
+              <Text style={[styles.subtitle, { color: colors.muted }]}>{t('أدخل بريدك الإلكتروني وكلمة المرور')}</Text>
             </View>
             <View style={styles.field}>
-              <Text style={[styles.label, { color: colors.ink }]}>البريد الإلكتروني</Text>
+              <Text style={[styles.label, { color: colors.ink }]}>{t('البريد الإلكتروني')}</Text>
               <View style={[styles.control, { borderColor: colors.border }]}>
-                <TextInput accessibilityLabel="البريد الإلكتروني" placeholder="name@example.com"
+                <TextInput accessibilityLabel={t('البريد الإلكتروني')} placeholder="name@example.com"
                   autoComplete="email" keyboardType="email-address" autoCorrect={false} autoCapitalize="none"
                   editable={!loading} value={email} maxLength={254} placeholderTextColor={colors.muted}
                   style={[styles.input, { color: colors.ink }]}
@@ -89,17 +90,17 @@ export default function LoginScreen() {
               </View>
             </View>
             <View style={styles.field}>
-              <Text style={[styles.label, { color: colors.ink }]}>كلمة المرور</Text>
+              <Text style={[styles.label, { color: colors.ink }]}>{t('كلمة المرور')}</Text>
               <View style={[styles.control, { borderColor: colors.border }]}>
                 <Pressable accessibilityRole="button" style={styles.toggle}
-                  accessibilityLabel={visible ? 'إخفاء كلمة المرور' : 'إظهار كلمة المرور'}
+                  accessibilityLabel={visible ? t('إخفاء كلمة المرور') : t('إظهار كلمة المرور')}
                   onPress={() => setVisible(!visible)}>
                   <SymbolView name={visible
                     ? { ios: 'eye.slash', android: 'visibility_off', web: 'visibility_off' }
                     : { ios: 'eye', android: 'visibility', web: 'visibility' }}
                     size={21} tintColor={colors.muted} />
                 </Pressable>
-                <TextInput accessibilityLabel="كلمة المرور" placeholder="أدخل كلمة المرور"
+                <TextInput accessibilityLabel={t('كلمة المرور')} placeholder={t('أدخل كلمة المرور')}
                   autoComplete="current-password" autoCorrect={false} autoCapitalize="none"
                   editable={!loading} value={password} maxLength={128} placeholderTextColor={colors.muted}
                   secureTextEntry={!visible} returnKeyType="go" onSubmitEditing={submit}
@@ -108,17 +109,17 @@ export default function LoginScreen() {
               </View>
             </View>
             <Link href="/forgot-password" onPress={() => { setPassword(''); setVisible(false); setError(''); }}
-              style={[styles.resendLink, { color: colors.accent, alignSelf: 'flex-end' }]}>
-              نسيت كلمة المرور؟
+              style={[styles.resendLink, { color: colors.accent, alignSelf: rtl ? 'flex-end' : 'flex-start' }]}>
+              {t('نسيت كلمة المرور؟')}
             </Link>
             {verification.inline}
-            {!!error && <Text accessibilityRole="alert" style={[styles.error, { color: colors.error }]}>{error}</Text>}
-            <Pressable accessibilityRole="button" accessibilityLabel="تسجيل الدخول" disabled={disabled}
+            {!!error && <Text accessibilityRole="alert" style={[styles.error, { color: colors.error }]}>{t(error)}</Text>}
+            <Pressable accessibilityRole="button" accessibilityLabel={t('تسجيل الدخول')} disabled={disabled}
               onPress={submit} style={({ pressed }) => [styles.button, { marginTop: 0, backgroundColor: colors.accent, opacity: disabled ? 0.55 : pressed ? 0.8 : 1 }]}>
               {loading ? <ActivityIndicator color={colors.surface} /> :
-                <Text style={[styles.buttonText, { color: colors.surface }]}>تسجيل الدخول</Text>}
+                <Text style={[styles.buttonText, { color: colors.surface }]}>{t('تسجيل الدخول')}</Text>}
             </Pressable>
-            <Link replace href="/register" style={[styles.subtitle, { color: colors.accent }]}>ليس لديك حساب؟ إنشاء حساب</Link>
+            <Link replace href="/register" style={[styles.subtitle, { color: colors.accent }]}>{t('ليس لديك حساب؟ إنشاء حساب')}</Link>
           </View>
         </ScrollView>
       </KeyboardAvoidingView>

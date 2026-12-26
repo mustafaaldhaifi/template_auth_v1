@@ -7,7 +7,7 @@ import { ActivityIndicator, Platform, Pressable, Text, View } from 'react-native
 import { AppearanceProvider, useAppearance } from '@/hooks/use-appearance';
 
 import { AnimatedSplashOverlay } from '@/components/animated-icon';
-import { styles } from '@/components/auth/registration-styles';
+import { LanguageProvider, useLanguage } from '@/hooks/use-language';
 import { AuthContext } from '@/hooks/use-auth';
 import { getProfile, type Profile } from '@/services/auth/profile';
 import { SessionEnded } from '@/services/auth/session';
@@ -23,7 +23,7 @@ const detailOptions = Platform.OS === 'web' ? {} : {
 type Session = { status: 'checking' | 'guest' | 'offline' } | { status: 'member'; profile: Profile | null };
 
 export default function RootLayout() {
-  return <AppearanceProvider><Navigation /></AppearanceProvider>;
+  return <LanguageProvider><AppearanceProvider><Navigation /></AppearanceProvider></LanguageProvider>;
 }
 
 /**
@@ -34,6 +34,7 @@ export default function RootLayout() {
  */
 function Navigation() {
   const { scheme, colors } = useAppearance();
+  const { styles, t } = useLanguage();
   const isDark = scheme === 'dark';
   const [session, setSession] = useState<Session>({ status: 'checking' });
   const signedIn = useCallback(() => setSession({ status: 'member', profile: null }), []);
@@ -59,13 +60,13 @@ function Navigation() {
   const fallback = (
     <View style={{ flex: 1, backgroundColor: colors.canvas, alignItems: 'center', justifyContent: 'center', padding: 24, gap: 12 }}>
       {session.status === 'checking' ? (
-        <ActivityIndicator size="large" accessibilityLabel="جارٍ التحقق من الجلسة" color={colors.accent} />
+        <ActivityIndicator size="large" accessibilityLabel={t('جارٍ التحقق من الجلسة')} color={colors.accent} />
       ) : (
         <>
-          <Text accessibilityRole="alert" style={[styles.subtitle, { color: colors.ink }]}>تعذّر التحقق من الجلسة.</Text>
+          <Text accessibilityRole="alert" style={[styles.subtitle, { color: colors.ink }]}>{t('تعذّر التحقق من الجلسة.')}</Text>
           <Pressable accessibilityRole="button" onPress={() => setSession({ status: 'checking' })}
             style={[styles.button, { backgroundColor: colors.accent, paddingHorizontal: 28 }]}>
-            <Text style={[styles.buttonText, { color: colors.surface }]}>إعادة المحاولة</Text>
+            <Text style={[styles.buttonText, { color: colors.surface }]}>{t('إعادة المحاولة')}</Text>
           </Pressable>
         </>
       )}
