@@ -1,7 +1,7 @@
 import { DarkTheme, DefaultTheme, Stack, ThemeProvider } from 'expo-router';
 import * as SplashScreen from 'expo-splash-screen';
 import { useCallback, useEffect, useState } from 'react';
-import { ActivityIndicator, Pressable, Text, useColorScheme, View } from 'react-native';
+import { ActivityIndicator, Platform, Pressable, Text, useColorScheme, View } from 'react-native';
 
 import { AnimatedSplashOverlay } from '@/components/animated-icon';
 import { dark, light, styles } from '@/components/auth/registration-styles';
@@ -10,6 +10,12 @@ import { getProfile, type Profile } from '@/services/auth/profile';
 import { SessionEnded } from '@/services/auth/session';
 
 SplashScreen.preventAutoHideAsync();
+
+// Keep Settings mounted behind the opaque detail screens during native transitions.
+const detailOptions = Platform.OS === 'web' ? {} : {
+  presentation: 'transparentModal',
+  animation: 'fade',
+} as const;
 
 type Session = { status: 'checking' | 'guest' | 'offline' } | { status: 'member'; profile: Profile | null };
 
@@ -65,11 +71,11 @@ export default function RootLayout() {
       <AnimatedSplashOverlay />
       {waiting ? fallback : (
         <AuthContext.Provider value={{ initialProfile: member ? session.profile : null, signedIn, signedOut }}>
-          <Stack screenOptions={{ headerShown: false }}>
+          <Stack screenOptions={{ headerShown: false, contentStyle: { backgroundColor: colors.canvas } }}>
             <Stack.Protected guard={member} redirectTo="(auth)">
               <Stack.Screen name="(tabs)" />
-              <Stack.Screen name="profile" />
-              <Stack.Screen name="sessions" />
+              <Stack.Screen name="profile" options={detailOptions} />
+              <Stack.Screen name="sessions" options={detailOptions} />
             </Stack.Protected>
             <Stack.Protected guard={!member} redirectTo="(tabs)">
               <Stack.Screen name="(auth)" />

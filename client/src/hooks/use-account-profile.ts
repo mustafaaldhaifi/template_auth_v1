@@ -20,7 +20,7 @@ export function useAccountProfile(reuseStartup = false) {
   useFocusEffect(useCallback(() => {
     if (firstVisit.current) {
       firstVisit.current = false;
-      return () => setProfile(null);
+      return;
     }
     let active = true;
     setProfile(null);
@@ -33,10 +33,8 @@ export function useAccountProfile(reuseStartup = false) {
       if (cause instanceof SessionEnded) signedOut();
       else setError(cause instanceof Error ? cause.message : 'تعذّر تحميل الملف الشخصي.');
     });
-    return () => {
-      active = false;
-      setProfile(null);
-    };
+    // NOTE: Keep the outgoing screen intact until its transition finishes.
+    return () => { active = false; };
   }, [retry, signedOut]));
 
   return { profile, error, setError, retry: () => setRetry(value => value + 1) };

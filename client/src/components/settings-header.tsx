@@ -11,7 +11,7 @@ export function SettingsHeader({ title }: { title: string }) {
     <View style={[local.header, { backgroundColor: colors.surface, borderBottomColor: colors.border }]}>
       <View style={local.row}>
         <Pressable accessibilityRole="button" accessibilityLabel="العودة إلى الإعدادات"
-          onPress={() => router.dismissTo('/settings')}
+          onPress={() => router.canGoBack() ? router.back() : router.replace('/settings')}
           style={({ pressed }) => [local.back, { backgroundColor: colors.soft, opacity: pressed ? 0.7 : 1 }]}>
           <SymbolView name={{ ios: 'arrow.right', android: 'arrow_forward', web: 'arrow_forward' }}
             size={23} tintColor={colors.accent} />

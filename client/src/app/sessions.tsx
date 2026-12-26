@@ -69,13 +69,12 @@ export default function SessionsScreen() {
     }
   }, [signedOut]);
 
-  // STEP 1: Do not retain account details across visits.
+  // STEP 1: Reset on entry so the list stays visible during the exit transition.
   useFocusEffect(useCallback(() => {
+    setRows([]);
     void run({ action: 'list' });
     return () => {
       pending.current = null;
-      setRows([]);
-      setConfirm(null);
     };
   }, [run]));
 
