@@ -7,6 +7,7 @@ import {
 import { SafeAreaView } from 'react-native-safe-area-context';
 
 import { dark, light, styles } from '@/components/auth/registration-styles';
+import { useAuth } from '@/hooks/use-auth';
 import { SessionEnded } from '@/services/auth/session';
 import { manageSessions, type AccountSession, type SessionAction } from '@/services/auth/sessions';
 
@@ -25,6 +26,7 @@ function deviceLabel(row: AccountSession) {
  * 3. Show the current device separately from revocable sessions.
  */
 export default function SessionsScreen() {
+  const { signedOut } = useAuth();
   const colors = useColorScheme() === 'dark' ? dark : light;
   const [rows, setRows] = useState<AccountSession[]>([]);
   const [confirm, setConfirm] = useState<string | null>(null);
@@ -55,7 +57,7 @@ export default function SessionsScreen() {
       if (action.action !== 'list') setNotice('تم تحديث الجلسات بنجاح.');
     } catch (cause) {
       if (pending.current !== action) return;
-      if (cause instanceof SessionEnded) router.replace('/login');
+      if (cause instanceof SessionEnded) signedOut();
       else setError(cause instanceof Error ? cause.message : 'تعذّر تحديث الجلسات.');
     } finally {
       // STEP 3: Ignore completion after blur or a new request.
@@ -64,7 +66,7 @@ export default function SessionsScreen() {
         setBusy(false);
       }
     }
-  }, []);
+  }, [signedOut]);
 
   // STEP 1: Do not retain account details across visits.
   useFocusEffect(useCallback(() => {
@@ -112,7 +114,7 @@ export default function SessionsScreen() {
     <SafeAreaView style={[styles.page, { backgroundColor: colors.canvas }]}>
       <ScrollView contentContainerStyle={styles.scroll}>
         <View style={[styles.card, local.card, { backgroundColor: colors.surface }]}>
-          <Pressable accessibilityRole="link" style={local.back} onPress={() => router.replace('/')}>
+          <Pressable accessibilityRole="link" style={local.back} onPress={() => router.dismissTo('./')}>
             <Text style={[local.bold, { color: colors.accent }]}>العودة إلى الملف الشخصي</Text>
           </Pressable>
           <Text accessibilityRole="header" style={[styles.title, { color: colors.ink }]}>إدارة الجلسات</Text>

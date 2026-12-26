@@ -6,26 +6,33 @@ import {
 import { SafeAreaView } from 'react-native-safe-area-context';
 
 import { dark, light, styles } from '@/components/auth/registration-styles';
+import { useAuth } from '@/hooks/use-auth';
 import { logout } from '@/services/auth/logout';
 import { getProfile, type Profile } from '@/services/auth/profile';
 import { SessionEnded } from '@/services/auth/session';
 
 /**
  * Show the current account whenever Home receives focus.
- * 1. Load the authenticated profile and ignore results after leaving Home.
+ * 1. Reuse the startup profile once, then refresh on subsequent visits.
  * 2. Redirect ended sessions and offer retries for temporary failures.
  * 3. Render account details, session management and logout only after authentication.
  */
 export default function HomeScreen() {
   const colors = useColorScheme() === 'dark' ? dark : light;
-  const [profile, setProfile] = useState<Profile | null>(null);
+  const { initialProfile, signedOut } = useAuth();
+  const firstVisit = useRef(!!initialProfile);
+  const [profile, setProfile] = useState<Profile | null>(initialProfile);
   const [error, setError] = useState('');
   const [retry, setRetry] = useState(0);
   const [leaving, setLeaving] = useState(false);
   const pending = useRef(false);
 
-  // STEP 1: Clear the previous account when switching tabs or retrying.
+  // STEP 1: Skip a duplicate fetch only when startup already verified this account.
   useFocusEffect(useCallback(() => {
+    if (firstVisit.current) {
+      firstVisit.current = false;
+      return () => setProfile(null);
+    }
     let active = true;
     setProfile(null);
     setError('');
@@ -34,14 +41,14 @@ export default function HomeScreen() {
     }).catch(cause => {
       // STEP 2: A temporary connection failure must not sign the user out.
       if (!active) return;
-      if (cause instanceof SessionEnded) router.replace('/login');
+      if (cause instanceof SessionEnded) signedOut();
       else setError(cause instanceof Error ? cause.message : 'تعذّر تحميل الملف الشخصي.');
     });
     return () => {
       active = false;
       setProfile(null);
     };
-  }, [retry]));
+  }, [retry, signedOut]));
 
   /**
    * End the displayed session.
@@ -59,7 +66,7 @@ export default function HomeScreen() {
     try {
       await logout();
       setProfile(null);
-      router.replace('/login');
+      signedOut();
     } catch (cause) {
       setError(cause instanceof Error ? cause.message : 'تعذّر تسجيل الخروج.');
     } finally {
@@ -71,7 +78,7 @@ export default function HomeScreen() {
   // STEP 3: Never show placeholder account data while the session is being checked.
   return (
     <SafeAreaView style={[styles.page, { backgroundColor: colors.canvas }]} edges={['top', 'left', 'right']}>
-      <ScrollView contentContainerStyle={styles.scroll}>
+      <ScrollView contentContainerStyle={[styles.scroll, styles.tabInsets]}>
         <View style={[styles.card, local.card, { backgroundColor: colors.surface }]}>
           <Text accessibilityRole="header" style={[styles.title, { color: colors.ink }]}>الملف الشخصي</Text>
           {profile ? (

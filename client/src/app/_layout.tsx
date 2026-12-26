@@ -1,18 +1,81 @@
-import { DarkTheme, DefaultTheme, ThemeProvider } from 'expo-router';
+import { DarkTheme, DefaultTheme, Stack, ThemeProvider } from 'expo-router';
 import * as SplashScreen from 'expo-splash-screen';
-import { useColorScheme } from 'react-native';
+import { useCallback, useEffect, useState } from 'react';
+import { ActivityIndicator, Pressable, Text, useColorScheme, View } from 'react-native';
 
 import { AnimatedSplashOverlay } from '@/components/animated-icon';
-import AppTabs from '@/components/app-tabs';
+import { dark, light, styles } from '@/components/auth/registration-styles';
+import { AuthContext } from '@/hooks/use-auth';
+import { getProfile, type Profile } from '@/services/auth/profile';
+import { SessionEnded } from '@/services/auth/session';
 
 SplashScreen.preventAutoHideAsync();
 
-export default function TabLayout() {
-  const colorScheme = useColorScheme();
+type Session = { status: 'checking' | 'guest' | 'offline' } | { status: 'member'; profile: Profile | null };
+
+/**
+ * Resolve the session before exposing either navigation tree.
+ * 1. Reuse the protected profile request and its automatic token refresh.
+ * 2. Keep temporary failures retryable without exposing private content.
+ * 3. Remove inaccessible screens from history on authentication changes.
+ */
+export default function RootLayout() {
+  const isDark = useColorScheme() === 'dark';
+  const colors = isDark ? dark : light;
+  const [session, setSession] = useState<Session>({ status: 'checking' });
+  const signedIn = useCallback(() => setSession({ status: 'member', profile: null }), []);
+  const signedOut = useCallback(() => setSession({ status: 'guest' }), []);
+
+  // STEP 1: Static rendering and the first client render share a neutral loading screen.
+  useEffect(() => {
+    if (session.status !== 'checking') return;
+    let active = true;
+    getProfile().then(profile => {
+      if (active) setSession({ status: 'member', profile });
+    }).catch(cause => {
+      if (!active) return;
+      if (cause instanceof SessionEnded) signedOut();
+      else setSession({ status: 'offline' });
+    });
+    return () => { active = false; };
+  }, [session.status, signedOut]);
+
+  // STEP 2: Do not interpret a network failure as a logout.
+  const waiting = session.status === 'checking' || session.status === 'offline';
+  const member = session.status === 'member';
+  const fallback = (
+    <View style={{ flex: 1, backgroundColor: colors.canvas, alignItems: 'center', justifyContent: 'center', padding: 24, gap: 12 }}>
+      {session.status === 'checking' ? (
+        <ActivityIndicator size="large" accessibilityLabel="جارٍ التحقق من الجلسة" color={colors.accent} />
+      ) : (
+        <>
+          <Text accessibilityRole="alert" style={[styles.subtitle, { color: colors.ink }]}>تعذّر التحقق من الجلسة.</Text>
+          <Pressable accessibilityRole="button" onPress={() => setSession({ status: 'checking' })}
+            style={[styles.button, { backgroundColor: colors.accent, paddingHorizontal: 28 }]}>
+            <Text style={[styles.buttonText, { color: colors.surface }]}>إعادة المحاولة</Text>
+          </Pressable>
+        </>
+      )}
+    </View>
+  );
+
+  // STEP 3: Redirect within the root stack so protected tabs never mount for guests.
   return (
-    <ThemeProvider value={colorScheme === 'dark' ? DarkTheme : DefaultTheme}>
+    <ThemeProvider value={isDark ? DarkTheme : DefaultTheme}>
       <AnimatedSplashOverlay />
-      <AppTabs />
+      {waiting ? fallback : (
+        <AuthContext.Provider value={{ initialProfile: member ? session.profile : null, signedIn, signedOut }}>
+          <Stack screenOptions={{ headerShown: false }}>
+            <Stack.Protected guard={member} redirectTo="(auth)">
+              <Stack.Screen name="(tabs)" />
+              <Stack.Screen name="sessions" />
+            </Stack.Protected>
+            <Stack.Protected guard={!member} redirectTo="(tabs)">
+              <Stack.Screen name="(auth)" />
+            </Stack.Protected>
+          </Stack>
+        </AuthContext.Provider>
+      )}
     </ThemeProvider>
   );
 }

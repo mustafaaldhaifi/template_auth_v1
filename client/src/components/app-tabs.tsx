@@ -27,18 +27,6 @@ export default function AppTabs() {
           renderingMode="template"
         />
       </NativeTabs.Trigger>
-      <NativeTabs.Trigger name="register">
-        <NativeTabs.Trigger.Label>إنشاء حساب</NativeTabs.Trigger.Label>
-        <NativeTabs.Trigger.Icon sf="person.badge.plus" md="person_add" />
-      </NativeTabs.Trigger>
-      <NativeTabs.Trigger name="(auth)">
-        <NativeTabs.Trigger.Label>تسجيل الدخول</NativeTabs.Trigger.Label>
-        <NativeTabs.Trigger.Icon sf="person.circle" md="account_circle" />
-      </NativeTabs.Trigger>
-      <NativeTabs.Trigger name="sessions">
-        <NativeTabs.Trigger.Label>الجلسات</NativeTabs.Trigger.Label>
-        <NativeTabs.Trigger.Icon sf="desktopcomputer" md="devices" />
-      </NativeTabs.Trigger>
     </NativeTabs>
   );
 }

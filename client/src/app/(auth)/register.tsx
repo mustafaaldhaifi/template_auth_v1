@@ -79,7 +79,7 @@ export default function RegisterScreen() {
 
   // STEP 2: Render the inline challenge with the active form.
   return (
-    <SafeAreaView style={[styles.page, { backgroundColor: colors.canvas }]} edges={['top', 'left', 'right']}>
+    <SafeAreaView style={[styles.page, { backgroundColor: colors.canvas }]}>
       <KeyboardAvoidingView style={styles.page} behavior={Platform.OS === 'ios' ? 'padding' : undefined}>
         <ScrollView contentContainerStyle={styles.scroll} keyboardShouldPersistTaps="handled">
           <View style={[styles.card, { backgroundColor: colors.surface, padding: width < 480 ? 20 : 34 }]}>
@@ -206,7 +206,7 @@ function SignupForm({ loading, run, reset, verification }: Registration) {
             tintColor={colors.surface} size={21} />
         )}
       </Pressable>
-      <Link href="/login" style={[styles.subtitle, { color: colors.accent }]}>لديك حساب؟ تسجيل الدخول</Link>
+      <Link replace href="/login" style={[styles.subtitle, { color: colors.accent }]}>لديك حساب؟ تسجيل الدخول</Link>
     </>
   );
 }

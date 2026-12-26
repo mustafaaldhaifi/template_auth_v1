@@ -1,4 +1,4 @@
-import { Link, router } from 'expo-router';
+import { Link } from 'expo-router';
 import { SymbolView } from 'expo-symbols';
 import { useRef, useState } from 'react';
 import {
@@ -9,6 +9,7 @@ import { SafeAreaView } from 'react-native-safe-area-context';
 
 import { dark, light, styles } from '@/components/auth/registration-styles';
 import { login } from '@/services/auth/login';
+import { useAuth } from '@/hooks/use-auth';
 import { useTurnstile } from '@/hooks/use-turnstile';
 
 /**
@@ -18,6 +19,7 @@ import { useTurnstile } from '@/hooks/use-turnstile';
  */
 export default function LoginScreen() {
   // STEP 1: Never persist the password.
+  const { signedIn } = useAuth();
   const colors = useColorScheme() === 'dark' ? dark : light;
   const { width } = useWindowDimensions();
   const [email, setEmail] = useState('');
@@ -51,7 +53,7 @@ export default function LoginScreen() {
       await login(email, password, token);
       setPassword('');
       setVisible(false);
-      router.replace('/');
+      signedIn();
     } catch (cause) {
       // STEP 3: Keep the form available for a retry.
       setError(cause instanceof Error ? cause.message : 'تعذّر تسجيل الدخول.');
@@ -63,7 +65,7 @@ export default function LoginScreen() {
 
   // STEP 2: Keep the submit button reachable when the keyboard is open.
   return (
-    <SafeAreaView style={[styles.page, { backgroundColor: colors.canvas }]} edges={['top', 'left', 'right']}>
+    <SafeAreaView style={[styles.page, { backgroundColor: colors.canvas }]}>
       <KeyboardAvoidingView style={styles.page} behavior={Platform.OS === 'ios' ? 'padding' : undefined}>
         <ScrollView contentContainerStyle={styles.scroll} keyboardShouldPersistTaps="handled">
           <View style={[styles.card, { backgroundColor: colors.surface, padding: width < 480 ? 20 : 34 }]}>
@@ -115,7 +117,7 @@ export default function LoginScreen() {
               {loading ? <ActivityIndicator color={colors.surface} /> :
                 <Text style={[styles.buttonText, { color: colors.surface }]}>تسجيل الدخول</Text>}
             </Pressable>
-            <Link href="/register" style={[styles.subtitle, { color: colors.accent }]}>ليس لديك حساب؟ إنشاء حساب</Link>
+            <Link replace href="/register" style={[styles.subtitle, { color: colors.accent }]}>ليس لديك حساب؟ إنشاء حساب</Link>
           </View>
         </ScrollView>
       </KeyboardAvoidingView>

@@ -18,6 +18,9 @@ export const styles = StyleSheet.create({
   page: { flex: 1 },
   scroll: {
     flexGrow: 1, alignItems: 'center', justifyContent: 'center', paddingHorizontal: 14,
+    paddingTop: 20, paddingBottom: 24,
+  },
+  tabInsets: {
     paddingTop: Platform.OS === 'web' ? 96 : 20, paddingBottom: BottomTabInset + 24,
   },
   card: {
