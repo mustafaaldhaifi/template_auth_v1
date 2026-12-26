@@ -68,6 +68,7 @@ export default function RootLayout() {
           <Stack screenOptions={{ headerShown: false }}>
             <Stack.Protected guard={member} redirectTo="(auth)">
               <Stack.Screen name="(tabs)" />
+              <Stack.Screen name="profile" />
               <Stack.Screen name="sessions" />
             </Stack.Protected>
             <Stack.Protected guard={!member} redirectTo="(tabs)">

@@ -1,4 +1,4 @@
-import { router, useFocusEffect } from 'expo-router';
+import { useFocusEffect } from 'expo-router';
 import { SymbolView } from 'expo-symbols';
 import { useCallback, useRef, useState } from 'react';
 import {
@@ -7,6 +7,7 @@ import {
 import { SafeAreaView } from 'react-native-safe-area-context';
 
 import { dark, light, styles } from '@/components/auth/registration-styles';
+import { SettingsHeader } from '@/components/settings-header';
 import { useAuth } from '@/hooks/use-auth';
 import { SessionEnded } from '@/services/auth/session';
 import { manageSessions, type AccountSession, type SessionAction } from '@/services/auth/sessions';
@@ -112,12 +113,9 @@ export default function SessionsScreen() {
   // STEP 3: Only other devices expose revocation controls.
   return (
     <SafeAreaView style={[styles.page, { backgroundColor: colors.canvas }]}>
-      <ScrollView contentContainerStyle={styles.scroll}>
+      <SettingsHeader title="إدارة الجلسات" />
+      <ScrollView style={styles.page} contentContainerStyle={styles.scroll}>
         <View style={[styles.card, local.card, { backgroundColor: colors.surface }]}>
-          <Pressable accessibilityRole="link" style={local.back} onPress={() => router.dismissTo('./')}>
-            <Text style={[local.bold, { color: colors.accent }]}>العودة إلى الملف الشخصي</Text>
-          </Pressable>
-          <Text accessibilityRole="header" style={[styles.title, { color: colors.ink }]}>إدارة الجلسات</Text>
           {busy && <ActivityIndicator accessibilityLabel="جارٍ تحديث الجلسات" color={colors.accent} />}
           {!!error && (
             <View>
@@ -160,7 +158,6 @@ export default function SessionsScreen() {
 
 const local = StyleSheet.create({
   card: { padding: 20, gap: 16 },
-  back: { minHeight: 44, justifyContent: 'center', alignSelf: 'flex-end' },
   device: { borderWidth: 1, borderRadius: 18, padding: 14, gap: 10 },
   row: { flexDirection: 'row-reverse', alignItems: 'center', gap: 12 },
   icon: { width: 46, height: 46, borderRadius: 14, alignItems: 'center', justifyContent: 'center' },

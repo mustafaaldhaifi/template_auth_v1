@@ -1,7 +1,5 @@
 import { Platform, StyleSheet } from 'react-native';
 
-import { BottomTabInset } from '@/constants/theme';
-
 export const light = {
   canvas: '#EDF6F4', surface: '#FFFFFF', ink: '#132F32', muted: '#526B70',
   border: '#CDDCD9', accent: '#006F62', soft: '#DEF6EE', error: '#B52638',
@@ -19,9 +17,6 @@ export const styles = StyleSheet.create({
   scroll: {
     flexGrow: 1, alignItems: 'center', justifyContent: 'center', paddingHorizontal: 14,
     paddingTop: 20, paddingBottom: 24,
-  },
-  tabInsets: {
-    paddingTop: Platform.OS === 'web' ? 96 : 20, paddingBottom: BottomTabInset + 24,
   },
   card: {
     width: '100%', maxWidth: 490, borderRadius: 26, gap: 17,

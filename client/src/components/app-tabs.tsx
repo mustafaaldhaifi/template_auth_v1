@@ -1,32 +1,49 @@
-import { NativeTabs } from 'expo-router/native-tabs';
-import { useColorScheme } from 'react-native';
+import { Tabs } from 'expo-router';
+import { SymbolView } from 'expo-symbols';
+import { Platform, useColorScheme, useWindowDimensions } from 'react-native';
+import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
-import { Colors } from '@/constants/theme';
+import { dark, light } from '@/components/auth/registration-styles';
 
 export default function AppTabs() {
-  const scheme = useColorScheme();
-  const colors = Colors[scheme === 'dark' ? 'dark' : 'light'];
+  const colors = useColorScheme() === 'dark' ? dark : light;
+  const { bottom, left, right } = useSafeAreaInsets();
+  const { width } = useWindowDimensions();
+  const web = Platform.OS === 'web';
 
   return (
-    <NativeTabs
-      backgroundColor={colors.background}
-      indicatorColor={colors.backgroundElement}
-      labelStyle={{ selected: { color: colors.text } }}>
-      <NativeTabs.Trigger name="index">
-        <NativeTabs.Trigger.Label>Home</NativeTabs.Trigger.Label>
-        <NativeTabs.Trigger.Icon
-          src={require('@/assets/images/tabIcons/home.png')}
-          renderingMode="template"
-        />
-      </NativeTabs.Trigger>
-
-      <NativeTabs.Trigger name="explore">
-        <NativeTabs.Trigger.Label>Explore</NativeTabs.Trigger.Label>
-        <NativeTabs.Trigger.Icon
-          src={require('@/assets/images/tabIcons/explore.png')}
-          renderingMode="template"
-        />
-      </NativeTabs.Trigger>
-    </NativeTabs>
+    <Tabs screenOptions={{
+      headerShown: false,
+      tabBarPosition: web ? 'top' : 'bottom',
+      tabBarLabelPosition: 'beside-icon',
+      tabBarActiveTintColor: colors.accent,
+      tabBarInactiveTintColor: colors.muted,
+      tabBarActiveBackgroundColor: colors.soft,
+      tabBarLabelStyle: { fontSize: 15, fontWeight: '700' },
+      tabBarItemStyle: { borderRadius: 16, overflow: 'hidden', marginHorizontal: 3 },
+      tabBarStyle: {
+        ...Platform.select({ web: { writingDirection: 'rtl' }, default: { direction: 'rtl' } } as const),
+        height: 68 + (web ? 0 : bottom),
+        paddingTop: 10, paddingBottom: 10 + (web ? 0 : bottom),
+        paddingHorizontal: Math.max(10, left, right, (width - 490) / 2),
+        borderColor: colors.border, backgroundColor: colors.surface,
+      },
+    }}>
+      <Tabs.Screen name="index" options={{
+        title: 'الرئيسية',
+        tabBarIcon: ({ color, focused }) => (
+          <SymbolView name={{ ios: focused ? 'house.fill' : 'house', android: 'home', web: 'home' }}
+            size={23} tintColor={color} />
+        ),
+      }} />
+      <Tabs.Screen name="settings" options={{
+        title: 'الإعدادات',
+        tabBarIcon: ({ color }) => (
+          <SymbolView name={{ ios: 'gearshape', android: 'settings', web: 'settings' }}
+            size={23} tintColor={color} />
+        ),
+      }} />
+      <Tabs.Screen name="explore" options={{ href: null }} />
+    </Tabs>
   );
 }
