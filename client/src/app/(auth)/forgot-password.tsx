@@ -3,17 +3,18 @@ import { SymbolView } from 'expo-symbols';
 import { useState } from 'react';
 import {
   ActivityIndicator, Keyboard, KeyboardAvoidingView, Platform, Pressable, ScrollView,
-  Text, TextInput, useColorScheme, useWindowDimensions, View,
+  Text, TextInput, useWindowDimensions, View,
 } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 
-import { dark, light, styles } from '@/components/auth/registration-styles';
+import { useAppearance } from '@/hooks/use-appearance';
+import { styles } from '@/components/auth/registration-styles';
 import { useRecovery } from '@/hooks/use-recovery';
 
 type Recovery = ReturnType<typeof useRecovery>;
 
 function PasswordField({ form, confirm = false }: { form: Recovery; confirm?: boolean }) {
-  const colors = useColorScheme() === 'dark' ? dark : light;
+  const { colors } = useAppearance();
   const [visible, setVisible] = useState(false);
   const label = confirm ? 'تأكيد كلمة المرور' : 'كلمة المرور الجديدة';
   return (
@@ -41,7 +42,7 @@ function PasswordField({ form, confirm = false }: { form: Recovery; confirm?: bo
 }
 
 function RecoveryForm({ form }: { form: Recovery }) {
-  const colors = useColorScheme() === 'dark' ? dark : light;
+  const { colors } = useAppearance();
   const { attempt, expired, remaining, busy } = form;
   const disabled = attempt ? !!busy : !form.canSend;
   const sendLabel = remaining ? `إعادة الإرسال بعد ${remaining} ثانية` : 'إعادة إرسال الرمز';
@@ -122,7 +123,7 @@ function RecoveryForm({ form }: { form: Recovery }) {
 }
 
 export default function ForgotPasswordScreen() {
-  const colors = useColorScheme() === 'dark' ? dark : light;
+  const { colors } = useAppearance();
   const { width } = useWindowDimensions();
   const form = useRecovery();
   return (

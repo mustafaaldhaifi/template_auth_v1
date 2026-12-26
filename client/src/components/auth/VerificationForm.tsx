@@ -1,11 +1,12 @@
 import { SymbolView } from 'expo-symbols';
 import { useEffect, useState } from 'react';
-import { ActivityIndicator, Keyboard, Pressable, Text, TextInput, useColorScheme, View } from 'react-native';
+import { ActivityIndicator, Keyboard, Pressable, Text, TextInput, View } from 'react-native';
 
+import { useAppearance } from '@/hooks/use-appearance';
 import type { useRegister } from '@/hooks/use-register';
 import { codeLifetimeMinutes, verificationTimes, type Attempt } from '@/services/auth/register';
 
-import { dark, light, styles } from './registration-styles';
+import { styles } from './registration-styles';
 
 type Props = ReturnType<typeof useRegister> & { attempt: Attempt };
 
@@ -17,7 +18,7 @@ type Props = ReturnType<typeof useRegister> & { attempt: Attempt };
  */
 export function VerificationForm({ attempt, run, loading, reset, verification }: Props) {
   // STEP 1: Recalculate from wall time so refreshing never restarts the wait.
-  const colors = useColorScheme() === 'dark' ? dark : light;
+  const { colors } = useAppearance();
   const [code, setCode] = useState('');
   const [now, setNow] = useState(Date.now);
   const { expiresAt, resendAt, closeAt } = verificationTimes(attempt);

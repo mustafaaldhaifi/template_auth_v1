@@ -3,11 +3,12 @@ import { SymbolView } from 'expo-symbols';
 import { useRef, useState } from 'react';
 import {
   ActivityIndicator, Keyboard, KeyboardAvoidingView, Platform, Pressable, ScrollView,
-  Text, TextInput, useColorScheme, useWindowDimensions, View,
+  Text, TextInput, useWindowDimensions, View,
 } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 
-import { dark, light, styles } from '@/components/auth/registration-styles';
+import { useAppearance } from '@/hooks/use-appearance';
+import { styles } from '@/components/auth/registration-styles';
 import { login } from '@/services/auth/login';
 import { useAuth } from '@/hooks/use-auth';
 import { useTurnstile } from '@/hooks/use-turnstile';
@@ -20,7 +21,7 @@ import { useTurnstile } from '@/hooks/use-turnstile';
 export default function LoginScreen() {
   // STEP 1: Never persist the password.
   const { signedIn } = useAuth();
-  const colors = useColorScheme() === 'dark' ? dark : light;
+  const { colors } = useAppearance();
   const { width } = useWindowDimensions();
   const [email, setEmail] = useState('');
   const [password, setPassword] = useState('');

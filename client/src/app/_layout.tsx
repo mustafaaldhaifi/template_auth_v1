@@ -1,10 +1,13 @@
 import { DarkTheme, DefaultTheme, Stack, ThemeProvider } from 'expo-router';
 import * as SplashScreen from 'expo-splash-screen';
+import { StatusBar } from 'expo-status-bar';
 import { useCallback, useEffect, useState } from 'react';
-import { ActivityIndicator, Platform, Pressable, Text, useColorScheme, View } from 'react-native';
+import { ActivityIndicator, Platform, Pressable, Text, View } from 'react-native';
+
+import { AppearanceProvider, useAppearance } from '@/hooks/use-appearance';
 
 import { AnimatedSplashOverlay } from '@/components/animated-icon';
-import { dark, light, styles } from '@/components/auth/registration-styles';
+import { styles } from '@/components/auth/registration-styles';
 import { AuthContext } from '@/hooks/use-auth';
 import { getProfile, type Profile } from '@/services/auth/profile';
 import { SessionEnded } from '@/services/auth/session';
@@ -19,15 +22,19 @@ const detailOptions = Platform.OS === 'web' ? {} : {
 
 type Session = { status: 'checking' | 'guest' | 'offline' } | { status: 'member'; profile: Profile | null };
 
+export default function RootLayout() {
+  return <AppearanceProvider><Navigation /></AppearanceProvider>;
+}
+
 /**
  * Resolve the session before exposing either navigation tree.
  * 1. Reuse the protected profile request and its automatic token refresh.
  * 2. Keep temporary failures retryable without exposing private content.
  * 3. Remove inaccessible screens from history on authentication changes.
  */
-export default function RootLayout() {
-  const isDark = useColorScheme() === 'dark';
-  const colors = isDark ? dark : light;
+function Navigation() {
+  const { scheme, colors } = useAppearance();
+  const isDark = scheme === 'dark';
   const [session, setSession] = useState<Session>({ status: 'checking' });
   const signedIn = useCallback(() => setSession({ status: 'member', profile: null }), []);
   const signedOut = useCallback(() => setSession({ status: 'guest' }), []);
@@ -68,6 +75,7 @@ export default function RootLayout() {
   // STEP 3: Redirect within the root stack so protected tabs never mount for guests.
   return (
     <ThemeProvider value={isDark ? DarkTheme : DefaultTheme}>
+      <StatusBar style={isDark ? 'light' : 'dark'} />
       <AnimatedSplashOverlay />
       {waiting ? fallback : (
         <AuthContext.Provider value={{ initialProfile: member ? session.profile : null, signedIn, signedOut }}>

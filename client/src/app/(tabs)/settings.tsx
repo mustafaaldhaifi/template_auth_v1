@@ -1,9 +1,13 @@
+import Constants from 'expo-constants';
 import { router } from 'expo-router';
 import { SymbolView } from 'expo-symbols';
-import { Pressable, ScrollView, StyleSheet, Text, useColorScheme, View } from 'react-native';
+import { useState } from 'react';
+import { Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 
-import { dark, light, styles } from '@/components/auth/registration-styles';
+import { AppearancePicker } from '@/components/appearance-picker';
+import { styles } from '@/components/auth/registration-styles';
+import { appearanceLabels, useAppearance } from '@/hooks/use-appearance';
 
 const sections = [
   { title: 'الحساب', items: [
@@ -11,13 +15,21 @@ const sections = [
     { label: 'إدارة الجلسات', href: '/sessions', icon: { ios: 'laptopcomputer.and.iphone', android: 'devices', web: 'devices' } },
   ] },
   { title: 'التفضيلات', items: [
-    { label: 'المظهر', href: null, icon: { ios: 'circle.lefthalf.filled', android: 'contrast', web: 'contrast' } },
+    { label: 'الإشعارات', href: null, icon: { ios: 'bell', android: 'notifications', web: 'notifications' } },
+    { label: 'المظهر', href: null, picker: true, icon: { ios: 'circle.lefthalf.filled', android: 'contrast', web: 'contrast' } },
     { label: 'اللغة', href: null, icon: { ios: 'globe', android: 'language', web: 'language' } },
+  ] },
+  { title: 'حول التطبيق', items: [
+    { label: 'سياسة الخصوصية', href: null, icon: { ios: 'lock.shield', android: 'shield', web: 'shield' } },
+    { label: 'شروط الاستخدام', href: null, icon: { ios: 'doc.text', android: 'description', web: 'description' } },
+    { label: 'الإصدار', href: null, value: Constants.expoConfig?.version ?? 'غير متاح',
+      icon: { ios: 'info.circle', android: 'info', web: 'info' } },
   ] },
 ] as const;
 
 export default function SettingsScreen() {
-  const colors = useColorScheme() === 'dark' ? dark : light;
+  const { colors, preference, saveFailed } = useAppearance();
+  const [showPicker, setShowPicker] = useState(false);
 
   return (
     <SafeAreaView style={[styles.page, { backgroundColor: colors.canvas }]} edges={['top', 'left', 'right']}>
@@ -28,9 +40,10 @@ export default function SettingsScreen() {
             <View key={section.title} style={local.section}>
               <Text style={[styles.label, { color: colors.muted }]}>{section.title}</Text>
               <View style={[styles.card, local.group, { backgroundColor: colors.surface }]}>
-                {section.items.map(({ label, icon, href }, index) => (
-                  <Pressable key={label} accessibilityRole={href ? 'link' : 'button'}
-                    disabled={!href} onPress={href ? () => router.push(href) : undefined}
+                {section.items.map(({ label, icon, href, ...meta }, index) => (
+                  <Pressable key={label} accessibilityRole={href ? 'link' : 'value' in meta ? 'text' : 'button'}
+                    disabled={!href && !('picker' in meta)}
+                    onPress={href ? () => router.push(href) : 'picker' in meta ? () => setShowPicker(true) : undefined}
                     style={({ pressed }) => [local.row, {
                       borderTopWidth: index ? StyleSheet.hairlineWidth : 0, borderColor: colors.border,
                       backgroundColor: pressed ? colors.soft : colors.surface,
@@ -38,18 +51,31 @@ export default function SettingsScreen() {
                     <View style={[local.icon, { backgroundColor: colors.soft }]}>
                       <SymbolView name={icon} size={23} tintColor={colors.accent} />
                     </View>
-                    <Text style={[local.label, { color: href ? colors.ink : colors.muted }]}>{label}</Text>
-                    {href ? (
+                    <Text style={[local.label, { color: href || 'picker' in meta ? colors.ink : colors.muted }]}>{label}</Text>
+                    {'picker' in meta && (
+                      <Text style={[styles.label, { color: colors.accent }]}>{appearanceLabels[preference]}</Text>
+                    )}
+                    {href || 'picker' in meta ? (
                       <SymbolView name={{ ios: 'chevron.left', android: 'chevron_left', web: 'chevron_left' }}
                         size={21} tintColor={colors.muted} />
-                    ) : <Text style={[local.soon, { color: colors.muted, backgroundColor: colors.canvas }]}>قريبًا</Text>}
+                    ) : (
+                      <Text style={[local.badge, { color: colors.muted, backgroundColor: colors.canvas }]}>
+                        {'value' in meta ? meta.value : 'قريبًا'}
+                      </Text>
+                    )}
                   </Pressable>
                 ))}
               </View>
+              {saveFailed && section.items.some(item => 'picker' in item) && (
+                <Text accessibilityRole="alert" style={[styles.error, { color: colors.error }]}>
+                  تم تطبيق المظهر، لكن تعذّر حفظه على هذا الجهاز.
+                </Text>
+              )}
             </View>
           ))}
         </View>
       </ScrollView>
+      {showPicker && <AppearancePicker onClose={() => setShowPicker(false)} />}
     </SafeAreaView>
   );
 }
@@ -62,5 +88,5 @@ const local = StyleSheet.create({
   row: { flexDirection: 'row-reverse', alignItems: 'center', gap: 14, minHeight: 76, padding: 16 },
   icon: { width: 42, height: 42, alignItems: 'center', justifyContent: 'center', borderRadius: 14 },
   label: { flex: 1, textAlign: 'right', fontSize: 17, fontWeight: '600' },
-  soon: { fontSize: 13, fontWeight: '600', paddingHorizontal: 11, paddingVertical: 5, borderRadius: 12 },
+  badge: { fontSize: 13, fontWeight: '600', paddingHorizontal: 11, paddingVertical: 5, borderRadius: 12 },
 });

@@ -1,11 +1,12 @@
 import { router } from 'expo-router';
 import { SymbolView } from 'expo-symbols';
-import { Platform, Pressable, StyleSheet, Text, useColorScheme, View } from 'react-native';
+import { Platform, Pressable, StyleSheet, Text, View } from 'react-native';
 
-import { dark, light, styles } from '@/components/auth/registration-styles';
+import { useAppearance } from '@/hooks/use-appearance';
+import { styles } from '@/components/auth/registration-styles';
 
 export function SettingsHeader({ title }: { title: string }) {
-  const colors = useColorScheme() === 'dark' ? dark : light;
+  const { colors } = useAppearance();
 
   return (
     <View style={[local.header, { backgroundColor: colors.surface, borderBottomColor: colors.border }]}>

@@ -1,13 +1,15 @@
 import { useFocusEffect } from 'expo-router';
 import { useCallback, useRef, useState } from 'react';
-import { Pressable, Text, useColorScheme, View } from 'react-native';
+import { Pressable, Text, View } from 'react-native';
 
-import { dark, light, styles } from '@/components/auth/registration-styles';
+import { useAppearance } from '@/hooks/use-appearance';
+import { styles } from '@/components/auth/registration-styles';
 import { TurnstileWidget } from '@/components/auth/TurnstileWidget';
 
 type Action = 'register' | 'resend-code' | 'login' | 'forgot-password';
 export type WidgetProps = {
   sitekey: string;
+  theme: 'light' | 'dark';
   action: Action;
   finish: (token?: string) => void;
 };
@@ -22,7 +24,7 @@ const tokenLifetime = 270_000;
  * 3. Consume the token once and keep retries independent of the form draft.
  */
 export function useTurnstile(action: Action | null) {
-  const colors = useColorScheme() === 'dark' ? dark : light;
+  const { colors, scheme } = useAppearance();
   const [width, setWidth] = useState(0);
   // NOTE: Flexible Turnstile has a minimum width of 300px.
   const scale = width > 0 ? Math.min(1, width / 300) : 1;
@@ -55,7 +57,7 @@ export function useTurnstile(action: Action | null) {
       timer = setTimeout(retry, tokenLifetime);
     };
     timer = setTimeout(() => finish(), 90000);
-    setWidget({ sitekey: validKey, action, finish });
+    setWidget({ sitekey: validKey, action, theme: scheme, finish });
     return () => {
       active = false;
       clearTimeout(timer);
@@ -64,7 +66,7 @@ export function useTurnstile(action: Action | null) {
       setWidget(null);
       setFailed(false);
     };
-  }, [action, cycle, retry]));
+  }, [action, cycle, retry, scheme]));
 
   // STEP 3: The caller pauses the widget while the submitted request is pending.
   function consume() {

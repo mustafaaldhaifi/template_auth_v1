@@ -2,11 +2,12 @@ import { useFocusEffect } from 'expo-router';
 import { SymbolView } from 'expo-symbols';
 import { useCallback, useRef, useState } from 'react';
 import {
-  ActivityIndicator, Pressable, ScrollView, StyleSheet, Text, useColorScheme, View,
+  ActivityIndicator, Pressable, ScrollView, StyleSheet, Text, View,
 } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 
-import { dark, light, styles } from '@/components/auth/registration-styles';
+import { useAppearance } from '@/hooks/use-appearance';
+import { styles } from '@/components/auth/registration-styles';
 import { SettingsHeader } from '@/components/settings-header';
 import { useAuth } from '@/hooks/use-auth';
 import { SessionEnded } from '@/services/auth/session';
@@ -28,7 +29,7 @@ function deviceLabel(row: AccountSession) {
  */
 export default function SessionsScreen() {
   const { signedOut } = useAuth();
-  const colors = useColorScheme() === 'dark' ? dark : light;
+  const { colors } = useAppearance();
   const [rows, setRows] = useState<AccountSession[]>([]);
   const [confirm, setConfirm] = useState<string | null>(null);
   const [busy, setBusy] = useState(true);

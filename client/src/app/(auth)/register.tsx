@@ -3,11 +3,12 @@ import { SymbolView } from 'expo-symbols';
 import { useEffect, useState } from 'react';
 import {
   ActivityIndicator, Keyboard, KeyboardAvoidingView, Platform, Pressable, ScrollView,
-  Text, TextInput, useColorScheme, useWindowDimensions, View,
+  Text, TextInput, useWindowDimensions, View,
 } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 
-import { dark, light, styles } from '@/components/auth/registration-styles';
+import { useAppearance } from '@/hooks/use-appearance';
+import { styles } from '@/components/auth/registration-styles';
 import { VerificationForm } from '@/components/auth/VerificationForm';
 import { useRegister } from '@/hooks/use-register';
 
@@ -50,7 +51,7 @@ export default function RegisterScreen() {
   // STEP 1: Release the signup form on submission and briefly confirm success before login.
   const registration = useRegister();
   const { ready, attempt, complete, error } = registration;
-  const colors = useColorScheme() === 'dark' ? dark : light;
+  const { colors } = useAppearance();
   const { width } = useWindowDimensions();
   const { setComplete } = registration;
   useEffect(() => {
@@ -104,7 +105,7 @@ type Registration = ReturnType<typeof useRegister>;
  */
 function SignupForm({ loading, run, reset, verification }: Registration) {
   // STEP 1: Keep all form state local to this screen.
-  const colors = useColorScheme() === 'dark' ? dark : light;
+  const { colors } = useAppearance();
   const { width } = useWindowDimensions();
   const [values, setValues] = useState(initial);
   const [visited, setVisited] = useState<Partial<Record<Field, boolean>>>({});

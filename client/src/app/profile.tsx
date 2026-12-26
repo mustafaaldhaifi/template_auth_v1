@@ -1,17 +1,18 @@
 import { useRef, useState } from 'react';
 import {
-  ActivityIndicator, Pressable, ScrollView, StyleSheet, Text, useColorScheme, View,
+  ActivityIndicator, Pressable, ScrollView, StyleSheet, Text, View,
 } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 
-import { dark, light, styles } from '@/components/auth/registration-styles';
+import { useAppearance } from '@/hooks/use-appearance';
+import { styles } from '@/components/auth/registration-styles';
 import { SettingsHeader } from '@/components/settings-header';
 import { useAuth } from '@/hooks/use-auth';
 import { logout } from '@/services/auth/logout';
 import { useAccountProfile } from '@/hooks/use-account-profile';
 
 export default function ProfileScreen() {
-  const colors = useColorScheme() === 'dark' ? dark : light;
+  const { colors } = useAppearance();
   const { signedOut } = useAuth();
   const { profile, error, setError, retry } = useAccountProfile();
   const [leaving, setLeaving] = useState(false);
