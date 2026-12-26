@@ -66,6 +66,6 @@ export async function restoreAttempt(purpose: 'signup' | 'recovery' = 'signup') 
 export function readAttempt(identifier: string, data: CodeResponse): Attempt {
   // NOTE: The server can reuse a code, so its expiry cannot date this response.
   const attempt = parseAttempt({ ...data, identifier, resendAt: Date.now() + 30_000 });
-  if (!attempt) throw new Error('استجابة غير متوقعة من خادم التحقق.');
+  if (!attempt) throw new Error('invalidVerificationResponse');
   return attempt;
 }

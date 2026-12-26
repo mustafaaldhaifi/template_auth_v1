@@ -1,6 +1,8 @@
 import { router, useFocusEffect } from 'expo-router';
 import { useCallback, useEffect, useRef, useState } from 'react';
 
+import type { TranslationKey } from '@/constants/en';
+import { errorKey } from '@/hooks/use-language';
 import { restoreAttempt, saveAttempt, verificationTimes, type Attempt } from '@/services/auth/attempt';
 import { requestRecovery, resetPassword } from '@/services/auth/recovery';
 import { ApiError } from '@/services/auth/request';
@@ -21,8 +23,8 @@ export function useRecovery() {
   const [code, setCode] = useState('');
   const [password, setPassword] = useState('');
   const [confirmation, setConfirmation] = useState('');
-  const [error, setError] = useState('');
-  const [notice, setNotice] = useState('');
+  const [error, setError] = useState<TranslationKey | ''>('');
+  const [notice, setNotice] = useState<TranslationKey | ''>('');
   const [busy, setBusy] = useState<Operation | null>(null);
   const [now, setNow] = useState(Date.now);
   const [retryAt, setRetryAt] = useState(0);
@@ -52,7 +54,7 @@ export function useRecovery() {
         setEmail(saved.identifier);
       }
     }).catch(() => {
-      if (active) setError('تعذّر استعادة الطلب السابق.');
+      if (active) setError('recoveryRestoreFailed');
     }).finally(() => { if (active) setReady(true); });
     return () => { active = false; };
   }, []);
@@ -72,8 +74,8 @@ export function useRecovery() {
     clearSecrets();
     setAttempt(null);
     setNotice('');
-    setError('انتهت صلاحية الطلب. اطلب رمزًا جديدًا.');
-    void saveAttempt(null, 'recovery').catch(() => setError('تعذّر حذف الطلب السابق.'));
+    setError('recoveryRequestExpired');
+    void saveAttempt(null, 'recovery').catch(() => setError('previousRequestDeleteFailed'));
   }, [attempt, busy, now, clearSecrets]);
   useEffect(() => {
     if (!complete || !focused.current) return;
@@ -99,12 +101,12 @@ export function useRecovery() {
     if (pending.current || !ready || complete) return;
     if (operation === 'send') {
       if (Date.now() < resendAt || !verification.ready) return;
-      if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email.trim())) return setError('أدخل بريدًا إلكترونيًا صحيحًا.');
+      if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email.trim())) return setError('invalidEmail');
     } else if (operation === 'reset') {
-      if (!attempt || Date.now() >= Date.parse(attempt.expire_at)) return setError('انتهت صلاحية الرمز.');
-      if (code.length !== 6) return setError('أدخل الرمز المكوّن من ٦ أرقام.');
-      if (password.length < 8 || !password.trim()) return setError('استخدم ٨ أحرف على الأقل لكلمة المرور.');
-      if (password !== confirmation) return setError('كلمتا المرور غير متطابقتين.');
+      if (!attempt || Date.now() >= Date.parse(attempt.expire_at)) return setError('codeExpired');
+      if (code.length !== 6) return setError('sixDigitCodeRequired');
+      if (password.length < 8 || !password.trim()) return setError('passwordTooShort');
+      if (password !== confirmation) return setError('passwordMismatch');
     }
     pending.current = true;
     setBusy(operation);
@@ -117,7 +119,7 @@ export function useRecovery() {
         next = await requestRecovery(attempt?.identifier ?? email, verification.consume());
         setCode('');
         setNow(Date.now());
-        if (attempt) setNotice('تم طلب رمز جديد. استخدم آخر رمز وصلك.');
+        if (attempt) setNotice('newCodeRequested');
       } else {
         if (operation === 'reset' && attempt) await resetPassword(attempt, code, password);
         clearSecrets();
@@ -126,7 +128,7 @@ export function useRecovery() {
       // STEP 3: Never repeat a successful password change because local storage failed.
       setAttempt(next);
       await saveAttempt(next, 'recovery').catch(() => {
-        setError(next ? 'تعذّر حفظ الطلب. لا تحدّث الصفحة.' : 'تعذّر حذف الطلب من الجهاز.');
+        setError(next ? 'recoverySaveFailed' : 'recoveryDeleteFailed');
       });
       if (operation === 'reset') setComplete(true);
     } catch (cause) {
@@ -135,7 +137,7 @@ export function useRecovery() {
         setNow(Date.now());
         setRetryAt(Date.now() + 30000);
       }
-      setError(cause instanceof Error ? cause.message : 'تعذّر إتمام الطلب.');
+      setError(errorKey(cause, 'requestFailed'));
     } finally {
       pending.current = false;
       setBusy(null);

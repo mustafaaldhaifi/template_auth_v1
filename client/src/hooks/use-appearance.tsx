@@ -7,7 +7,7 @@ import { useColorScheme } from '@/hooks/use-color-scheme';
 
 const key = 'app.appearance';
 const web = Platform.OS === 'web';
-export const appearanceLabels = { system: 'حسب النظام', light: 'فاتح', dark: 'داكن' };
+export const appearanceLabels = { system: 'systemDefault', light: 'light', dark: 'dark' } as const;
 type Preference = keyof typeof appearanceLabels;
 
 type AppearanceState = {

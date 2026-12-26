@@ -2,37 +2,39 @@ import * as Device from 'expo-device';
 import * as SecureStore from 'expo-secure-store';
 import { Platform } from 'react-native';
 
-const messages: Record<number, string> = {
-  1011: 'أكمل التحقق الأمني للمتابعة.',
-  1012: 'فشل التحقق الأمني أو انتهت صلاحيته. حاول مجددًا.',
-  1013: 'خدمة التحقق الأمني غير متاحة حاليًا.',
-  1005: 'البريد الإلكتروني أو كلمة المرور غير صحيحة.',
-  9002: 'خدمة تسجيل الدخول غير متاحة الآن.',
-  9003: 'خدمة الجلسات غير متاحة الآن.',
-  1008: 'تعذّر التحقق من مصدر الطلب.',
-  2001: 'راجع البيانات المدخلة.',
-  2003: 'منصة الجهاز غير مدعومة.',
-  3001: 'تعذّر العثور على الجهاز. ابدأ التسجيل من جديد.',
-  3002: 'معرّف الجهاز مفقود. ابدأ التسجيل من جديد.',
-  3003: 'معرّف الجهاز غير صالح.',
-  4001: 'البريد الإلكتروني مسجّل مسبقًا.',
-  4003: 'هذا الحساب مسجّل مسبقًا.',
-  5006: 'انتظر 30 ثانية قبل طلب رمز جديد.',
-  5001: 'الرمز غير صحيح أو انتهت صلاحيته.',
-  5002: 'محاولة التسجيل غير صالحة. ابدأ التسجيل من جديد.',
-  5003: 'تعذّر إرسال رمز التحقق. حاول لاحقًا.',
-  9001: 'حدث خطأ في الخادم. حاول لاحقًا.',
+import type { TranslationKey } from '@/constants/en';
+
+const messages: Record<number, TranslationKey> = {
+  1011: 'securityCheckRequired',
+  1012: 'securityCheckFailed',
+  1013: 'securityCheckUnavailable',
+  1005: 'invalidCredentials',
+  9002: 'signInUnavailable',
+  9003: 'sessionsUnavailable',
+  1008: 'invalidOrigin',
+  2001: 'invalidInput',
+  2003: 'unsupportedPlatform',
+  3001: 'deviceNotFound',
+  3002: 'missingDeviceId',
+  3003: 'invalidDeviceId',
+  4001: 'emailAlreadyRegistered',
+  4003: 'accountAlreadyRegistered',
+  5006: 'resendCooldown',
+  5001: 'invalidOrExpiredCode',
+  5002: 'invalidRegistration',
+  5003: 'codeSendFailed',
+  9001: 'serverError',
 };
 
 export const uuid = /^[0-9a-f]{8}(?:-[0-9a-f]{4}){3}-[0-9a-f]{12}$/i;
-const unavailable = 'تعذّر الاتصال بالخادم. تحقق من الاتصال وحاول مجددًا.';
+const unavailable = 'connectionFailed';
 
 export const origin = process.env.EXPO_PUBLIC_API_URL?.trim().replace(/\/+$/, '');
 export const web = Platform.OS === 'web';
 
 export class ApiError extends Error {
   constructor(readonly code: number) {
-    super(messages[code] || 'تعذّر إتمام الطلب. حاول مجددًا.');
+    super(messages[code] || 'requestRetry');
   }
 }
 
@@ -50,13 +52,13 @@ export async function request(
   // STEP 1: Browsers use the same-origin rewrite and an HttpOnly cookie.
   if (!origin || !/^https:\/\/[^/?#@\s]+$/i.test(origin) &&
       !(__DEV__ && /^http:\/\/[^/?#@\s]+$/i.test(origin))) {
-    throw new Error('رابط خادم المصادقة غير مضبوط.');
+    throw new Error('authUrlMissing');
   }
   const establishesDevice = action === 'register' || action === 'login' || action === 'forgot-password';
   const platform = web ? 3 : Platform.OS === 'android' ? 1 : 2;
   const key = 'installation_id.' + new URL(origin).hostname;
   const installation = web ? null : await SecureStore.getItemAsync(key).catch(() => {
-    throw new Error('تعذّر قراءة معرّف الجهاز.');
+    throw new Error('deviceIdReadFailed');
   });
 
   // STEP 2: Apply the same timeout and installation context to all authentication requests.
@@ -87,18 +89,18 @@ export async function request(
     });
     data = response.status === 404 ? null : await response.json();
   } catch {
-    throw new Error(controller.signal.aborted ? 'انتهت مهلة الطلب. حاول مجددًا.' : unavailable);
+    throw new Error(controller.signal.aborted ? 'requestTimeout' : unavailable);
   } finally {
     clearTimeout(timeout);
   }
 
   // STEP 3: Login, registration and recovery can establish a new installation.
-  if (response.status === 404) throw new Error('مسار المصادقة غير موجود. راجع عنوان الخادم.');
+  if (response.status === 404) throw new Error('authEndpointMissing');
   if (!response.ok) throw new ApiError(data?.code);
   if (!web && establishesDevice && installation !== data?.installation_id) {
-    if (!uuid.test(data?.installation_id)) throw new Error('معرّف الجهاز غير صالح.');
+    if (!uuid.test(data?.installation_id)) throw new Error('invalidDeviceId');
     await SecureStore.setItemAsync(key, data.installation_id).catch(() => {
-      throw new Error('تعذّر حفظ معرّف الجهاز. أعد المحاولة.');
+      throw new Error('deviceIdSaveFailed');
     });
   }
   return data;

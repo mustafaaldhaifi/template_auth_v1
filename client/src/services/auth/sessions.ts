@@ -26,7 +26,7 @@ export async function manageSessions(action: SessionAction): Promise<AccountSess
   const data = await protectedRequest('sessions', action);
   if (!Array.isArray(data?.sessions) || !data.sessions.every(validSession) ||
       data.sessions.filter((row: AccountSession) => row.is_current).length !== 1) {
-    throw new Error('تعذّر قراءة بيانات الجلسات.');
+    throw new Error('invalidSessionsData');
   }
   return data.sessions;
 }

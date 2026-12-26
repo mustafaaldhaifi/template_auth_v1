@@ -1,6 +1,8 @@
 import { useEffect, useRef, useState } from 'react';
 import { useTurnstile } from './use-turnstile';
 
+import type { TranslationKey } from '@/constants/en';
+import { errorKey } from '@/hooks/use-language';
 import {
   register, resendCode, restoreAttempt, saveAttempt, verificationTimes, verifyCode, type Attempt, type Signup,
 } from '@/services/auth/register';
@@ -18,12 +20,12 @@ export function useRegister() {
   const [ready, setReady] = useState(false);
   const [attempt, setAttempt] = useState<Attempt | null>(null);
   const [complete, setComplete] = useState(false);
-  const [error, setError] = useState('');
+  const [error, setError] = useState<TranslationKey | ''>('');
   useEffect(() => {
     let active = true;
     restoreAttempt()
       .then(saved => { if (active) setAttempt(saved); })
-      .catch(() => { if (active) setError('تعذّر استعادة محاولة التسجيل.'); })
+      .catch(() => { if (active) setError('registrationRestoreFailed'); })
       .finally(() => { if (active) setReady(true); });
     return () => { active = false; };
   }, []);
@@ -63,13 +65,13 @@ export function useRegister() {
       } else if (attempt && action.type === 'verify') await verifyCode(attempt, action.code);
 
       await saveAttempt(next).catch(() => {
-        setError(next ? 'تعذّر حفظ المحاولة. لا تحدّث الصفحة.' : 'تعذّر حذف المحاولة من الجهاز.');
+        setError(next ? 'registrationSaveFailed' : 'registrationDeleteFailed');
       });
       setAttempt(next);
       setComplete(action.type === 'verify');
     } catch (cause) {
       // STEP 3: Preserve the previous attempt so the user can retry.
-      setError(cause instanceof Error ? cause.message : 'تعذّر إتمام الطلب.');
+      setError(errorKey(cause, 'requestFailed'));
     } finally {
       pending.current = false;
       setLoading(false);

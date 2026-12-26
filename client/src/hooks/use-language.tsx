@@ -3,13 +3,21 @@ import { createContext, useContext, useEffect, useState, type ReactNode } from '
 import { AppState, Platform } from 'react-native';
 
 import { localizedStyles } from '@/components/auth/registration-styles';
-import { english } from '@/constants/english';
+import { ar } from '@/constants/ar';
+import { en, type TranslationKey } from '@/constants/en';
+
+const translations = { ar, en };
 
 const key = 'app.language';
 const web = Platform.OS === 'web';
-export const languageLabels = { ar: 'العربية', en: 'English', system: 'حسب النظام' };
+export const languageLabels = { ar: 'arabicLanguage', en: 'englishLanguage', system: 'systemDefault' } as const;
 type Preference = keyof typeof languageLabels;
 type Language = Exclude<Preference, 'system'>;
+
+export function errorKey(cause: unknown, fallback: TranslationKey): TranslationKey {
+  if (cause instanceof Error && Object.hasOwn(en, cause.message)) return cause.message as TranslationKey;
+  return fallback;
+}
 
 function systemLanguage(): Language {
   const locale = web ? navigator.language : Intl.DateTimeFormat().resolvedOptions().locale;
@@ -30,7 +38,7 @@ type LanguageState = {
   preference: Preference;
   rtl: boolean;
   styles: typeof localizedStyles.ar;
-  t: (message: string, count?: number) => string;
+  t: (key: TranslationKey, count?: number) => string;
   select: (choice: Preference) => void;
   saveFailed: boolean;
 };
@@ -63,7 +71,7 @@ export function LanguageProvider({ children }: { children: ReactNode }) {
     return () => subscription.remove();
   }, []);
 
-  // STEP 2: Translate display strings only, leaving account data untouched.
+  // STEP 2: Resolve display keys from the selected dictionary, leaving account data untouched.
   const language = preference === 'system' ? system : preference;
   const rtl = language === 'ar';
   useEffect(() => {
@@ -72,8 +80,8 @@ export function LanguageProvider({ children }: { children: ReactNode }) {
     document.documentElement.dir = rtl ? 'rtl' : 'ltr';
   }, [language, rtl]);
 
-  function t(message: string, count?: number) {
-    const text = !rtl && Object.hasOwn(english, message) ? english[message] : message;
+  function t(key: TranslationKey, count?: number) {
+    const text = translations[language][key];
     return count === undefined ? text : text.replace('{count}', String(count));
   }
 

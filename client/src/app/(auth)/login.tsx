@@ -7,8 +7,9 @@ import {
 } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 
+import type { TranslationKey } from '@/constants/en';
 import { useAppearance } from '@/hooks/use-appearance';
-import { useLanguage } from '@/hooks/use-language';
+import { errorKey, useLanguage } from '@/hooks/use-language';
 import { login } from '@/services/auth/login';
 import { useAuth } from '@/hooks/use-auth';
 import { useTurnstile } from '@/hooks/use-turnstile';
@@ -27,7 +28,7 @@ export default function LoginScreen() {
   const [email, setEmail] = useState('');
   const [password, setPassword] = useState('');
   const [visible, setVisible] = useState(false);
-  const [error, setError] = useState('');
+  const [error, setError] = useState<TranslationKey | ''>('');
   const [loading, setLoading] = useState(false);
   const pending = useRef(false);
   const verification = useTurnstile(loading ? null : 'login');
@@ -42,8 +43,8 @@ export default function LoginScreen() {
   async function submit() {
     // STEP 1: Existing accounts need only a nonempty password.
     if (pending.current || disabled) return;
-    if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email.trim())) return setError('أدخل بريدًا إلكترونيًا صحيحًا.');
-    if (!password) return setError('أدخل كلمة المرور.');
+    if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email.trim())) return setError('invalidEmail');
+    if (!password) return setError('passwordRequired');
     Keyboard.dismiss();
     pending.current = true;
     setLoading(true);
@@ -58,7 +59,7 @@ export default function LoginScreen() {
       signedIn();
     } catch (cause) {
       // STEP 3: Keep the form available for a retry.
-      setError(cause instanceof Error ? cause.message : 'تعذّر تسجيل الدخول.');
+      setError(errorKey(cause, 'signInFailed'));
     } finally {
       pending.current = false;
       setLoading(false);
@@ -76,13 +77,13 @@ export default function LoginScreen() {
                 <SymbolView name={{ ios: 'person.circle', android: 'account_circle', web: 'account_circle' }}
                   tintColor={colors.accent} size={34} />
               </View>
-              <Text accessibilityRole="header" style={[styles.title, { color: colors.ink }]}>{t('تسجيل الدخول')}</Text>
-              <Text style={[styles.subtitle, { color: colors.muted }]}>{t('أدخل بريدك الإلكتروني وكلمة المرور')}</Text>
+              <Text accessibilityRole="header" style={[styles.title, { color: colors.ink }]}>{t('signIn')}</Text>
+              <Text style={[styles.subtitle, { color: colors.muted }]}>{t('signInPrompt')}</Text>
             </View>
             <View style={styles.field}>
-              <Text style={[styles.label, { color: colors.ink }]}>{t('البريد الإلكتروني')}</Text>
+              <Text style={[styles.label, { color: colors.ink }]}>{t('email')}</Text>
               <View style={[styles.control, { borderColor: colors.border }]}>
-                <TextInput accessibilityLabel={t('البريد الإلكتروني')} 
+                <TextInput accessibilityLabel={t('email')}
                   autoComplete="email" keyboardType="email-address" autoCorrect={false} autoCapitalize="none"
                   editable={!loading} value={email} maxLength={254} placeholderTextColor={colors.muted}
                   style={[styles.input, styles.ltrInput, { color: colors.ink }]}
@@ -90,17 +91,17 @@ export default function LoginScreen() {
               </View>
             </View>
             <View style={styles.field}>
-              <Text style={[styles.label, { color: colors.ink }]}>{t('كلمة المرور')}</Text>
+              <Text style={[styles.label, { color: colors.ink }]}>{t('password')}</Text>
               <View style={[styles.control, { borderColor: colors.border }]}>
                 <Pressable accessibilityRole="button" style={styles.toggle}
-                  accessibilityLabel={visible ? t('إخفاء كلمة المرور') : t('إظهار كلمة المرور')}
+                  accessibilityLabel={visible ? t('hidePassword') : t('showPassword')}
                   onPress={() => setVisible(!visible)}>
                   <SymbolView name={visible
                     ? { ios: 'eye.slash', android: 'visibility_off', web: 'visibility_off' }
                     : { ios: 'eye', android: 'visibility', web: 'visibility' }}
                     size={21} tintColor={colors.muted} />
                 </Pressable>
-                <TextInput accessibilityLabel={t('كلمة المرور')} 
+                <TextInput accessibilityLabel={t('password')}
                   autoComplete="current-password" autoCorrect={false} autoCapitalize="none"
                   editable={!loading} value={password} maxLength={128} placeholderTextColor={colors.muted}
                   secureTextEntry={!visible} returnKeyType="go" onSubmitEditing={submit}
@@ -110,16 +111,16 @@ export default function LoginScreen() {
             </View>
             <Link href="/forgot-password" onPress={() => { setPassword(''); setVisible(false); setError(''); }}
               style={[styles.resendLink, { color: colors.accent, alignSelf: rtl ? 'flex-end' : 'flex-start' }]}>
-              {t('نسيت كلمة المرور؟')}
+              {t('forgotPassword')}
             </Link>
             {verification.inline}
             {!!error && <Text accessibilityRole="alert" style={[styles.error, { color: colors.error }]}>{t(error)}</Text>}
-            <Pressable accessibilityRole="button" accessibilityLabel={t('تسجيل الدخول')} disabled={disabled}
+            <Pressable accessibilityRole="button" accessibilityLabel={t('signIn')} disabled={disabled}
               onPress={submit} style={({ pressed }) => [styles.button, { marginTop: 0, backgroundColor: colors.accent, opacity: disabled ? 0.55 : pressed ? 0.8 : 1 }]}>
               {loading ? <ActivityIndicator color={colors.surface} /> :
-                <Text style={[styles.buttonText, { color: colors.surface }]}>{t('تسجيل الدخول')}</Text>}
+                <Text style={[styles.buttonText, { color: colors.surface }]}>{t('signIn')}</Text>}
             </Pressable>
-            <Link replace href="/register" style={[styles.subtitle, { color: colors.accent }]}>{t('ليس لديك حساب؟ إنشاء حساب')}</Link>
+            <Link replace href="/register" style={[styles.subtitle, { color: colors.accent }]}>{t('signUpLink')}</Link>
           </View>
         </ScrollView>
       </KeyboardAvoidingView>

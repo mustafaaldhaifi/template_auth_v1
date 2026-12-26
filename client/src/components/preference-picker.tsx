@@ -23,7 +23,7 @@ export function PreferencePicker({ kind, onClose }: { kind: Picker; onClose: () 
   const locale = useLanguage();
   const { styles, t } = locale;
   const { colors } = appearance;
-  const title = kind === 'language' ? t('اللغة') : t('المظهر');
+  const title = kind === 'language' ? t('language') : t('appearance');
   const choices = kind === 'language'
     ? languages.map(({ id, icon }) => ({
         icon, label: t(languageLabels[id]), checked: locale.preference === id, choose: () => locale.select(id),
@@ -39,7 +39,7 @@ export function PreferencePicker({ kind, onClose }: { kind: Picker; onClose: () 
         <View style={[styles.card, local.card, { backgroundColor: colors.surface }]}>
           <View style={[local.header, styles.row]}>
             <Text accessibilityRole="header" style={[local.title, { color: colors.ink }]}>{title}</Text>
-            <Pressable accessibilityRole="button" accessibilityLabel={t('إغلاق')} onPress={onClose}
+            <Pressable accessibilityRole="button" accessibilityLabel={t('close')} onPress={onClose}
               style={[local.close, { backgroundColor: colors.canvas }]}>
               <SymbolView name={{ ios: 'xmark', android: 'close', web: 'close' }} size={20} tintColor={colors.ink} />
             </Pressable>

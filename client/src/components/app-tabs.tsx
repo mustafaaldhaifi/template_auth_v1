@@ -33,14 +33,14 @@ export default function AppTabs() {
       },
     }}>
       <Tabs.Screen name="index" options={{
-        title: t('الرئيسية'),
+        title: t('home'),
         tabBarIcon: ({ color, focused }) => (
           <SymbolView name={{ ios: focused ? 'house.fill' : 'house', android: 'home', web: 'home' }}
             size={23} tintColor={color} />
         ),
       }} />
       <Tabs.Screen name="settings" options={{
-        title: t('الإعدادات'),
+        title: t('settings'),
         tabBarIcon: ({ color }) => (
           <SymbolView name={{ ios: 'gearshape', android: 'settings', web: 'settings' }}
             size={23} tintColor={color} />

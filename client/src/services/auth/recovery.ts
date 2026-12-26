@@ -14,5 +14,5 @@ export async function resetPassword(attempt: Attempt, code: string, password: st
     code,
     new_password: password,
   });
-  if (data?.success !== true) throw new Error('تعذّر تغيير كلمة المرور.');
+  if (data?.success !== true) throw new Error('passwordChangeFailed');
 }

@@ -15,13 +15,13 @@ import { useRegister } from '@/hooks/use-register';
 const initial = { first: '', last: '', email: '', password: '', confirmation: '' };
 type Field = keyof typeof initial;
 const labels = {
-  first: 'الاسم الأول', last: 'اسم العائلة', email: 'البريد الإلكتروني',
-  password: 'كلمة المرور', confirmation: 'تأكيد كلمة المرور',
-};
+  first: 'firstName', last: 'lastName', email: 'email',
+  password: 'password', confirmation: 'confirmPassword',
+} as const;
 const hints = {
-  first: 'مثال محمد', last: 'مثال أحمد', email: 'name@example.com',
-  password: '٨ أحرف على الأقل', confirmation: 'أعد كتابة كلمة المرور',
-};
+  first: 'firstNamePlaceholder', last: 'lastNamePlaceholder', email: 'emailPlaceholder',
+  password: 'passwordLengthHint', confirmation: 'confirmPasswordPlaceholder',
+} as const;
 
 /**
  * Validate the draft locally without changing the password.
@@ -31,14 +31,14 @@ const hints = {
 function fieldError(key: Field, values: typeof initial) {
   // STEP 1: Reject blank input before checking the email format.
   const value = values[key];
-  if (!value.trim()) return 'هذا الحقل مطلوب';
+  if (!value.trim()) return 'requiredField';
   if (key === 'email' && !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(value.trim())) {
-    return 'أدخل بريدًا إلكترونيًا صحيحًا';
+    return 'invalidEmailField';
   }
 
   // STEP 2: Compare the original strings, including any spaces.
-  if (key === 'password' && value.length < 8) return 'استخدم ٨ أحرف على الأقل';
-  if (key === 'confirmation' && value !== values.password) return 'كلمتا المرور غير متطابقتين';
+  if (key === 'password' && value.length < 8) return 'passwordTooShortField';
+  if (key === 'confirmation' && value !== values.password) return 'passwordMismatchField';
   return '';
 }
 
@@ -70,7 +70,7 @@ export default function RegisterScreen() {
       <SymbolView name={{ ios: 'checkmark.circle', android: 'check_circle', web: 'check_circle' }}
         size={52} tintColor={colors.accent} />
       <Text accessibilityLiveRegion="polite" style={[styles.title, { color: colors.ink }]}>
-        {t('تم إنشاء حسابك بنجاح')}
+        {t('accountCreated')}
       </Text>
     </View>
   );
@@ -128,7 +128,7 @@ function SignupForm({ loading, run, reset, verification }: Registration) {
           {secret && (
             <Pressable
               accessibilityRole="button"
-              accessibilityLabel={t(visible[key] ? 'إخفاء' : 'إظهار') + ' ' + t(labels[key])}
+              accessibilityLabel={t(visible[key] ? 'hide' : 'show') + ' ' + t(labels[key])}
               onPress={() => setVisible(prev => ({ ...prev, [key]: !prev[key] }))}
               style={styles.toggle}>
               <SymbolView
@@ -180,8 +180,8 @@ function SignupForm({ loading, run, reset, verification }: Registration) {
           <SymbolView name={{ ios: 'person.badge.plus', android: 'person_add', web: 'person_add' }}
             tintColor={colors.accent} size={32} />
         </View>
-        <Text accessibilityRole="header" style={[styles.title, { color: colors.ink }]}>{t('إنشاء حساب')}</Text>
-        <Text style={[styles.subtitle, { color: colors.muted }]}>{t('أدخل بياناتك لإنشاء حساب جديد')}</Text>
+        <Text accessibilityRole="header" style={[styles.title, { color: colors.ink }]}>{t('createAccountTitle')}</Text>
+        <Text style={[styles.subtitle, { color: colors.muted }]}>{t('createAccountPrompt')}</Text>
       </View>
       <View style={width >= 360 ? styles.names : styles.stacked}>
         {renderField('first')}
@@ -202,7 +202,7 @@ function SignupForm({ loading, run, reset, verification }: Registration) {
         }}
         style={({ pressed }) => [styles.button, { marginTop: 0, backgroundColor: colors.accent, opacity: disabled ? 0.55 : pressed ? 0.8 : 1 }]}>
         <Text style={[styles.buttonText, { color: colors.surface }]}>
-          {loading ? t('جارٍ الإرسال…') : t('إنشاء الحساب')}
+          {loading ? t('sending') : t('createAccount')}
         </Text>
         {loading ? <ActivityIndicator color={colors.surface} /> : (
           <SymbolView name={rtl
@@ -211,7 +211,7 @@ function SignupForm({ loading, run, reset, verification }: Registration) {
             tintColor={colors.surface} size={21} />
         )}
       </Pressable>
-      <Link replace href="/login" style={[styles.subtitle, { color: colors.accent }]}>{t('لديك حساب؟ تسجيل الدخول')}</Link>
+      <Link replace href="/login" style={[styles.subtitle, { color: colors.accent }]}>{t('signInLink')}</Link>
     </>
   );
 }

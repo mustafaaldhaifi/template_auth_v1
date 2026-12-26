@@ -23,13 +23,13 @@ export default function HomeScreen() {
             </View>
             {profile ? (
               <Text accessibilityRole="header" style={[styles.title, { color: colors.ink }]}>
-                {t('أهلًا،')} {profile.first_name}
+                {t('welcome')} {profile.first_name}
               </Text>
             ) : error ? (
               <Text accessibilityRole="alert" style={[styles.subtitle, { color: colors.error }]}>{t(error)}</Text>
-            ) : <ActivityIndicator color={colors.accent} accessibilityLabel={t('جارٍ التحميل')} />}
+            ) : <ActivityIndicator color={colors.accent} accessibilityLabel={t('loading')} />}
             {profile && <Text style={[styles.subtitle, { color: colors.muted }]}>
-              {t('يمكنك إدارة ملفك الشخصي وجلساتك من الإعدادات.')}
+              {t('homeDescription')}
             </Text>}
           </View>
           {!!(profile || error) && (
@@ -37,7 +37,7 @@ export default function HomeScreen() {
               onPress={error ? retry : () => router.navigate('/settings')}
               style={({ pressed }) => [styles.button, { backgroundColor: colors.accent, opacity: pressed ? 0.8 : 1 }]}>
               <Text style={[styles.buttonText, { color: colors.surface }]}>
-                {error ? t('إعادة المحاولة') : t('فتح الإعدادات')}
+                {error ? t('retry') : t('openSettings')}
               </Text>
             </Pressable>
           )}

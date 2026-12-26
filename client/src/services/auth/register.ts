@@ -24,5 +24,5 @@ export async function resendCode({ identifier, code_identifier }: Attempt, turns
 
 export async function verifyCode({ identifier, code_identifier }: Attempt, code: string) {
   const data = await request('verify-code', { identifier, code_identifier, code });
-  if (data?.success !== true) throw new Error('تعذّر تأكيد الحساب. حاول مجددًا.');
+  if (data?.success !== true) throw new Error('accountVerificationFailed');
 }

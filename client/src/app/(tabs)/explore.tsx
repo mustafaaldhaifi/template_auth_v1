@@ -43,15 +43,15 @@ export default function TabTwoScreen() {
       } as const)]}>
       <ThemedView style={styles.container}>
         <ThemedView style={styles.titleContainer}>
-          <ThemedText type="subtitle">{t('استكشاف')}</ThemedText>
+          <ThemedText type="subtitle">{t('explore')}</ThemedText>
           <ThemedText style={styles.centerText} themeColor="textSecondary">
-            {t('يحتوي هذا القالب على أمثلة برمجية تساعدك على البدء.')}
+            {t('starterDescription')}
           </ThemedText>
 
           <ExternalLink href="https://docs.expo.dev" asChild>
             <Pressable style={({ pressed }) => pressed && styles.pressed}>
               <ThemedView type="backgroundElement" style={styles.linkButton}>
-                <ThemedText type="link">{t('توثيق Expo')}</ThemedText>
+                <ThemedText type="link">{t('expoDocumentation')}</ThemedText>
                 <SymbolView
                   tintColor={theme.text}
                   name={{ ios: 'arrow.up.right.square', android: 'link', web: 'link' }}
@@ -63,23 +63,23 @@ export default function TabTwoScreen() {
         </ThemedView>
 
         <ThemedView style={styles.sectionsWrapper}>
-          <Collapsible title={t('التوجيه حسب الملفات')}>
+          <Collapsible title={t('fileBasedRouting')}>
             <ThemedText type="small">
-              {t('من أمثلة ملفات الشاشات')} <ThemedText type="code">src/app/(tabs)/index.tsx</ThemedText> {t('و')}{' '}
+              {t('screenExamples')} <ThemedText type="code">src/app/(tabs)/index.tsx</ThemedText> {t('and')}{' '}
               <ThemedText type="code">src/app/(tabs)/explore.tsx</ThemedText>
             </ThemedText>
             <ThemedText type="small">
-              {t('يُضبط التنقل بين التبويبات في')} <ThemedText type="code">src/app/(tabs)/_layout.tsx</ThemedText>.
+              {t('tabNavigationSetup')} <ThemedText type="code">src/app/(tabs)/_layout.tsx</ThemedText>.
             </ThemedText>
             <ExternalLink href="https://docs.expo.dev/router/introduction">
-              <ThemedText type="linkPrimary">{t('معرفة المزيد')}</ThemedText>
+              <ThemedText type="linkPrimary">{t('learnMore')}</ThemedText>
             </ExternalLink>
           </Collapsible>
 
-          <Collapsible title={t('دعم أندرويد وiOS والويب')}>
+          <Collapsible title={t('platformSupport')}>
             <ThemedView type="backgroundElement" style={styles.collapsibleContent}>
               <ThemedText type="small">
-                {t('يمكنك تشغيل المشروع على أندرويد وiOS والويب. لفتح نسخة الويب اضغط على')} <ThemedText type="smallBold">w</ThemedText> {t('في نافذة الأوامر التي تشغّل المشروع.')}
+                {t('platformInstructions')} <ThemedText type="smallBold">w</ThemedText> {t('terminalInstructions')}
               </ThemedText>
               <Image
                 source={require('@/assets/images/tutorial-web.png')}
@@ -88,31 +88,31 @@ export default function TabTwoScreen() {
             </ThemedView>
           </Collapsible>
 
-          <Collapsible title={t('الصور')}>
+          <Collapsible title={t('images')}>
             <ThemedText type="small">
-              {t('لدعم كثافات الشاشة المختلفة، أضف إلى أسماء الصور الثابتة اللاحقتين')} <ThemedText type="code">@2x</ThemedText> {t('و')}{' '}
+              {t('imageDensityHint')} <ThemedText type="code">@2x</ThemedText> {t('and')}{' '}
               <ThemedText type="code">@3x</ThemedText>.
             </ThemedText>
             <Image source={require('@/assets/images/react-logo.png')} style={styles.imageReact} />
             <ExternalLink href="https://reactnative.dev/docs/images">
-              <ThemedText type="linkPrimary">{t('معرفة المزيد')}</ThemedText>
+              <ThemedText type="linkPrimary">{t('learnMore')}</ThemedText>
             </ExternalLink>
           </Collapsible>
 
-          <Collapsible title={t('المظهر الفاتح والداكن')}>
+          <Collapsible title={t('colorModes')}>
             <ThemedText type="small">
-              {t('يدعم القالب المظهرين الفاتح والداكن. يمكنك استخدام')}{' '}
-              <ThemedText type="code">useColorScheme()</ThemedText> {t('لمعرفة مظهر النظام وضبط ألوان الواجهة.')}
+              {t('colorModesIntro')}{' '}
+              <ThemedText type="code">useColorScheme()</ThemedText> {t('colorModesUsage')}
             </ThemedText>
             <ExternalLink href="https://docs.expo.dev/develop/user-interface/color-themes/">
-              <ThemedText type="linkPrimary">{t('معرفة المزيد')}</ThemedText>
+              <ThemedText type="linkPrimary">{t('learnMore')}</ThemedText>
             </ExternalLink>
           </Collapsible>
 
-          <Collapsible title={t('الحركات الانتقالية')}>
+          <Collapsible title={t('animations')}>
             <ThemedText type="small">
-              {t('يستخدم المكوّن')}{' '}
-              <ThemedText type="code">src/components/ui/collapsible.tsx</ThemedText> {t('مكتبة')} <ThemedText type="code">react-native-reanimated</ThemedText> {t('لتحريك فتح هذا القسم.')}
+              {t('componentIntro')}{' '}
+              <ThemedText type="code">src/components/ui/collapsible.tsx</ThemedText> {t('uses')} <ThemedText type="code">react-native-reanimated</ThemedText> {t('animationHint')}
             </ThemedText>
           </Collapsible>
         </ThemedView>

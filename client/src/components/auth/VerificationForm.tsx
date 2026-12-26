@@ -45,16 +45,16 @@ export function VerificationForm({ attempt, run, loading, reset, verification }:
         <View style={[styles.badge, { backgroundColor: colors.soft }]}>
           <SymbolView name={{ ios: 'envelope', android: 'mail', web: 'mail' }} size={32} tintColor={colors.accent} />
         </View>
-        <Text accessibilityRole="header" style={[styles.title, { color: colors.ink }]}>{t('تأكيد البريد الإلكتروني')}</Text>
+        <Text accessibilityRole="header" style={[styles.title, { color: colors.ink }]}>{t('verifyEmail')}</Text>
         <Text style={[styles.subtitle, { color: colors.muted }]}>
-          {expired ? t('انتهت صلاحية الرمز المرسل إلى') : t('أدخل الرمز المكوّن من ٦ أرقام المرسل إلى')}
+          {expired ? t('expiredCodeSentTo') : t('enterCodeSentTo')}
         </Text>
         <Text style={[styles.label, { color: colors.accent }]}>{attempt.identifier}</Text>
       </View>
       {!expired && (
         <>
           <TextInput
-            accessibilityLabel={t('رمز التحقق')}
+            accessibilityLabel={t('verificationCode')}
             autoComplete="one-time-code"
             keyboardType="number-pad"
             editable={!loading}
@@ -69,7 +69,7 @@ export function VerificationForm({ attempt, run, loading, reset, verification }:
             }}
           />
           <Text style={[styles.subtitle, { color: colors.muted }]}>
-            {t('تنتهي صلاحية الرمز خلال {count} دقائق من إرساله', codeLifetimeMinutes)}
+            {t('codeExpiresInMinutes', codeLifetimeMinutes)}
           </Text>
           <Pressable accessibilityRole="button" disabled={disabled}
             style={[styles.button, { backgroundColor: colors.accent, opacity: disabled ? 0.55 : 1 }]}
@@ -78,27 +78,27 @@ export function VerificationForm({ attempt, run, loading, reset, verification }:
               void run({ type: 'verify', code });
             }}>
             {loading ? <ActivityIndicator color={colors.surface} /> : (
-              <Text style={[styles.buttonText, { color: colors.surface }]}>{t('تأكيد الرمز')}</Text>
+              <Text style={[styles.buttonText, { color: colors.surface }]}>{t('verifyCode')}</Text>
             )}
           </Pressable>
         </>
       )}
       {verification.inline}
       <View style={styles.resendRow}>
-        {!expired && <Text style={[styles.subtitle, { color: colors.muted }]}>{t('لم يصلك رمز التحقق؟')}</Text>}
+        {!expired && <Text style={[styles.subtitle, { color: colors.muted }]}>{t('missingVerificationCode')}</Text>}
         <Pressable accessibilityRole="button" disabled={resendDisabled} hitSlop={8}
           onPress={() => {
             Keyboard.dismiss();
             void run({ type: 'resend' });
           }}>
           <Text style={[styles.resendLink, { color: resendDisabled ? colors.muted : colors.accent }]}>
-            {remaining ? t('إعادة الإرسال بعد {count} ثانية', remaining) : t('إعادة إرسال الرمز')}
+            {remaining ? t('resendInSeconds', remaining) : t('resendCode')}
           </Text>
         </Pressable>
         {expired && loading && <ActivityIndicator color={colors.accent} />}
       </View>
       <Pressable accessibilityRole="button" disabled={loading} onPress={() => void run({ type: 'cancel' })}>
-        <Text style={[styles.subtitle, { color: colors.muted }]}>{t('العودة إلى التسجيل')}</Text>
+        <Text style={[styles.subtitle, { color: colors.muted }]}>{t('backToSignUp')}</Text>
       </Pressable>
     </>
   );

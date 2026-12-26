@@ -5,7 +5,7 @@ import {
 import { SafeAreaView } from 'react-native-safe-area-context';
 
 import { useAppearance } from '@/hooks/use-appearance';
-import { useLanguage } from '@/hooks/use-language';
+import { errorKey, useLanguage } from '@/hooks/use-language';
 import { SettingsHeader } from '@/components/settings-header';
 import { useAuth } from '@/hooks/use-auth';
 import { logout } from '@/services/auth/logout';
@@ -36,7 +36,7 @@ export default function ProfileScreen() {
       await logout();
       signedOut();
     } catch (cause) {
-      setError(cause instanceof Error ? cause.message : 'تعذّر تسجيل الخروج.');
+      setError(errorKey(cause, 'signOutFailed'));
     } finally {
       pending.current = false;
       setLeaving(false);
@@ -45,7 +45,7 @@ export default function ProfileScreen() {
 
   return (
     <SafeAreaView style={[styles.page, { backgroundColor: colors.canvas }]}>
-      <SettingsHeader title={t('الملف الشخصي')} />
+      <SettingsHeader title={t('profile')} />
       <ScrollView style={styles.page} contentContainerStyle={styles.scroll}>
         <View style={[styles.card, local.card, { backgroundColor: colors.surface }]}>
           {profile ? (
@@ -57,10 +57,10 @@ export default function ProfileScreen() {
               </View>
               <Text style={[local.name, { color: colors.ink }]}>{profile.first_name} {profile.last_name}</Text>
               <Text selectable style={[local.email, { color: colors.muted }]}>
-                {profile.email || t('لا يوجد بريد إلكتروني')}
+                {profile.email || t('noEmail')}
               </Text>
             </View>
-          ) : !error && <ActivityIndicator accessibilityLabel={t('جارٍ تحميل الملف الشخصي')} color={colors.accent} />}
+          ) : !error && <ActivityIndicator accessibilityLabel={t('loadingProfile')} color={colors.accent} />}
           {!!error && (
             <Text accessibilityRole="alert" style={[styles.subtitle, { color: colors.error }]}>{t(error)}</Text>
           )}
@@ -69,7 +69,7 @@ export default function ProfileScreen() {
               onPress={profile ? handleLogout : retry}
               style={({ pressed }) => [styles.button, { backgroundColor: colors.accent, opacity: pressed ? 0.8 : 1 }]}>
               <Text style={[styles.buttonText, { color: colors.surface }]}>
-                {leaving ? t('جارٍ تسجيل الخروج…') : profile ? t('تسجيل الخروج') : t('إعادة المحاولة')}
+                {leaving ? t('signingOut') : profile ? t('signOut') : t('retry')}
               </Text>
             </Pressable>
           )}

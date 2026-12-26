@@ -60,13 +60,13 @@ function Navigation() {
   const fallback = (
     <View style={{ flex: 1, backgroundColor: colors.canvas, alignItems: 'center', justifyContent: 'center', padding: 24, gap: 12 }}>
       {session.status === 'checking' ? (
-        <ActivityIndicator size="large" accessibilityLabel={t('جارٍ التحقق من الجلسة')} color={colors.accent} />
+        <ActivityIndicator size="large" accessibilityLabel={t('checkingSession')} color={colors.accent} />
       ) : (
         <>
-          <Text accessibilityRole="alert" style={[styles.subtitle, { color: colors.ink }]}>{t('تعذّر التحقق من الجلسة.')}</Text>
+          <Text accessibilityRole="alert" style={[styles.subtitle, { color: colors.ink }]}>{t('sessionCheckFailed')}</Text>
           <Pressable accessibilityRole="button" onPress={() => setSession({ status: 'checking' })}
             style={[styles.button, { backgroundColor: colors.accent, paddingHorizontal: 28 }]}>
-            <Text style={[styles.buttonText, { color: colors.surface }]}>{t('إعادة المحاولة')}</Text>
+            <Text style={[styles.buttonText, { color: colors.surface }]}>{t('retry')}</Text>
           </Pressable>
         </>
       )}

@@ -77,23 +77,23 @@ export function useTurnstile(action: Action | null) {
     setReady(false);
     if (!token || Date.now() >= token.deadline || widget?.action !== action) {
       retry();
-      throw new Error('انتظر اكتمال التحقق ثم حاول مجددًا.');
+      throw new Error('waitForVerification');
     }
     return token.value;
   }
 
   const inline = !validKey ? (
-    <Text role="alert" style={[styles.subtitle, { color: colors.error }]}>{t('مفتاح التحقق غير مضبوط.')}</Text>
+    <Text role="alert" style={[styles.subtitle, { color: colors.error }]}>{t('verificationKeyMissing')}</Text>
   ) : failed ? (
     <Pressable accessibilityRole="button" onPress={retry} style={{ paddingVertical: 10 }}>
-      <Text style={[styles.subtitle, { color: colors.error }]}>{t('تعذّر التحقق. اضغط لإعادة المحاولة')}</Text>
+      <Text style={[styles.subtitle, { color: colors.error }]}>{t('verificationRetry')}</Text>
     </Pressable>
   ) : (
     <View onLayout={event => setWidth(event.nativeEvent.layout.width)}
       style={{ alignItems: 'center', justifyContent: 'center', height: 65 * scale, marginVertical: -7 }}>
       <View style={{ width: '100%', minWidth: 300, height: 65, justifyContent: 'center', transform: [{ scale }] }}>
         {widget && widget.action === action ? <TurnstileWidget key={cycle} {...widget} /> : action && (
-          <Text style={[styles.subtitle, { color: colors.muted }]}>{t('جارٍ تحميل التحقق…')}</Text>
+          <Text style={[styles.subtitle, { color: colors.muted }]}>{t('verificationLoading')}</Text>
         )}
       </View>
     </View>

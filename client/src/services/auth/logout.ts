@@ -19,6 +19,6 @@ export async function logout() {
 
   // STEP 2: Preserve credentials on failure so logout can be retried.
   const result = await request('logout', {}, session?.access_token);
-  if (result?.success !== true) throw new Error('تعذّر تأكيد تسجيل الخروج.');
+  if (result?.success !== true) throw new Error('logoutConfirmationFailed');
   await clearSession();
 }

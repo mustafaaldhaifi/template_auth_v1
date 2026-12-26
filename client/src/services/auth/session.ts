@@ -11,7 +11,7 @@ let rotation: Promise<void> | undefined;
 let revision = 0;
 
 function sessionKey() {
-  if (!origin) throw new Error('رابط خادم المصادقة غير مضبوط.');
+  if (!origin) throw new Error('authUrlMissing');
   return 'session.' + new URL(origin).hostname;
 }
 
@@ -31,7 +31,7 @@ export async function readSession(): Promise<Tokens | undefined> {
 
   // STEP 2: A temporary SecureStore failure should permit retry.
   const raw = await SecureStore.getItemAsync(sessionKey()).catch(() => {
-    throw new Error('تعذّر قراءة الجلسة من الجهاز.');
+    throw new Error('sessionReadFailed');
   });
   if (!raw) throw new SessionEnded();
   try {
@@ -50,7 +50,7 @@ export async function readSession(): Promise<Tokens | undefined> {
  */
 export async function saveSession(data: SessionResponse) {
   // STEP 1: The browser applies both Set-Cookie headers before fetch resolves.
-  const invalid = 'استجابة غير متوقعة من خادم المصادقة.';
+  const invalid = 'invalidAuthResponse';
   if (web) {
     if (data?.success !== true) throw new Error(invalid);
   } else {
@@ -65,7 +65,7 @@ export async function saveSession(data: SessionResponse) {
       expires_at: Date.now() + lifetime * 1000,
     };
     await SecureStore.setItemAsync(sessionKey(), JSON.stringify(session)).catch(() => {
-      throw new Error('تعذّر حفظ الجلسة على الجهاز. أعد المحاولة.');
+      throw new Error('sessionSaveFailed');
     });
   }
   revision++;
@@ -74,7 +74,7 @@ export async function saveSession(data: SessionResponse) {
 export async function clearSession() {
   revision++;
   if (!web) await SecureStore.deleteItemAsync(sessionKey()).catch(() => {
-    throw new Error('تعذّر حذف الجلسة من الجهاز. أعد المحاولة.');
+    throw new Error('sessionDeleteFailed');
   });
 }
 

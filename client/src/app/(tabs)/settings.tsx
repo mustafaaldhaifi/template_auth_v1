@@ -10,19 +10,19 @@ import { languageLabels, useLanguage } from '@/hooks/use-language';
 import { appearanceLabels, useAppearance } from '@/hooks/use-appearance';
 
 const sections = [
-  { title: 'الحساب', items: [
-    { label: 'الملف الشخصي', href: '/profile', icon: { ios: 'person', android: 'person', web: 'person' } },
-    { label: 'إدارة الجلسات', href: '/sessions', icon: { ios: 'laptopcomputer.and.iphone', android: 'devices', web: 'devices' } },
+  { title: 'account', items: [
+    { label: 'profile', href: '/profile', icon: { ios: 'person', android: 'person', web: 'person' } },
+    { label: 'manageSessions', href: '/sessions', icon: { ios: 'laptopcomputer.and.iphone', android: 'devices', web: 'devices' } },
   ] },
-  { title: 'التفضيلات', items: [
-    { label: 'الإشعارات', href: null, icon: { ios: 'bell', android: 'notifications', web: 'notifications' } },
-    { label: 'المظهر', href: null, picker: 'appearance', icon: { ios: 'circle.lefthalf.filled', android: 'contrast', web: 'contrast' } },
-    { label: 'اللغة', href: null, picker: 'language', icon: { ios: 'globe', android: 'language', web: 'language' } },
+  { title: 'preferences', items: [
+    { label: 'notifications', href: null, icon: { ios: 'bell', android: 'notifications', web: 'notifications' } },
+    { label: 'appearance', href: null, picker: 'appearance', icon: { ios: 'circle.lefthalf.filled', android: 'contrast', web: 'contrast' } },
+    { label: 'language', href: null, picker: 'language', icon: { ios: 'globe', android: 'language', web: 'language' } },
   ] },
-  { title: 'حول التطبيق', items: [
-    { label: 'سياسة الخصوصية', href: null, icon: { ios: 'lock.shield', android: 'shield', web: 'shield' } },
-    { label: 'شروط الاستخدام', href: null, icon: { ios: 'doc.text', android: 'description', web: 'description' } },
-    { label: 'الإصدار', href: null, value: Constants.expoConfig?.version ?? 'غير متاح',
+  { title: 'aboutApp', items: [
+    { label: 'privacyPolicy', href: null, icon: { ios: 'lock.shield', android: 'shield', web: 'shield' } },
+    { label: 'termsOfUse', href: null, icon: { ios: 'doc.text', android: 'description', web: 'description' } },
+    { label: 'version', href: null, value: Constants.expoConfig?.version,
       icon: { ios: 'info.circle', android: 'info', web: 'info' } },
   ] },
 ] as const;
@@ -37,7 +37,7 @@ export default function SettingsScreen() {
     <SafeAreaView style={[styles.page, { backgroundColor: colors.canvas }]} edges={['top', 'left', 'right']}>
       <ScrollView contentContainerStyle={styles.scroll}>
         <View style={local.content}>
-          <Text accessibilityRole="header" style={[styles.title, styles.align, { color: colors.ink }]}>{t('الإعدادات')}</Text>
+          <Text accessibilityRole="header" style={[styles.title, styles.align, { color: colors.ink }]}>{t('settings')}</Text>
           {sections.map(section => (
             <View key={section.title} style={local.section}>
               <Text style={[styles.label, { color: colors.muted }]}>{t(section.title)}</Text>
@@ -64,7 +64,7 @@ export default function SettingsScreen() {
                         size={21} tintColor={colors.muted} />
                     ) : (
                       <Text style={[local.badge, { color: colors.muted, backgroundColor: colors.canvas }]}>
-                        {t('value' in meta ? meta.value : 'قريبًا')}
+                        {'value' in meta ? (meta.value ?? t('unavailable')) : t('comingSoon')}
                       </Text>
                     )}
                   </Pressable>
@@ -72,8 +72,8 @@ export default function SettingsScreen() {
               </View>
               {(saveFailed || languageFailed) && section.items.some(item => 'picker' in item) && (
                 <Text accessibilityRole="alert" style={[styles.error, { color: colors.error }]}>
-                  {languageFailed ? t('تم تطبيق اللغة، لكن تعذّر حفظها على هذا الجهاز.')
-                    : t('تم تطبيق المظهر، لكن تعذّر حفظه على هذا الجهاز.')}
+                  {languageFailed ? t('languageSaveFailed')
+                    : t('appearanceSaveFailed')}
                 </Text>
               )}
             </View>
