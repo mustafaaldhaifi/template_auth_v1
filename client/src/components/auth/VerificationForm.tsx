@@ -1,7 +1,8 @@
 import { SymbolView } from 'expo-symbols';
 import { useEffect, useState } from 'react';
-import { ActivityIndicator, Keyboard, Pressable, Text, TextInput, View } from 'react-native';
+import { ActivityIndicator, Keyboard, Pressable, Text, View } from 'react-native';
 
+import { AuthInput } from '@/components/auth/AuthInput';
 import { useAppearance } from '@/hooks/use-appearance';
 import type { useRegister } from '@/hooks/use-register';
 import { codeLifetimeMinutes, verificationTimes, type Attempt } from '@/services/auth/register';
@@ -53,15 +54,13 @@ export function VerificationForm({ attempt, run, loading, reset, verification }:
       </View>
       {!expired && (
         <>
-          <TextInput
+          <AuthInput
             accessibilityLabel={t('verificationCode')}
             autoComplete="one-time-code"
             keyboardType="number-pad"
             editable={!loading}
             value={code}
-            placeholder="000000"
-            placeholderTextColor={colors.muted}
-            style={[styles.code, { color: colors.ink, borderColor: colors.border }]}
+            kind="code" placeholder="000000"
             onChangeText={text => {
               const digits = text.replace(/[٠-٩۰-۹]/g, digit => String(digit.charCodeAt(0) & 15));
               setCode(digits.replace(/\D/g, '').slice(0, 6));

@@ -3,10 +3,11 @@ import { SymbolView } from 'expo-symbols';
 import { useEffect, useState } from 'react';
 import {
   ActivityIndicator, Keyboard, KeyboardAvoidingView, Platform, Pressable, ScrollView,
-  Text, TextInput, useWindowDimensions, View,
+  Text, useWindowDimensions, View,
 } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 
+import { AuthInput } from '@/components/auth/AuthInput';
 import { useAppearance } from '@/hooks/use-appearance';
 import { useLanguage } from '@/hooks/use-language';
 import { VerificationForm } from '@/components/auth/VerificationForm';
@@ -139,12 +140,12 @@ function SignupForm({ loading, run, reset, verification }: Registration) {
               />
             </Pressable>
           )}
-          <TextInput
+          <AuthInput
+            kind={email || secret ? 'credential' : 'name'}
             editable={!loading}
             accessibilityLabel={t(labels[key])}
             value={values[key]}
             placeholder={t(hints[key])}
-            placeholderTextColor={colors.muted}
             maxLength={secret ? 128 : email ? 254 : 80}
             autoCorrect={false}
             autoCapitalize={secret || email ? 'none' : 'words'}
@@ -152,7 +153,6 @@ function SignupForm({ loading, run, reset, verification }: Registration) {
             keyboardType={email ? 'email-address' : 'default'}
             secureTextEntry={secret && !visible[key]}
             selectionColor={colors.accent}
-            style={[styles.input, (email || secret) && styles.ltrInput, { color: colors.ink }]}
             onFocus={() => setFocused(key)}
             onBlur={() => {
               setFocused(undefined);

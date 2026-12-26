@@ -3,10 +3,11 @@ import { SymbolView } from 'expo-symbols';
 import { useState } from 'react';
 import {
   ActivityIndicator, Keyboard, KeyboardAvoidingView, Platform, Pressable, ScrollView,
-  Text, TextInput, useWindowDimensions, View,
+  Text, useWindowDimensions, View,
 } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 
+import { AuthInput } from '@/components/auth/AuthInput';
 import { useAppearance } from '@/hooks/use-appearance';
 import { useLanguage } from '@/hooks/use-language';
 import { useRecovery } from '@/hooks/use-recovery';
@@ -28,10 +29,10 @@ function PasswordField({ form, confirm = false }: { form: Recovery; confirm?: bo
             ? { ios: 'eye.slash', android: 'visibility_off', web: 'visibility_off' }
             : { ios: 'eye', android: 'visibility', web: 'visibility' }} />
         </Pressable>
-        <TextInput accessibilityLabel={label} autoComplete="new-password" autoCorrect={false}
+        <AuthInput accessibilityLabel={label} autoComplete="new-password" autoCorrect={false}
           autoCapitalize="none" secureTextEntry={!visible} maxLength={128} editable={!form.busy}
-          placeholder={confirm ? t('confirmPasswordPlaceholder') : t('passwordLengthHint')} placeholderTextColor={colors.muted}
-          style={[styles.input, styles.ltrInput, { color: colors.ink }]} value={confirm ? form.confirmation : form.password}
+          placeholder={confirm ? t('confirmPasswordPlaceholder') : t('passwordLengthHint')}
+          value={confirm ? form.confirmation : form.password}
           onChangeText={text => {
             if (confirm) form.setConfirmation(text);
             else form.setPassword(text);
@@ -67,19 +68,18 @@ function RecoveryForm({ form }: { form: Recovery }) {
         <View style={styles.field}>
           <Text style={[styles.label, { color: colors.ink }]}>{t('email')}</Text>
           <View style={[styles.control, { borderColor: colors.border }]}>
-            <TextInput accessibilityLabel={t('email')}
+            <AuthInput accessibilityLabel={t('email')} placeholder={t('emailPlaceholder')}
               autoComplete="email" keyboardType="email-address" autoCorrect={false} autoCapitalize="none"
-              editable={!busy} value={form.email} maxLength={254} placeholderTextColor={colors.muted}
-              style={[styles.input, styles.ltrInput, { color: colors.ink }]} returnKeyType="send"
+              editable={!busy} value={form.email} maxLength={254}
+              returnKeyType="send"
               onSubmitEditing={() => void form.run('send')}
               onChangeText={text => { form.setEmail(text); form.clearError(); }} />
           </View>
         </View>
       ) : !expired && (
         <>
-          <TextInput accessibilityLabel={t('resetCode')} autoComplete="one-time-code" keyboardType="number-pad"
-            editable={!busy} value={form.code} placeholder="000000" placeholderTextColor={colors.muted}
-            style={[styles.code, { color: colors.ink, borderColor: colors.border }]}
+          <AuthInput accessibilityLabel={t('resetCode')} autoComplete="one-time-code" keyboardType="number-pad"
+            editable={!busy} value={form.code} kind="code" placeholder="000000"
             onChangeText={text => {
               const digits = text.replace(/[٠-٩۰-۹]/g, n => String(n.charCodeAt(0) & 15));
               form.setCode(digits.replace(/\D/g, '').slice(0, 6));

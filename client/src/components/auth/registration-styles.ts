@@ -17,7 +17,11 @@ function createStyles(rtl: boolean) {
     align: { textAlign: align },
     resendRow: { flexDirection: row, alignItems: 'center', justifyContent: 'center', flexWrap: 'wrap', columnGap: 6 },
     resendLink: { fontSize: 15, fontWeight: '700', lineHeight: 24 },
-    code: { borderWidth: 1, borderRadius: 14, textAlign: "center", fontSize: 28, letterSpacing: 8, paddingVertical: 14, writingDirection: "ltr" },
+    code: {
+      borderWidth: 1, borderRadius: 14,
+      ...Platform.select({ android: { minHeight: 64 }, default: { paddingVertical: 14 } }),
+    },
+    codeText: { textAlign: 'center', fontSize: 28, letterSpacing: 8, writingDirection: 'ltr', includeFontPadding: false },
     page: { flex: 1 },
     scroll: {
       flexGrow: 1, alignItems: 'center', justifyContent: 'center', paddingHorizontal: 14,
@@ -37,7 +41,15 @@ function createStyles(rtl: boolean) {
     field: { flexGrow: 1, flexShrink: 1, flexBasis: 'auto', minWidth: 0, gap: 7 },
     label: { fontSize: 15, fontWeight: '600', textAlign: align },
     control: { flexDirection: rtl ? 'row' : 'row-reverse', alignItems: 'center', minHeight: 52, borderWidth: 1, borderRadius: 13 },
-    input: { flex: 1, minWidth: 0, textAlign: align, fontSize: 16, paddingHorizontal: 13, paddingVertical: 12, outlineWidth: 0 },
+    input: {
+      minWidth: 0, outlineWidth: 0,
+      // Keep the full single-line height available to Android's EditText.
+      ...Platform.select({
+        android: { minHeight: 50, paddingVertical: 0, textAlignVertical: 'center' },
+        default: { paddingVertical: 12 },
+      } as const),
+    },
+    inputText: { textAlign: align, fontSize: 16, paddingHorizontal: 13, includeFontPadding: false },
     ltrInput: { writingDirection: 'ltr', textAlign: 'left' },
     toggle: { width: 46, minHeight: 48, alignItems: 'center', justifyContent: 'center' },
     error: { textAlign: align, fontSize: 13 },

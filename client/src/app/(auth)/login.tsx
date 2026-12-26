@@ -3,11 +3,12 @@ import { SymbolView } from 'expo-symbols';
 import { useRef, useState } from 'react';
 import {
   ActivityIndicator, Keyboard, KeyboardAvoidingView, Platform, Pressable, ScrollView,
-  Text, TextInput, useWindowDimensions, View,
+  Text, useWindowDimensions, View,
 } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 
 import type { TranslationKey } from '@/constants/en';
+import { AuthInput } from '@/components/auth/AuthInput';
 import { useAppearance } from '@/hooks/use-appearance';
 import { errorKey, useLanguage } from '@/hooks/use-language';
 import { login } from '@/services/auth/login';
@@ -83,10 +84,9 @@ export default function LoginScreen() {
             <View style={styles.field}>
               <Text style={[styles.label, { color: colors.ink }]}>{t('email')}</Text>
               <View style={[styles.control, { borderColor: colors.border }]}>
-                <TextInput accessibilityLabel={t('email')}
+                <AuthInput accessibilityLabel={t('email')} placeholder={t('emailPlaceholder')}
                   autoComplete="email" keyboardType="email-address" autoCorrect={false} autoCapitalize="none"
-                  editable={!loading} value={email} maxLength={254} placeholderTextColor={colors.muted}
-                  style={[styles.input, styles.ltrInput, { color: colors.ink }]}
+                  editable={!loading} value={email} maxLength={254}
                   onChangeText={text => { setEmail(text); setError(''); }} />
               </View>
             </View>
@@ -101,11 +101,10 @@ export default function LoginScreen() {
                     : { ios: 'eye', android: 'visibility', web: 'visibility' }}
                     size={21} tintColor={colors.muted} />
                 </Pressable>
-                <TextInput accessibilityLabel={t('password')}
+                <AuthInput accessibilityLabel={t('password')} placeholder={t('passwordPlaceholder')}
                   autoComplete="current-password" autoCorrect={false} autoCapitalize="none"
-                  editable={!loading} value={password} maxLength={128} placeholderTextColor={colors.muted}
+                  editable={!loading} value={password} maxLength={128}
                   secureTextEntry={!visible} returnKeyType="go" onSubmitEditing={submit}
-                  style={[styles.input, styles.ltrInput, { color: colors.ink }]}
                   onChangeText={text => { setPassword(text); setError(''); }} />
               </View>
             </View>
