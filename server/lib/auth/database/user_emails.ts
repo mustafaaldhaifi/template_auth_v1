@@ -20,6 +20,17 @@ export class UserEmails_T_MS {
     return input.id;
   }
 
+  /** A secondary provider email cannot be claimed by another signup. */
+  static async isReserved(email: string) {
+    const sql = getDb();
+    const rows = await sql`
+      SELECT 1 FROM user_emails WHERE email = ${email}
+      UNION ALL SELECT 1 FROM user_providers WHERE lower(provider_email) = ${email}
+      LIMIT 1
+    `;
+    return rows.length > 0;
+  }
+
   /** Reads the first user email matching the address. */
   static async read(email: string): Promise<UserEmailRow | null> {
     const db = drizzle({ client: getDb() });

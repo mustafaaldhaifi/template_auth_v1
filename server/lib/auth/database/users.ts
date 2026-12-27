@@ -86,6 +86,7 @@ export class Users_T_MS {
       SELECT u.id, u.first_name, u.last_name,
         (SELECT email FROM user_emails WHERE user_id = u.id ORDER BY created_at, id LIMIT 1) AS email,
         (SELECT phone FROM user_phones WHERE user_id = u.id ORDER BY created_at, id LIMIT 1) AS phone,
+        (SELECT provider_email FROM user_providers WHERE user_id = u.id AND provider = 'google') AS google_email,
         EXISTS (SELECT 1 FROM user_passwords WHERE user_id = u.id) AS has_password,
         COALESCE((SELECT json_agg(provider ORDER BY provider) FROM user_providers WHERE user_id = u.id),
                  '[]'::json) AS providers
@@ -98,7 +99,7 @@ export class Users_T_MS {
   /**
    * Completes signup in one atomic PostgreSQL statement.
    * 1. Allocate the account ID and select the contact insert.
-   * 2. Claim the verified snapshot and insert account rows only if the claim succeeds.
+   * 2. Serialize contact claims, check provider reservations and insert account rows only if the claim succeeds.
    * 3. Distinguish a contact conflict from other database failures.
    */
   static async completeSignup(
@@ -120,14 +121,16 @@ export class Users_T_MS {
 
     // STEP 2: Recheck the verified hash, payload, and expiry after scrypt.
     try {
-      const rows = await sql`
-        WITH claimed AS (
+      const [, rows] = await sql.transaction([
+        sql`SELECT pg_advisory_xact_lock(hashtextextended(${code.identifier}, 0))`,
+        sql`WITH claimed AS (
           UPDATE sent_codes
           SET used = true, payload = ${receipt}::json, updated_at = clock_timestamp() AT TIME ZONE 'UTC'
           WHERE id = ${code.id} AND identifier = ${code.identifier}
             AND device_id = ${code.device_id} AND type = 'signup'
             AND hash_code = ${code.hash_code} AND NOT used
             AND expire_after > (clock_timestamp() AT TIME ZONE 'UTC')
+            AND NOT EXISTS (SELECT 1 FROM user_providers WHERE lower(provider_email) = ${code.identifier})
             AND payload::jsonb = ${JSON.stringify(code.payload)}::jsonb
           RETURNING identifier
         ), account AS (
@@ -140,8 +143,8 @@ export class Users_T_MS {
         )
         INSERT INTO user_passwords (user_id, password_hash)
         SELECT user_id, ${payload.password_hash} FROM contact
-        RETURNING 1
-      `;
+        RETURNING 1`,
+      ]);
       return rows.length === 1 ? "CREATED" : "INVALID_CODE";
     } catch (error) {
       // STEP 3: PostgreSQL rolls back the claim and all inserts on a duplicate contact.

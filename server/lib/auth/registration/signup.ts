@@ -32,8 +32,8 @@ export type RegistrationResult =
     };
 
 export async function isIdentifierRegistered({ type, value }: RegisterInput["identifier"]) {
-  const repository = type === "email" ? UserEmails_T_MS : UserPhones_T_MS;
-  return (await repository.read(value)) !== null;
+  if (type === "phone") return !!await UserPhones_T_MS.read(value);
+  return UserEmails_T_MS.isReserved(value);
 }
 
 async function matchesSignupPayload(payload: SentCodeRow["payload"], values: RegisterInput) {

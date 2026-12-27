@@ -10,51 +10,80 @@ import { emailSchema } from "./validate/request";
 const verifier = new OAuth2Client();
 
 /**
- * Resolve a Google credential without trusting client profile fields.
- * 1. Verify the signature, issuer, lifetime, audience and verified email.
- * 2. Prefer the stable Google subject over a potentially changed email.
- * 3. Require the existing password and recheck its hash before linking.
- * 4. Create a new profile, email and provider together, without a password.
- * 5. Reject concurrent ownership conflicts without merging accounts.
+ * Accept identity fields only from a verified Google ticket.
+ * 1. Require a configured audience and verify the signed token.
+ * 2. Reject missing subjects and unverified or invalid emails.
  */
-export async function authenticateGoogle(token: string, password?: string) {
-  // STEP 1: Do not pass an empty audience or log verifier errors containing the token.
+async function verifyGoogle(token: string) {
+  // STEP 1: Never log verifier exceptions that may include the credential.
   const audience = process.env.GOOGLE_WEB_CLIENT_ID?.trim();
   if (!audience) return errorResponse(ERRORS.GOOGLE_UNAVAILABLE);
   const ticket = await verifier.verifyIdToken({ idToken: token, audience }).catch(() => null);
+
+  // STEP 2: Normalize the verified address before comparing account ownership.
   const claims = ticket?.getPayload();
   const email = emailSchema.safeParse(claims?.email);
   if (!claims?.sub || claims.sub.length > 255 || claims.email_verified !== true || !email.success) {
     return errorResponse(ERRORS.GOOGLE_INVALID);
   }
 
+  return { claims, email: email.data };
+}
+
+/**
+ * Resolve a Google login without trusting client profile fields.
+ * 1. Verify the signature, issuer, lifetime, audience and verified email.
+ * 2. Match by subject and refresh the provider email without changing the primary contact.
+ * 3. Require the existing password and recheck its hash before linking.
+ * 4. Create a new profile, email and provider together, without a password.
+ * 5. Reject concurrent ownership conflicts without merging accounts.
+ */
+export async function authenticateGoogle(token: string, password?: string) {
+  // STEP 1: Reverify the token even on a password confirmation.
+  const identity = await verifyGoogle(token);
+  if (identity instanceof Response) return identity;
+  const { claims, email } = identity;
+
   // STEP 2: A changed Google email must never redirect a linked login to someone else.
   const sql = getDb();
   const [linked] = await sql`
-    SELECT user_id FROM user_providers WHERE provider = 'google' AND provider_user_id = ${claims.sub}
+    SELECT user_id, provider_email FROM user_providers WHERE provider = 'google' AND provider_user_id = ${claims.sub}
   `;
-  if (linked) return { id: String(linked.user_id) };
+  if (linked) {
+    if (linked.provider_email !== email) {
+      await sql.transaction([
+        sql`SELECT pg_advisory_xact_lock(hashtextextended(${email}, 0))`,
+        sql`UPDATE user_providers SET provider_email = ${email}
+            WHERE provider = 'google' AND provider_user_id = ${claims.sub} AND user_id = ${linked.user_id}
+              AND NOT EXISTS (SELECT 1 FROM user_emails WHERE email = ${email} AND user_id <> ${linked.user_id})
+              AND NOT EXISTS (SELECT 1 FROM user_providers WHERE lower(provider_email) = ${email} AND user_id <> ${linked.user_id})`,
+      ]);
+    }
+    return { id: String(linked.user_id) };
+  }
+  const [reserved] = await sql`SELECT 1 FROM user_providers WHERE lower(provider_email) = ${email} LIMIT 1`;
+  if (reserved) return errorResponse(ERRORS.GOOGLE_CONFLICT);
   const [account] = await sql`
     SELECT e.user_id, p.password_hash, g.id AS provider_id
     FROM user_emails e
     LEFT JOIN user_passwords p ON p.user_id = e.user_id
     LEFT JOIN user_providers g ON g.user_id = e.user_id AND g.provider = 'google'
-    WHERE e.email = ${email.data}
+    WHERE e.email = ${email}
   `;
   try {
     // STEP 3: Never accept a user ID or matching email as proof of the existing account.
     if (account) {
       if (account.provider_id || !account.password_hash) return errorResponse(ERRORS.GOOGLE_CONFLICT);
       if (!password) return Response.json({
-        code: ERRORS.GOOGLE_LINK_REQUIRED.code, email: email.data,
+        code: ERRORS.GOOGLE_LINK_REQUIRED.code, email,
       }, { status: 409, headers: { "Cache-Control": "no-store" } });
-      const result = await checkRateLimit("login", { value: email.data }, async () => {
+      const result = await checkRateLimit("login", { value: email }, async () => {
         if (!await verifyValue(password, account.password_hash)) return null;
         const [row] = await sql`
-          INSERT INTO user_providers (id, user_id, provider, provider_user_id)
-          SELECT ${randomUUID()}, e.user_id, 'google', ${claims.sub}
+          INSERT INTO user_providers (id, user_id, provider, provider_user_id, provider_email)
+          SELECT ${randomUUID()}, e.user_id, 'google', ${claims.sub}, ${email}
           FROM user_emails e JOIN user_passwords p ON p.user_id = e.user_id
-          WHERE e.email = ${email.data} AND e.user_id = ${account.user_id}
+          WHERE e.email = ${email} AND e.user_id = ${account.user_id}
             AND p.password_hash = ${account.password_hash}
           FOR UPDATE OF e, p
           RETURNING user_id
@@ -67,21 +96,84 @@ export async function authenticateGoogle(token: string, password?: string) {
     // STEP 4: A stale linking submission cannot silently become a new account.
     if (password) return errorResponse(ERRORS.GOOGLE_CONFLICT);
     const id = randomUUID();
-    const first = (claims.given_name?.trim() || claims.name?.trim() || email.data.split("@")[0]).slice(0, 80);
+    const first = (claims.given_name?.trim() || claims.name?.trim() || email.split("@")[0]).slice(0, 80);
     const last = claims.family_name?.trim().slice(0, 80) || "";
-    await sql`
-      WITH account AS (
-        INSERT INTO users (id, first_name, last_name) VALUES (${id}, ${first}, ${last}) RETURNING id
+    const [, created] = await sql.transaction([
+      sql`SELECT pg_advisory_xact_lock(hashtextextended(${email}, 0))`,
+      sql`WITH account AS (
+        INSERT INTO users (id, first_name, last_name)
+        SELECT ${id}, ${first}, ${last}
+        WHERE NOT EXISTS (SELECT 1 FROM user_providers WHERE lower(provider_email) = ${email}) RETURNING id
       ), contact AS (
         INSERT INTO user_emails (id, user_id, email)
-        SELECT ${randomUUID()}, id, ${email.data} FROM account RETURNING user_id
+        SELECT ${randomUUID()}, id, ${email} FROM account RETURNING user_id
       )
-      INSERT INTO user_providers (id, user_id, provider, provider_user_id)
-      SELECT ${randomUUID()}, user_id, 'google', ${claims.sub} FROM contact
-    `;
+      INSERT INTO user_providers (id, user_id, provider, provider_user_id, provider_email)
+      SELECT ${randomUUID()}, user_id, 'google', ${claims.sub}, ${email} FROM contact RETURNING user_id`,
+    ]);
+    if (!created.length) return errorResponse(ERRORS.GOOGLE_CONFLICT);
     return { id };
   } catch (error) {
     // STEP 5: Unique constraints arbitrate races across installations.
+    if (error instanceof Error && "code" in error && error.code === "23505") {
+      return errorResponse(ERRORS.GOOGLE_CONFLICT);
+    }
+    throw error;
+  }
+}
+
+/**
+ * Attach a verified Google identity to the current session owner.
+ * 1. Verify the Google token on both selection and confirmation.
+ * 2. Reject conflicting contacts or return the verified email for review.
+ * 3. Rate-limit password confirmation and serialize competing email claims.
+ * 4. Accept only a new link and translate unique constraint conflicts.
+ */
+export async function linkGoogle(userId: string, sessionId: string, token: string, password?: string) {
+  // STEP 1: The selected Google email can differ from the primary email.
+  const identity = await verifyGoogle(token);
+  if (identity instanceof Response) return identity;
+  const { claims, email } = identity;
+
+  // STEP 2: Check both Google subject and email ownership before requesting a password.
+  const sql = getDb();
+  const available = sql`
+    NOT EXISTS (SELECT 1 FROM user_emails WHERE lower(email) = ${email} AND user_id <> ${userId})
+    AND NOT EXISTS (
+      SELECT 1 FROM user_providers
+      WHERE (provider = 'google' AND (user_id = ${userId} OR provider_user_id = ${claims.sub}))
+         OR (lower(provider_email) = ${email} AND user_id <> ${userId})
+    )`;
+  const [account] = await sql`
+    SELECT p.password_hash, COALESCE(
+      (SELECT email FROM user_emails WHERE user_id = p.user_id ORDER BY created_at, id LIMIT 1),
+      (SELECT phone FROM user_phones WHERE user_id = p.user_id ORDER BY created_at, id LIMIT 1)
+    ) AS contact
+    FROM user_passwords p WHERE p.user_id = ${userId} AND ${available}
+  `;
+  if (!account) return errorResponse(ERRORS.GOOGLE_CONFLICT);
+  if (!password) return Response.json({ google_email: email }, { headers: { "Cache-Control": "no-store" } });
+
+  // STEP 3: Recheck the password snapshot and live session after acquiring the email lock.
+  try {
+    const result = await checkRateLimit("login", { value: account.contact || userId }, async () => {
+      if (!await verifyValue(password, account.password_hash)) return null;
+      const [, rows] = await sql.transaction([
+        sql`SELECT pg_advisory_xact_lock(hashtextextended(${email}, 0))`,
+        sql`INSERT INTO user_providers (id, user_id, provider, provider_user_id, provider_email)
+            SELECT ${randomUUID()}, p.user_id, 'google', ${claims.sub}, ${email}
+            FROM user_passwords p JOIN auth_sessions s ON s.user_id = p.user_id
+            WHERE p.user_id = ${userId} AND p.password_hash = ${account.password_hash}
+              AND s.id = ${sessionId} AND s.revoked_at IS NULL AND s.expires_at > now()
+              AND ${available}
+            FOR UPDATE OF p, s RETURNING user_id`,
+      ]);
+      return rows.length === 1 ? true : errorResponse(ERRORS.GOOGLE_CONFLICT);
+    });
+    // STEP 4: A failed confirmation never changes the primary email or issues a new session.
+    if (result instanceof Response) return result;
+    return result ? Response.json({ success: true }) : errorResponse(ERRORS.AUTH_INVALID_CREDENTIALS);
+  } catch (error) {
     if (error instanceof Error && "code" in error && error.code === "23505") {
       return errorResponse(ERRORS.GOOGLE_CONFLICT);
     }

@@ -15,11 +15,11 @@ export const nonBlank = (maxLength: number) =>
 
 export const deviceDetailSchema = z.object({ name: nonBlank(100), os_version: nonBlank(50) });
 export const signupNameSchema = nonBlank(80);
+export const phoneSchema = z.string().regex(/^\+[1-9]\d{1,14}$/);
 export const identifierSchema = z.string().trim().pipe(
   z.union([
     emailSchema.transform(value => ({ type: "email" as const, value })),
-    z.string().regex(/^\+[1-9]\d{1,14}$/)
-      .transform(value => ({ type: "phone" as const, value })),
+    phoneSchema.transform(value => ({ type: "phone" as const, value })),
   ]),
 );
 

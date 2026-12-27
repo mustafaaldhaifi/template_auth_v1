@@ -4,16 +4,29 @@ import { Users_T_MS } from "../../../../lib/auth/database/users";
 import { ERRORS } from "../../../../lib/auth/errors/codes";
 import { errorResponse } from "../../../../lib/auth/errors/requests";
 import { readRequestContext } from "../../../../lib/auth/request/read-request-context";
-import { platformSchema } from "../../../../lib/auth/validate/request";
+import { phoneSchema, platformSchema, uuidSchema } from "../../../../lib/auth/validate/request";
 import { validateSession } from "../../../../lib/auth/validate/session";
+import { linkGoogle } from "../../../../lib/auth/google";
+import { requestPhone, verifyPhone } from "../../../../lib/auth/profile-phone";
 
-const profileSchema = z.object({ platform_id: platformSchema });
+const profileSchema = z.discriminatedUnion("action", [
+  z.object({ platform_id: platformSchema, action: z.literal("get").optional() }),
+  z.object({ platform_id: platformSchema, action: z.literal("add_phone"), phone: phoneSchema }),
+  z.object({
+    platform_id: platformSchema, action: z.literal("verify_phone"), phone: phoneSchema,
+    code_identifier: uuidSchema, code: z.string().regex(/^\d{6}$/),
+  }),
+  z.object({
+    platform_id: platformSchema, action: z.literal("link_google"),
+    id_token: z.string().min(1).max(8192), password: z.string().min(1).max(128).optional(),
+  }),
+]);
 
 /**
- * Return the current user's profile.
+ * Read the signed-in profile or add a contact or identity.
  * 1. Validate the installation and browser origin.
- * 2. Authenticate the session and load only its owner's profile.
- * 3. Prevent caching and hide internal failures.
+ * 2. Authenticate the session before handling additions.
+ * 3. Return only the owner's profile for explicit and legacy reads.
  */
 export async function POST(request: NextRequest): Promise<Response> {
   try {
@@ -24,10 +37,19 @@ export async function POST(request: NextRequest): Promise<Response> {
     // STEP 2: Only the signed token determines which account to read.
     const session = await validateSession(request, context.body.platform_id, context.installationId);
     if (session instanceof Response) return session;
+    const { body, installationId } = context;
+    if (body.action === "add_phone") return await requestPhone(session, installationId, body.phone);
+    if (body.action === "verify_phone") {
+      return await verifyPhone(session, installationId, body.phone, body.code_identifier, body.code);
+    }
+    if (body.action === "link_google") {
+      return await linkGoogle(session.userId, session.sessionId, body.id_token, body.password);
+    }
+
+    // STEP 3: Keep personal data out of caches and database errors out of responses.
     const profile = await Users_T_MS.readProfile(session.userId);
     if (!profile) return errorResponse(ERRORS.AUTH_SESSION_INVALID);
 
-    // STEP 3: Keep personal data out of caches and database errors out of responses.
     return Response.json(profile, { headers: { "Cache-Control": "private, no-store" } });
   } catch {
     return errorResponse(ERRORS.SYSTEM_INTERNAL_ERROR);

@@ -8,17 +8,18 @@ import { SafeAreaView } from 'react-native-safe-area-context';
 import { useAppearance } from '@/hooks/use-appearance';
 import { errorKey, useLanguage } from '@/hooks/use-language';
 import { SettingsHeader } from '@/components/settings-header';
+import { ProfileActionDialog, type ProfileAction } from '@/components/profile-action-dialog';
 import { useAuth } from '@/hooks/use-auth';
 import { logout } from '@/services/auth/logout';
 import { useAccountProfile } from '@/hooks/use-account-profile';
 import type { Profile } from '@/services/auth/profile';
 
 /**
- * Present read-only details for the signed-in account.
+ * Present contacts and offer additions for the signed-in account.
  * 1. Distinguish missing contacts and inactive methods from unavailable data.
- * 2. Render selectable contact values and labeled status badges.
+ * 2. Show actions only for confirmed missing values and display the linked Google email separately.
  */
-function AccountDetails({ profile }: { profile: Profile }) {
+function AccountDetails({ profile, open }: { profile: Profile; open: (action: ProfileAction) => void }) {
   // STEP 1: Provider membership is independent of the current sign-in method.
   const { colors } = useAppearance();
   const { styles, t } = useLanguage();
@@ -28,11 +29,20 @@ function AccountDetails({ profile }: { profile: Profile }) {
     { label: 'phoneNumber', value: profile.phone, icon: { ios: 'phone', android: 'call', web: 'call' } },
   ] as const;
   const methods = [
-    { label: 'password', active: profile.has_password, status: profile.has_password ? 'passwordEnabled' : 'passwordDisabled' },
-    { label: 'googleAccount', active: google, status: google ? 'linked' : 'notLinked' },
+    { label: 'password', active: profile.has_password, status: profile.has_password ? 'passwordEnabled' : 'passwordDisabled',
+      action: profile.has_password === false && profile.email ? 'password' : null },
+    { label: 'googleAccount', active: google, status: google ? 'linked' : 'notLinked',
+      action: google === false ? 'google' : null },
   ] as const;
 
-  // STEP 2: Preserve international number and email direction in Arabic.
+  // STEP 2: Missing response fields from older servers must never enable additions.
+  const actionButton = (action: ProfileAction) => (
+    <Pressable accessibilityRole="button" accessibilityLabel={t(action === 'phone' ? 'addPhone'
+      : action === 'google' ? 'googleLinkTitle' : 'addPassword')} hitSlop={5} onPress={() => open(action)}
+      style={({ pressed }) => [local.action, { backgroundColor: colors.soft, opacity: pressed ? 0.7 : 1 }]}>
+      <Text style={[styles.label, { color: colors.accent }]}>{t(action === 'google' ? 'profileLink' : 'profileAdd')}</Text>
+    </Pressable>
+  );
   return (
     <>
       <View style={local.section}>
@@ -50,6 +60,7 @@ function AccountDetails({ profile }: { profile: Profile }) {
                   {value === undefined ? t('unavailable') : value || t('notAdded')}
                 </Text>
               </View>
+              {label === 'phoneNumber' && value === null && actionButton('phone')}
             </View>
           ))}
         </View>
@@ -57,7 +68,7 @@ function AccountDetails({ profile }: { profile: Profile }) {
       <View style={local.section}>
         <Text accessibilityRole="header" style={[styles.label, { color: colors.muted }]}>{t('signInMethods')}</Text>
         <View style={[local.group, { borderColor: colors.border }]}>
-          {methods.map(({ label, active, status }, index) => (
+          {methods.map(({ label, active, status, action }, index) => (
             <View key={label} style={[local.row, styles.row, local.method, { borderColor: colors.border }, index > 0 && local.divider]}>
               <View style={[styles.row, local.methodLabel]}>
                 <View style={[local.icon, { backgroundColor: colors.soft }]}>
@@ -67,14 +78,23 @@ function AccountDetails({ profile }: { profile: Profile }) {
                     <Image source={require('../../assets/images/google-g.png')} style={local.google} accessible={false} />
                   )}
                 </View>
-                <Text style={[styles.label, { color: colors.ink, flexShrink: 1 }]}>{t(label)}</Text>
+                <View style={{ flexShrink: 1 }}>
+                  <Text style={[styles.label, { color: colors.ink }]}>{t(label)}</Text>
+                  {action && <Text style={[local.caption, styles.align, { color: colors.muted }]}>{t(status)}</Text>}
+                </View>
               </View>
-              <View style={[local.badge, { backgroundColor: active ? colors.soft : colors.canvas }]}>
+              {action ? actionButton(action) : <View style={[local.badge, { backgroundColor: active ? colors.soft : colors.canvas }]}>
                 <View style={[local.dot, { backgroundColor: active ? colors.accent : colors.muted }]} />
                 <Text style={[local.status, { color: active ? colors.accent : colors.muted }]}>
                   {active === undefined ? t('unavailable') : t(status)}
                 </Text>
-              </View>
+              </View>}
+              {label === 'googleAccount' && active && (
+                <Text selectable={!!profile.google_email} style={[local.providerEmail, styles.align,
+                  !!profile.google_email && local.ltr, { color: colors.muted }]}>
+                  {profile.google_email || t(profile.google_email === null ? 'googleEmailPending' : 'unavailable')}
+                </Text>
+              )}
             </View>
           ))}
         </View>
@@ -89,6 +109,8 @@ export default function ProfileScreen() {
   const { signedOut } = useAuth();
   const { profile, error, setError, retry } = useAccountProfile();
   const [leaving, setLeaving] = useState(false);
+  const [action, setAction] = useState<ProfileAction>();
+  const [saved, setSaved] = useState(false);
   const pending = useRef(false);
 
   /**
@@ -130,7 +152,13 @@ export default function ProfileScreen() {
                 </View>
                 <Text style={[local.name, { color: colors.ink }]}>{profile.first_name} {profile.last_name}</Text>
               </View>
-              <AccountDetails profile={profile} />
+              <AccountDetails profile={profile} open={next => { setSaved(false); setAction(next); }} />
+              {saved && <Text accessibilityLiveRegion="polite" style={[styles.subtitle, { color: colors.accent }]}>
+                {t('profileSaved')}
+              </Text>}
+              {action && <ProfileActionDialog action={action} email={profile.email} hasPassword={!!profile.has_password}
+                onClose={() => setAction(undefined)}
+                onSaved={() => { setAction(undefined); setSaved(true); retry(); }} />}
             </>
           ) : !error && <ActivityIndicator accessibilityLabel={t('loadingProfile')} color={colors.accent} />}
           {!!error && (
@@ -162,6 +190,8 @@ const local = StyleSheet.create({
   divider: { borderTopWidth: StyleSheet.hairlineWidth },
   icon: { width: 36, height: 36, borderRadius: 12, alignItems: 'center', justifyContent: 'center' },
   google: { width: 21, height: 21 },
+  action: { paddingHorizontal: 14, minHeight: 38, borderRadius: 12, justifyContent: 'center' },
+  providerEmail: { width: '100%', fontSize: 15 },
   contact: { flex: 1, minWidth: 0, gap: 3 },
   caption: { fontSize: 13, fontWeight: '500' },
   value: { fontSize: 16 },
