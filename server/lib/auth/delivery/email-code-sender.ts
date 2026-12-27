@@ -2,9 +2,12 @@ import { send_email as sendEmail } from "./email/transport";
 import type { CodeSender } from "./code-sender";
 
 export class EmailCodeSender implements CodeSender {
-  /** Send the signup template through the existing SMTP transport. */
-  async send(email: string, code: string): Promise<void> {
-    const { subject, text } = signupVerificationEmail(code);
+  /** Deliver the requested email template to the account address. */
+  async send(email: string, code: string, purpose: "signup" | "recovery" = "signup"): Promise<void> {
+    const { subject, text } = purpose === "signup" ? signupVerificationEmail(code) : {
+      subject: "رمز استعادة كلمة المرور",
+      text: `رمز استعادة كلمة المرور هو ${code}.\n\nالرمز صالح لمدة 5 دقائق. لا تشاركه مع أحد.\nإذا لم تطلب استعادة كلمة المرور، تجاهل هذه الرسالة.`,
+    };
     await sendEmail(email, subject, text);
   }
 }

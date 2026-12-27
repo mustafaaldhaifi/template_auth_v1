@@ -5,7 +5,8 @@ import { create_random as createRandom, hashValue } from "../crypto/cryptoms";
 import { Devices_T_MS } from "../database/devices";
 import { SentCodes_T_MS } from "../database/sent_codes";
 import { UserEmails_T_MS } from "../database/user_emails";
-import { send_email as sendEmail } from "../delivery/email/transport";
+import { UserPhones_T_MS } from "../database/user_phones";
+import { getCodeSender } from "../delivery/senders";
 
 export const recoveryCooldown = 30;
 
@@ -14,10 +15,10 @@ export const recoveryCooldown = 30;
  * 1. Atomically rate-limit the normalized address across installations.
  * 2. Issue the same public metadata for known and unknown addresses.
  */
-export async function reserveRecovery(email: string) {
+export async function reserveRecovery(identifier: string) {
   // STEP 1: A rejected request must not extend the current cooldown.
   const redis = await getRedis();
-  const key = "forgot-password:" + createHash("sha256").update(email).digest("hex");
+  const key = "forgot-password:" + createHash("sha256").update(identifier).digest("hex");
   const reserved = await redis.set(key, "1", { NX: true, EX: recoveryCooldown });
   if (!reserved) return null;
 
@@ -27,7 +28,7 @@ export async function reserveRecovery(email: string) {
 
 /**
  * Deliver a recovery code after the public response.
- * 1. Skip unknown accounts before creating any device or code.
+ * 1. Skip unsupported channels and unknown accounts before creating any device or code.
  * 2. Store a salted hash bound to the account, installation and recovery purpose.
  * 3. Expire this version if SMTP fails.
  */
@@ -37,7 +38,10 @@ export async function deliverRecoveryCode(
   attempt: { code_identifier: string; expire_at: Date },
 ) {
   // STEP 1: Avoid exposing lookup or mail latency to the requester.
-  const account = await UserEmails_T_MS.read(input.email);
+  const { type, value } = input.identifier;
+  const sender = getCodeSender(type);
+  if (!sender) return;
+  const account = type === "phone" ? await UserPhones_T_MS.readForRecovery(value) : await UserEmails_T_MS.read(value);
   if (!account) return;
 
   // STEP 2: Recovery codes cannot be redeemed by the signup verification handler.
@@ -46,7 +50,7 @@ export async function deliverRecoveryCode(
   const record = await SentCodes_T_MS.replaceActive({
     id: attempt.code_identifier,
     hash_code: await hashValue(code),
-    identifier: input.email,
+    identifier: value,
     device_id: deviceId,
     type: "forgot-password",
     payload: { user_id: account.user_id },
@@ -55,10 +59,9 @@ export async function deliverRecoveryCode(
 
   // STEP 3: Never invalidate a newer request on delivery failure.
   try {
-    await sendEmail(input.email, "رمز استعادة كلمة المرور",
-      `رمز استعادة كلمة المرور هو ${code}.\n\nالرمز صالح لمدة 5 دقائق. لا تشاركه مع أحد.\nإذا لم تطلب استعادة كلمة المرور، تجاهل هذه الرسالة.`);
+    await sender.send(value, code, "recovery");
   } catch {
     await SentCodes_T_MS.expire(record.id, record.hash_code);
-    throw new Error("Recovery email delivery failed");
+    throw new Error("Recovery code delivery failed");
   }
 }

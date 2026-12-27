@@ -1,3 +1,4 @@
+import { phoneInbox } from "../delivery/phone-code-sender";
 import { randomUUID } from "node:crypto";
 import { getDb } from "../../db/neon/db";
 import type { SentCodeRow } from "./sent_codes";
@@ -10,16 +11,26 @@ type RecoveryAttempt = {
   hash_code: string;
 };
 
+/** Use the same ownership check when reading and atomically consuming a reset. */
+function recoveryOwner(sql: ReturnType<typeof getDb>, identifier: string) {
+  return /^\+\d+$/.test(identifier)
+    ? sql`JOIN user_phones e ON e.phone = c.identifier AND e.user_id::text = c.payload->>'user_id'
+          JOIN sent_codes signup ON signup.id = e.id AND signup.identifier = e.phone
+            AND signup.type = 'signup' AND signup.used AND signup.payload->>'phone_inbox' = ${phoneInbox}
+            AND signup.payload->>'user_id' = e.user_id::text`
+    : sql`JOIN user_emails e ON e.email = c.identifier AND e.user_id::text = c.payload->>'user_id'`;
+}
+
 export class Users_T_MS {
-  /** Bind the recovery payload to the current email owner and requesting device. */
-  static async readRecovery(id: string, email: string, installationId: string, platform: number) {
+  /** Bind the recovery payload to the current contact owner and requesting device. */
+  static async readRecovery(id: string, identifier: string, installationId: string, platform: number) {
     const sql = getDb();
     const [attempt] = await sql`
       SELECT c.id, e.user_id, c.identifier, c.device_id, c.hash_code
       FROM sent_codes c
-      JOIN user_emails e ON e.email = c.identifier AND e.user_id::text = c.payload->>'user_id'
+      ${recoveryOwner(sql, identifier)}
       JOIN devices d ON d.id = c.device_id
-      WHERE c.id = ${id} AND c.identifier = ${email} AND c.type = 'forgot-password'
+      WHERE c.id = ${id} AND c.identifier = ${identifier} AND c.type = 'forgot-password'
         AND d.intallation_id = ${installationId} AND d.platform_id = ${platform}
         AND NOT c.used AND c.expire_after > (clock_timestamp() AT TIME ZONE 'UTC')
     `;
@@ -29,7 +40,7 @@ export class Users_T_MS {
   /**
    * Commit password replacement and account-wide invalidation together.
    * 1. Serialize competing resets for the same password row.
-   * 2. Recheck the verified snapshot and email ownership after acquiring the lock.
+   * 2. Recheck the verified snapshot and contact ownership after acquiring the lock.
    * 3. Revoke sessions and consume all recovery codes only for the changed account.
    */
   static async completeRecovery(attempt: RecoveryAttempt, passwordHash: string): Promise<boolean> {
@@ -37,11 +48,11 @@ export class Users_T_MS {
     const [, rows] = await sql.transaction([
       // STEP 1: The next statement gets a fresh snapshot after any competing reset.
       sql`SELECT user_id FROM user_passwords WHERE user_id = ${attempt.user_id} FOR UPDATE`,
-      // STEP 2: Lock the code and email before changing the password.
+      // STEP 2: Lock the code and contact before changing the password.
       sql`
         WITH verified AS (
           SELECT e.user_id FROM sent_codes c
-          JOIN user_emails e ON e.email = c.identifier AND e.user_id::text = c.payload->>'user_id'
+          ${recoveryOwner(sql, attempt.identifier)}
           WHERE e.user_id = ${attempt.user_id} AND c.id = ${attempt.id}
             AND c.identifier = ${attempt.identifier} AND c.device_id = ${attempt.device_id}
             AND c.hash_code = ${attempt.hash_code} AND c.type = 'forgot-password'
@@ -82,26 +93,34 @@ export class Users_T_MS {
   }
 
   /**
-   * Completes an email signup in one atomic PostgreSQL statement.
-   * 1. Allocate the account and email IDs.
+   * Completes signup in one atomic PostgreSQL statement.
+   * 1. Allocate the account ID and select the contact insert.
    * 2. Claim the verified snapshot and insert account rows only if the claim succeeds.
-   * 3. Distinguish an email conflict from other database failures.
+   * 3. Distinguish a contact conflict from other database failures.
    */
   static async completeSignup(
     code: SentCodeRow,
     payload: { first_name: string; last_name: string; password_hash: string },
-  ): Promise<"CREATED" | "INVALID_CODE" | "EMAIL_REGISTERED"> {
-    // STEP 1: Generate IDs independently of the verification record.
+  ): Promise<"CREATED" | "INVALID_CODE" | "EMAIL_REGISTERED" | "PHONE_REGISTERED"> {
+    // STEP 1: Link phone rows to the signup receipt for inbox-bound recovery.
     const sql = getDb();
     const userId = randomUUID();
-    const emailId = randomUUID();
+    const phone = /^\+\d+$/.test(code.identifier);
+    // NOTE: Retain only the delivery binding, never signup credentials, after confirmation.
+    const receipt = phone ? JSON.stringify({ phone_inbox: phoneInbox, user_id: userId }) : null;
+    const insertContact = phone
+      ? sql`INSERT INTO user_phones (id, user_id, phone, verified_at)
+            SELECT ${code.id}, account.id, claimed.identifier, clock_timestamp() AT TIME ZONE 'UTC'
+            FROM account CROSS JOIN claimed`
+      : sql`INSERT INTO user_emails (id, user_id, email)
+            SELECT ${randomUUID()}, account.id, claimed.identifier FROM account CROSS JOIN claimed`;
 
     // STEP 2: Recheck the verified hash, payload, and expiry after scrypt.
     try {
       const rows = await sql`
         WITH claimed AS (
           UPDATE sent_codes
-          SET used = true, payload = NULL, updated_at = clock_timestamp() AT TIME ZONE 'UTC'
+          SET used = true, payload = ${receipt}::json, updated_at = clock_timestamp() AT TIME ZONE 'UTC'
           WHERE id = ${code.id} AND identifier = ${code.identifier}
             AND device_id = ${code.device_id} AND type = 'signup'
             AND hash_code = ${code.hash_code} AND NOT used
@@ -112,21 +131,21 @@ export class Users_T_MS {
           INSERT INTO users (id, first_name, last_name)
           SELECT ${userId}, ${payload.first_name}, ${payload.last_name} FROM claimed
           RETURNING id
-        ), email AS (
-          INSERT INTO user_emails (id, user_id, email)
-          SELECT ${emailId}, account.id, claimed.identifier FROM account CROSS JOIN claimed
+        ), contact AS (
+          ${insertContact}
           RETURNING user_id
         )
         INSERT INTO user_passwords (user_id, password_hash)
-        SELECT user_id, ${payload.password_hash} FROM email
+        SELECT user_id, ${payload.password_hash} FROM contact
         RETURNING 1
       `;
       return rows.length === 1 ? "CREATED" : "INVALID_CODE";
     } catch (error) {
-      // STEP 3: PostgreSQL rolls back the claim and all inserts on a duplicate email.
+      // STEP 3: PostgreSQL rolls back the claim and all inserts on a duplicate contact.
       if (error instanceof Error && "code" in error && error.code === "23505" &&
-          "constraint" in error && error.constraint === "user_emails_email_key") {
-        return "EMAIL_REGISTERED";
+          "constraint" in error) {
+        if (error.constraint === "user_emails_email_key") return "EMAIL_REGISTERED";
+        if (error.constraint === "user_phones_phone_e164_key") return "PHONE_REGISTERED";
       }
       throw error;
     }

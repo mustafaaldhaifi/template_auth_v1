@@ -8,6 +8,7 @@ import { SentCodes_T_MS, type SentCodeRow } from "../database/sent_codes";
 import { UserEmails_T_MS } from "../database/user_emails";
 import { UserPhones_T_MS } from "../database/user_phones";
 import type { CodeSender } from "../delivery/code-sender";
+import { phoneInbox } from "../delivery/phone-code-sender";
 import { getCodeSender } from "../delivery/senders";
 
 export const SIGNUP_CODE_TYPE = "signup";
@@ -30,7 +31,7 @@ export type RegistrationResult =
         | "DELIVERY_FAILED";
     };
 
-async function isIdentifierRegistered({ type, value }: RegisterInput["identifier"]) {
+export async function isIdentifierRegistered({ type, value }: RegisterInput["identifier"]) {
   const repository = type === "email" ? UserEmails_T_MS : UserPhones_T_MS;
   return (await repository.read(value)) !== null;
 }
@@ -83,6 +84,7 @@ export async function processRegistration(
   if (
     latest &&
     !latest.used &&
+    (type === "email" || latest.payload?.phone_inbox === phoneInbox) &&
     latest.expire_after.getTime() > Date.now() &&
     (await matchesSignupPayload(latest.payload, values)) &&
     latest.expire_after.getTime() > Date.now()
@@ -98,6 +100,7 @@ export async function processRegistration(
     first_name: values.first_name,
     last_name: values.last_name,
     password_hash: await hashValue(values.password),
+    ...(type === "phone" && { phone_inbox: phoneInbox }),
   });
   return deliverSignupCode(sender, value, code, replacement);
 }

@@ -1,3 +1,3 @@
 export interface CodeSender {
-  send(identifier: string, code: string): Promise<void>;
+  send(identifier: string, code: string, purpose?: "signup" | "recovery"): Promise<void>;
 }

@@ -1,4 +1,4 @@
-import { getCountries, getCountryCallingCode, isValidPhoneNumber, parseDigits, type CountryCode } from 'libphonenumber-js';
+import { getCountries, getCountryCallingCode, parseDigits, type CountryCode } from 'libphonenumber-js';
 import { useMemo, useState } from 'react';
 import {
   FlatList, Keyboard, KeyboardAvoidingView, Modal, Platform, Pressable, StyleSheet, Text, View,
@@ -10,6 +10,8 @@ import { useAppearance } from '@/hooks/use-appearance';
 import { useLanguage } from '@/hooks/use-language';
 
 type Props = {
+  disabled: boolean;
+  valid: boolean;
   country: CountryCode;
   onCountryChange: (country: CountryCode) => void;
   phone: string;
@@ -30,12 +32,12 @@ function searchable(text: string) {
  * 2. Match both languages and numeric prefixes in the localized list.
  * 3. Keep the digits left-to-right and dismiss the picker on selection or cancellation.
  */
-export function PhoneField({ country, onCountryChange, phone, onChange }: Props) {
+export function PhoneField({ valid, disabled, country, onCountryChange, phone, onChange }: Props) {
   // STEP 1: Keep incomplete numbers free of errors while typing.
   const { colors } = useAppearance();
   const { styles, language, t } = useLanguage();
   const [editing, setEditing] = useState(false);
-  const invalid = !editing && !!phone && !isValidPhoneNumber(phone, country);
+  const invalid = !editing && !!phone && !valid;
 
   // STEP 2: Normalize Arabic digits for calling code searches.
   const [open, setOpen] = useState(false);
@@ -66,7 +68,7 @@ export function PhoneField({ country, onCountryChange, phone, onChange }: Props)
         </Pressable>
         <View style={[styles.control, local.number, { borderColor: invalid ? colors.error : colors.border }]}>
           <AuthInput accessibilityLabel={t('phoneNumber')} placeholder={t('phoneNumber')}
-            keyboardType="phone-pad" autoComplete="tel-national" value={phone}
+            editable={!disabled} keyboardType="phone-pad" autoComplete="tel-national" value={phone}
             onFocus={() => setEditing(true)} onBlur={() => setEditing(false)}
             onChangeText={value => onChange(parseDigits(value).slice(0, 15))} />
         </View>

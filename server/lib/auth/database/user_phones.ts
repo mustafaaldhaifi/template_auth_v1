@@ -1,3 +1,4 @@
+import { phoneInbox } from "../delivery/phone-code-sender";
 import { eq } from "drizzle-orm";
 import { drizzle } from "drizzle-orm/neon-http";
 import { pgTable, text, timestamp, uuid } from "drizzle-orm/pg-core";
@@ -25,6 +26,19 @@ export class UserPhones_T_MS {
     const db = drizzle({ client: getDb() });
     const [row] = await db.select().from(userPhones).where(eq(userPhones.phone, phone)).limit(1);
     return row ?? null;
+  }
+
+  /** Only registrations confirmed through this inbox may use it for recovery. */
+  static async readForRecovery(phone: string) {
+    const sql = getDb();
+    const [account] = await sql`
+      SELECT p.user_id FROM user_phones p
+      JOIN sent_codes signup ON signup.id = p.id AND signup.identifier = p.phone
+      WHERE p.phone = ${phone} AND signup.used AND signup.type = 'signup'
+        AND signup.payload->>'phone_inbox' = ${phoneInbox}
+        AND signup.payload->>'user_id' = p.user_id::text
+    `;
+    return account;
   }
 
   /** Updates a phone number by row ID and reports whether it exists. */

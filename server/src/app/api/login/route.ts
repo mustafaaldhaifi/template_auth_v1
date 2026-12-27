@@ -10,10 +10,10 @@ import { logServerError } from "../../../../lib/auth/errors/server-log";
 import { checkRateLimit, requestIp } from "../../../../lib/security/rate-limiter";
 
 /**
- * Start a new session with an email address and password.
+ * Start a new session with a contact identifier and password.
  * 1. Limit requests by IP before reading the body.
  * 2. Validate the request and limit existing installations independently.
- * 3. Verify Turnstile and enforce the email failure limit before issuing a session.
+ * 3. Verify Turnstile and enforce the identifier failure limit before issuing a session.
  * 4. Set HttpOnly cookies for browsers or return credentials to native apps.
  * 5. Log sanitized diagnostics and return a hidden error when a dependency fails.
  */
@@ -34,20 +34,20 @@ export async function POST(request: NextRequest): Promise<Response> {
     const { body: credentials, installationId, generated, browser } = context;
     const platform = credentials.platform_id;
 
-    const email = credentials.identifier ?? credentials.email!;
-    privateValues.push(email, credentials.password, installationId);
+    const identifier = credentials.identifier.value;
+    privateValues.push(identifier, credentials.password, installationId);
     if (!generated) {
       stage = "login_device_limit";
       const deviceLimit = await checkRateLimit("login", { device: installationId });
       if (deviceLimit) return deviceLimit;
     }
 
-    // STEP 3: A rejected challenge must not consume an email attempt.
+    // STEP 3: A rejected challenge must not consume an identifier attempt.
     stage = "login_challenge";
     const failure = await verifyTurnstile(credentials.turnstile_token, "login");
     if (failure) return failure;
     stage = "credentials_verification";
-    const user = await checkRateLimit("login", { value: email }, () => getUser(email, credentials.password));
+    const user = await checkRateLimit("login", { value: identifier }, () => getUser(identifier, credentials.password));
     if (user instanceof Response) return user;
     if (!user) return errorResponse(ERRORS.AUTH_INVALID_CREDENTIALS);
     privateValues.push(user.id);

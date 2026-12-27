@@ -12,7 +12,7 @@ import { useLanguage } from '@/hooks/use-language';
 type Props = ReturnType<typeof useRegister> & { attempt: Attempt };
 
 /**
- * Verify an email or request a replacement code.
+ * Verify a contact or request a replacement code.
  * 1. Read the saved local cooldown and the server's code expiry independently.
  * 2. Return to signup after the grace period unless a request is pending.
  * 3. Show code entry while valid and require both cooldown and challenge for resend.
@@ -36,7 +36,7 @@ export function VerificationForm({ attempt, run, loading, reset, verification }:
     if (now >= closeAt && !loading) void run({ type: 'cancel' });
   }, [now, closeAt, loading, run]);
 
-  // STEP 3: Verification of the email code never waits for Turnstile.
+  // STEP 3: Verification of the code never waits for Turnstile.
   const resendDisabled = loading || remaining > 0 || !verification.ready;
   const disabled = loading || code.length !== 6;
   if (now >= closeAt && !loading) return null;
@@ -46,9 +46,9 @@ export function VerificationForm({ attempt, run, loading, reset, verification }:
         <View style={[styles.badge, { backgroundColor: colors.soft }]}>
           <SymbolView name={{ ios: 'envelope', android: 'mail', web: 'mail' }} size={32} tintColor={colors.accent} />
         </View>
-        <Text accessibilityRole="header" style={[styles.title, { color: colors.ink }]}>{t('verifyEmail')}</Text>
+        <Text accessibilityRole="header" style={[styles.title, { color: colors.ink }]}>{t(/^\+\d+$/.test(attempt.identifier) ? 'verifyPhone' : 'verifyEmail')}</Text>
         <Text style={[styles.subtitle, { color: colors.muted }]}>
-          {expired ? t('expiredCodeSentTo') : t('enterCodeSentTo')}
+          {expired ? t('expiredCodeSentTo') : t(/^\+\d+$/.test(attempt.identifier) ? 'phoneInstructions' : 'enterCodeSentTo')}
         </Text>
         <Text style={[styles.label, { color: colors.accent }]}>{attempt.identifier}</Text>
       </View>

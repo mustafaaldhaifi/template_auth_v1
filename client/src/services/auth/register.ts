@@ -3,10 +3,10 @@ import { request } from './request';
 
 export { codeLifetimeMinutes, restoreAttempt, saveAttempt, verificationTimes, type Attempt } from './attempt';
 
-export type Signup = { first: string; last: string; email: string; password: string };
+export type Signup = { first: string; last: string; identifier: string; password: string };
 
 export async function register(input: Signup, turnstile_token: string): Promise<Attempt> {
-  const identifier = input.email.trim().toLowerCase();
+  const { identifier } = input;
   const data = await request('register', {
     turnstile_token,
     first_name: input.first.trim(),

@@ -19,6 +19,7 @@ const messages: Record<number, TranslationKey> = {
   3001: 'deviceNotFound',
   3002: 'missingDeviceId',
   3003: 'invalidDeviceId',
+  4002: 'accountAlreadyRegistered',
   4001: 'emailAlreadyRegistered',
   4003: 'accountAlreadyRegistered',
   5006: 'resendCooldown',

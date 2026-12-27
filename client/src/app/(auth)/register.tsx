@@ -7,7 +7,7 @@ import {
 } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 
-import { ContactField } from '@/components/auth/ContactField';
+import { ContactField, usePhoneDraft } from '@/components/auth/ContactField';
 import { AuthInput } from '@/components/auth/AuthInput';
 import { useAppearance } from '@/hooks/use-appearance';
 import { useLanguage } from '@/hooks/use-language';
@@ -104,7 +104,7 @@ type Registration = ReturnType<typeof useRegister>;
  * Present the registration form on the register screen.
  * 1. Keep the draft and visibility settings in memory.
  * 2. Show field errors after blur or a local submission attempt.
- * 3. Allow only valid email drafts to be submitted.
+ * 3. Allow only valid contact details to be submitted.
  */
 function SignupForm({ byPhone, setByPhone, loading, run, reset, verification }: Registration) {
   // STEP 1: Keep all form state local to this screen.
@@ -115,7 +115,9 @@ function SignupForm({ byPhone, setByPhone, loading, run, reset, verification }: 
   const [visited, setVisited] = useState<Partial<Record<Field, boolean>>>({});
   const [visible, setVisible] = useState<Partial<Record<Field, boolean>>>({});
   const [focused, setFocused] = useState<Field>();
-  const valid = (Object.keys(initial) as Field[]).every(key => !fieldError(key, values));
+  const draft = usePhoneDraft();
+  const valid = (Object.keys(initial) as Field[]).every(key =>
+    key === 'email' && byPhone ? !!draft.number : !fieldError(key, values));
 
   // STEP 2: Apply the appropriate input behavior and feedback for each field.
   function renderField(key: Field) {
@@ -171,7 +173,7 @@ function SignupForm({ byPhone, setByPhone, loading, run, reset, verification }: 
     );
     if (email) {
       return (
-        <ContactField purpose="register" byPhone={byPhone} disabled={loading}
+        <ContactField draft={draft} clearError={reset} purpose="register" byPhone={byPhone} disabled={loading}
           onToggle={() => { setByPhone(!byPhone); reset(); setVisible({}); }}>
           {control}
         </ContactField>
@@ -185,8 +187,8 @@ function SignupForm({ byPhone, setByPhone, loading, run, reset, verification }: 
     );
   }
 
-  // STEP 3: Keep phone entry local and require the challenge for email signup.
-  const disabled = byPhone || loading || !verification.ready;
+  // STEP 3: Require a challenge and validate the selected contact before signup.
+  const disabled = loading || !verification.ready;
   return (
     <>
       <View style={styles.header}>
@@ -195,20 +197,19 @@ function SignupForm({ byPhone, setByPhone, loading, run, reset, verification }: 
             tintColor={colors.accent} size={32} />
         </View>
         <Text accessibilityRole="header" style={[styles.title, { color: colors.ink }]}>{t('createAccountTitle')}</Text>
-        <Text style={[styles.subtitle, { color: colors.muted }]}>{t('createAccountPrompt')}</Text>
+        <Text style={[styles.subtitle, { color: colors.muted }]}>{t(byPhone ? 'phoneDeliveryNotice' : 'createAccountPrompt')}</Text>
       </View>
       <View style={width >= 360 ? styles.names : styles.stacked}>
         {renderField('first')}
         {renderField('last')}
       </View>
       {renderField('email')}
+      {byPhone && visited.email && !draft.number && !draft.phone && (
+        <Text accessibilityRole="alert" style={[styles.error, { color: colors.error }]}>{t('invalidPhone')}</Text>
+      )}
       {renderField('password')}
       {renderField('confirmation')}
-      {byPhone ? (
-        <Text accessibilityLiveRegion="polite" style={[styles.subtitle, { color: colors.muted }]}>
-          {t('phoneSignupUnavailable')}
-        </Text>
-      ) : verification.inline}
+      {verification.inline}
       <Pressable
         accessibilityRole="button"
         disabled={disabled}
@@ -216,7 +217,10 @@ function SignupForm({ byPhone, setByPhone, loading, run, reset, verification }: 
         onPress={() => {
           Keyboard.dismiss();
           setVisited({ first: true, last: true, email: true, password: true, confirmation: true });
-          if (valid) void run({ type: 'register', input: values });
+          if (valid) void run({ type: 'register', input: {
+            first: values.first, last: values.last, password: values.password,
+            identifier: byPhone ? draft.number : values.email.trim().toLowerCase(),
+          } });
         }}
         style={({ pressed }) => [styles.button, { marginTop: 0, backgroundColor: colors.accent, opacity: disabled ? 0.55 : pressed ? 0.8 : 1 }]}>
         <Text style={[styles.buttonText, { color: colors.surface }]}>

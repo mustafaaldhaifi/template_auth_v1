@@ -32,21 +32,23 @@ export async function getUsers() {
 }
 
 /**
- * Finds a user by email and verifies the supplied password.
+ * Finds a user by email or phone and verifies the supplied password.
  * 1. Read the user and stored password hash through their user ID.
  * 2. Derive and compare the password hash.
  * 3. Return public user data only when the password matches.
  */
-export async function getUser(email: string, password: string) {
-  // STEP 1: Find the user and password hash for this email.
+export async function getUser(identifier: string, password: string) {
+  // STEP 1: Find the user and password hash for this identifier.
   const sql = getDb();
+  const contact = /^\+\d+$/.test(identifier)
+    ? sql`SELECT user_id, NULL::text AS email FROM user_phones WHERE phone = ${identifier} AND verified_at IS NOT NULL`
+    : sql`SELECT user_id, email FROM user_emails WHERE email = ${identifier}`;
   const rows = await sql`
     SELECT u.id, u.first_name, u.last_name, u.created_at,
            e.email, p.password_hash
     FROM users AS u
-    JOIN user_emails AS e ON e.user_id = u.id
+    JOIN (${contact}) AS e ON e.user_id = u.id
     JOIN user_passwords AS p ON p.user_id = u.id
-    WHERE e.email = ${email}
     LIMIT 1
   `;
   const user = rows[0] as
@@ -55,7 +57,7 @@ export async function getUser(email: string, password: string) {
         first_name: string;
         last_name: string;
         created_at: Date;
-        email: string;
+        email: string | null;
         password_hash: string;
       }
     | undefined;

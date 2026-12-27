@@ -16,7 +16,8 @@ export function verificationTimes(attempt: Attempt) {
 const serverKey = encodeURIComponent(origin || '').replace(/%/g, '_');
 
 function parseAttempt(data: Partial<Attempt> | null): Attempt | null {
-  if (typeof data?.identifier !== 'string' || !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(data.identifier) ||
+  if (typeof data?.identifier !== 'string' ||
+      (!/^\+[1-9]\d{1,14}$/.test(data.identifier) && !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(data.identifier)) ||
       typeof data.code_identifier !== 'string' || !uuid.test(data.code_identifier) ||
       typeof data.expire_at !== 'string' || !Number.isFinite(Date.parse(data.expire_at))) return null;
   // NOTE: Only legacy records lack a locally recorded cooldown.

@@ -8,8 +8,8 @@ import { forgotPasswordSchema } from "./schema";
 
 /**
  * Accept a password recovery request without disclosing account existence.
- * 1. Validate the device, browser origin, address and Turnstile action.
- * 2. Apply the same cooldown to every address.
+ * 1. Validate the device, browser origin, identifier and Turnstile action.
+ * 2. Apply the same cooldown to every identifier.
  * 3. Schedule private processing and return only public attempt metadata.
  */
 export async function POST(request: NextRequest): Promise<Response> {
@@ -22,7 +22,7 @@ export async function POST(request: NextRequest): Promise<Response> {
     if (failure) return failure;
 
     // STEP 2: Enforce the cooldown before any account lookup.
-    const attempt = await reserveRecovery(input.email);
+    const attempt = await reserveRecovery(input.identifier.value);
     if (!attempt) {
       const response = errorResponse(ERRORS.RECOVERY_COOLDOWN);
       response.headers.set("Retry-After", String(recoveryCooldown));

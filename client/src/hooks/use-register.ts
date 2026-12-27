@@ -13,7 +13,7 @@ type Action = { type: 'register'; input: Signup } | { type: 'verify'; code: stri
 /**
  * Manage signup and verification on one screen.
  * 1. Restore the saved attempt before showing the form.
- * 2. Pause requests in phone mode and serialize email actions.
+ * 2. Serialize registration and verification actions.
  */
 export function useRegister() {
   // STEP 1: Never read localStorage during server rendering.
@@ -34,17 +34,17 @@ export function useRegister() {
   const pending = useRef(false);
   const [loading, setLoading] = useState(false);
   const [byPhone, setByPhone] = useState(false);
-  const verification = useTurnstile(byPhone || !ready || complete || loading ? null : attempt ? 'resend-code' : 'register');
+  const verification = useTurnstile(!ready || complete || loading ? null : attempt ? 'resend-code' : 'register');
 
   /**
    * Transition between registration, verification and completion.
-   * 1. Skip phone mode and duplicate requests, then recheck deadlines.
+   * 1. Skip duplicate requests, then recheck deadlines.
    * 2. Challenge signup and resend only, then update the saved attempt.
    * 3. Keep the current step on request failure and unlock the controls.
    */
   async function run(action: Action) {
     // STEP 1: Only an active attempt can be verified, resent or cancelled.
-    if (byPhone || !ready || pending.current || complete) return;
+    if (!ready || pending.current || complete) return;
     if (action.type === 'register' ? attempt : !attempt) return;
     if (attempt) {
       const { resendAt, expiresAt, closeAt } = verificationTimes(attempt);
@@ -57,7 +57,7 @@ export function useRegister() {
     setLoading(true);
     setError('');
 
-    // STEP 2: Consume preloaded tokens only for actions that send an email.
+    // STEP 2: Consume preloaded tokens only for actions that send a code.
     try {
       let next: Attempt | null = null;
       if (action.type === 'register') next = await register(action.input, verification.consume());

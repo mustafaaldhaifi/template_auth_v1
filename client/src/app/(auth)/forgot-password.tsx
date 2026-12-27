@@ -61,12 +61,12 @@ function RecoveryForm({ form }: { form: Recovery }) {
         </Text>
         <Text style={[styles.subtitle, { color: colors.muted }]}>
           {!attempt ? t(byPhone ? 'resetPhonePrompt' : 'resetEmailPrompt') : expired
-            ? t('expiredCodeRequestNew') : t('resetCodeInstructions')}
+            ? t('expiredCodeRequestNew') : t(byPhone ? 'phoneResetInstructions' : 'resetCodeInstructions')}
         </Text>
         {attempt && <Text selectable style={[styles.label, { color: colors.accent }]}>{attempt.identifier}</Text>}
       </View>
       {!attempt ? (
-        <ContactField purpose="recovery" byPhone={byPhone} disabled={!!busy}
+        <ContactField draft={form.draft} clearError={form.clearError} purpose="recovery" byPhone={byPhone} disabled={!!busy}
           onToggle={() => { form.setByPhone(!byPhone); form.clearError(); }}>
           <View style={[styles.control, { borderColor: colors.border }]}>
             <AuthInput accessibilityLabel={t('email')} placeholder={t('emailPlaceholder')}
@@ -90,11 +90,7 @@ function RecoveryForm({ form }: { form: Recovery }) {
           <PasswordField form={form} confirm />
         </>
       )}
-      {!attempt && (byPhone ? (
-        <Text accessibilityLiveRegion="polite" style={[styles.subtitle, { color: colors.muted }]}>
-          {t('phoneResetUnavailable')}
-        </Text>
-      ) : form.inline)}
+      {!attempt && form.inline}
       {!!form.error && <Text accessibilityRole="alert" style={[styles.error, { color: colors.error }]}>{t(form.error)}</Text>}
       {!!form.notice && <Text accessibilityLiveRegion="polite" style={[styles.subtitle, { color: colors.accent }]}>{t(form.notice)}</Text>}
       {!expired && (
@@ -103,7 +99,7 @@ function RecoveryForm({ form }: { form: Recovery }) {
           style={({ pressed }) => [styles.button, { marginTop: 0, backgroundColor: colors.accent, opacity: disabled ? 0.55 : pressed ? 0.8 : 1 }]}>
           {busy === (attempt ? 'reset' : 'send') ? <ActivityIndicator color={colors.surface} /> : (
             <Text style={[styles.buttonText, { color: colors.surface }]}>
-              {attempt ? t('savePassword') : !byPhone && remaining ? sendLabel : t('sendResetCode')}
+              {attempt ? t('savePassword') : remaining ? sendLabel : t('sendResetCode')}
             </Text>
           )}
         </Pressable>
@@ -121,7 +117,7 @@ function RecoveryForm({ form }: { form: Recovery }) {
             </Pressable>
           </View>
           <Pressable accessibilityRole="button" disabled={!!busy} onPress={() => void form.run('change')}>
-            <Text style={[styles.subtitle, { color: colors.accent }]}>{t('changeEmail')}</Text>
+            <Text style={[styles.subtitle, { color: colors.accent }]}>{t(byPhone ? 'changePhone' : 'changeEmail')}</Text>
           </Pressable>
         </>
       )}

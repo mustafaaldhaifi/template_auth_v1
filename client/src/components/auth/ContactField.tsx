@@ -1,4 +1,4 @@
-import type { CountryCode } from 'libphonenumber-js';
+import { parsePhoneNumberFromString, type CountryCode } from 'libphonenumber-js';
 import { useState, type ReactNode } from 'react';
 import { Keyboard, Pressable, Text, View } from 'react-native';
 
@@ -12,7 +12,17 @@ const labels = {
   recovery: ['recoverWithPhone', 'recoverWithEmail'],
 } as const;
 
+export function usePhoneDraft() {
+  const [country, setCountry] = useState<CountryCode>('SA');
+  const [phone, setPhone] = useState('');
+  const parsed = parsePhoneNumberFromString(phone, country);
+  const number = parsed?.isValid() && parsed.country === country ? parsed.number : '';
+  return { country, setCountry, phone, setPhone, number };
+}
+
 type Props = {
+  draft: ReturnType<typeof usePhoneDraft>;
+  clearError: () => void;
   purpose: keyof typeof labels;
   byPhone: boolean;
   disabled: boolean;
@@ -20,11 +30,10 @@ type Props = {
   children: ReactNode;
 };
 
-export function ContactField({ purpose, byPhone, disabled, onToggle, children }: Props) {
+export function ContactField({ draft, clearError, purpose, byPhone, disabled, onToggle, children }: Props) {
   const { colors } = useAppearance();
   const { styles, t } = useLanguage();
-  const [country, setCountry] = useState<CountryCode>('SA');
-  const [phone, setPhone] = useState('');
+  const { country, setCountry, phone, setPhone } = draft;
 
   return (
     <View style={styles.field}>
@@ -38,7 +47,9 @@ export function ContactField({ purpose, byPhone, disabled, onToggle, children }:
         </Pressable>
       </View>
       {byPhone ? (
-        <PhoneField country={country} onCountryChange={setCountry} phone={phone} onChange={setPhone} />
+        <PhoneField valid={!!draft.number} country={country} phone={phone} disabled={disabled}
+          onCountryChange={value => { setCountry(value); clearError(); }}
+          onChange={value => { setPhone(value); clearError(); }} />
       ) : children}
     </View>
   );

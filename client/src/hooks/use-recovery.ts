@@ -1,3 +1,4 @@
+import { usePhoneDraft } from '@/components/auth/ContactField';
 import { router, useFocusEffect } from 'expo-router';
 import { useCallback, useEffect, useRef, useState } from 'react';
 
@@ -14,11 +15,13 @@ type Operation = 'send' | 'reset' | 'change';
  * Manage recovery without persisting the code or password.
  * 1. Restore this server's recovery record and clear secrets on blur.
  * 2. Track resend and expiration independently of the challenge.
- * 3. Pause phone requests and serialize email recovery actions.
+ * 3. Serialize recovery actions for the selected contact.
  */
 export function useRecovery() {
   const [attempt, setAttempt] = useState<Attempt | null>(null);
   const [ready, setReady] = useState(false);
+  const draft = usePhoneDraft();
+  const [byPhone, setByPhone] = useState(false);
   const [email, setEmail] = useState('');
   const [code, setCode] = useState('');
   const [password, setPassword] = useState('');
@@ -51,7 +54,8 @@ export function useRecovery() {
     restoreAttempt('recovery').then(saved => {
       if (active && saved) {
         setAttempt(saved);
-        setEmail(saved.identifier);
+        if (/^\+\d+$/.test(saved.identifier)) setByPhone(true);
+        else setEmail(saved.identifier);
       }
     }).catch(() => {
       if (active) setError('recoveryRestoreFailed');
@@ -86,23 +90,24 @@ export function useRecovery() {
   }, [complete]);
 
   // STEP 3: Sending mail requires Turnstile. Resetting the password never waits for it.
-  const [byPhone, setByPhone] = useState(false);
-  const showChallenge = !byPhone && ready && !complete && (!attempt || !remaining);
+  const identifier = attempt?.identifier ?? (byPhone ? draft.number : email.trim().toLowerCase());
+  const showChallenge = ready && !complete && (!attempt || !remaining);
   const verification = useTurnstile(showChallenge && busy !== 'send' ? 'forgot-password' : null);
 
   /**
    * Execute a single form action.
-   * 1. Skip phone mode, recheck deadlines and validate the current step.
+   * 1. Recheck deadlines and validate the current step.
    * 2. Submit only the fields for the chosen operation.
    * 3. Persist the new public state, preserving a successful reset on storage failure.
    * 4. Report rejected requests and release the submission lock.
    */
   async function run(operation: Operation) {
     // STEP 1: Prevent overlapping changes even before the button rerenders.
-    if (byPhone || pending.current || !ready || complete) return;
+    if (pending.current || !ready || complete) return;
     if (operation === 'send') {
       if (Date.now() < resendAt || !verification.ready) return;
-      if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email.trim())) return setError('invalidEmail');
+      if (!identifier) return setError(byPhone ? 'invalidPhone' : 'invalidEmail');
+      if (!attempt && !byPhone && !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email.trim())) return setError('invalidEmail');
     } else if (operation === 'reset') {
       if (!attempt || Date.now() >= Date.parse(attempt.expire_at)) return setError('codeExpired');
       if (code.length !== 6) return setError('sixDigitCodeRequired');
@@ -114,10 +119,10 @@ export function useRecovery() {
     setNotice('');
     setError('');
     try {
-      // STEP 2: Keep the same email for resends and replace the previous code ID.
+      // STEP 2: Keep the same identifier for resends and replace the previous code ID.
       let next: Attempt | null = null;
       if (operation === 'send') {
-        next = await requestRecovery(attempt?.identifier ?? email, verification.consume());
+        next = await requestRecovery(identifier, verification.consume());
         setCode('');
         setNow(Date.now());
         if (attempt) setNotice('newCodeRequested');
@@ -146,9 +151,9 @@ export function useRecovery() {
   }
 
   return {
-    byPhone, setByPhone, ready, attempt, complete, error, notice, busy, expired, remaining, run,
+    draft, byPhone, setByPhone, ready, attempt, complete, error, notice, busy, expired, remaining, run,
     email, setEmail, code, setCode, password, setPassword, confirmation, setConfirmation,
     clearError: () => setError(''), inline: showChallenge ? verification.inline : null,
-    canSend: !byPhone && !busy && !remaining && verification.ready,
+    canSend: !busy && !remaining && verification.ready,
   };
 }

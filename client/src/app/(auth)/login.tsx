@@ -9,7 +9,7 @@ import { SafeAreaView } from 'react-native-safe-area-context';
 
 import type { TranslationKey } from '@/constants/en';
 import { AuthInput } from '@/components/auth/AuthInput';
-import { ContactField } from '@/components/auth/ContactField';
+import { ContactField, usePhoneDraft } from '@/components/auth/ContactField';
 import { useAppearance } from '@/hooks/use-appearance';
 import { errorKey, useLanguage } from '@/hooks/use-language';
 import { login } from '@/services/auth/login';
@@ -18,9 +18,9 @@ import { useAuth } from '@/hooks/use-auth';
 import { useTurnstile } from '@/hooks/use-turnstile';
 
 /**
- * Present email sign-in and a local preview of phone entry.
+ * Present email and phone sign-in.
  * 1. Keep credentials and validation feedback in this screen.
- * 2. Respect the retry deadline for the affected email or all sign-ins.
+ * 2. Respect the retry deadline for the affected identifier or all sign-ins.
  * 3. Offer sign-in, recovery and registration.
  */
 export default function LoginScreen() {
@@ -31,6 +31,8 @@ export default function LoginScreen() {
   const { width } = useWindowDimensions();
   const [email, setEmail] = useState('');
   const [byPhone, setByPhone] = useState(false);
+  const draft = usePhoneDraft();
+  const identifier = byPhone ? draft.number : email.trim().toLowerCase();
   const [password, setPassword] = useState('');
   const [visible, setVisible] = useState(false);
   const [error, setError] = useState<TranslationKey | ''>('');
@@ -39,7 +41,7 @@ export default function LoginScreen() {
 
   // STEP 2: Use elapsed time so backgrounding the app does not extend the wait.
   const [retryAt, setRetryAt] = useState(0);
-  const [limitedEmail, setLimitedEmail] = useState('');
+  const [limitedIdentifier, setLimitedIdentifier] = useState('');
   const [remaining, setRemaining] = useState(0);
   useEffect(() => {
     if (!retryAt) return;
@@ -50,20 +52,21 @@ export default function LoginScreen() {
     }, 1000);
     return () => clearInterval(timer);
   }, [retryAt]);
-  const waiting = remaining > 0 && (!limitedEmail || limitedEmail === email.trim().toLowerCase());
-  const verification = useTurnstile(byPhone || loading || waiting ? null : 'login');
-  const disabled = byPhone || loading || waiting || !verification.ready;
+  const waiting = remaining > 0 && (!limitedIdentifier || limitedIdentifier === identifier);
+  const verification = useTurnstile(loading || waiting ? null : 'login');
+  const disabled = loading || waiting || !verification.ready;
 
   /**
    * Start one login request at a time.
-   * 1. Skip phone mode, duplicate taps and incomplete email credentials.
+   * 1. Reject duplicate taps and incomplete credentials.
    * 2. Submit once and keep Turnstile paused through navigation on success.
    * 3. Re-enable verification on failure, respecting any server cooldown.
    */
   async function submit() {
     // STEP 1: Existing accounts need only a nonempty password.
     if (pending.current || disabled) return;
-    if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email.trim())) return setError('invalidEmail');
+    if (byPhone && !identifier) return setError('invalidPhone');
+    if (!byPhone && !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email.trim())) return setError('invalidEmail');
     if (!password) return setError('passwordRequired');
     Keyboard.dismiss();
     pending.current = true;
@@ -73,14 +76,14 @@ export default function LoginScreen() {
     // STEP 2: The protected stack removes this screen after successful sign-in.
     try {
       const token = verification.consume();
-      await login(email, password, token);
+      await login(identifier, password, token);
       setPassword('');
       setVisible(false);
       signedIn();
     } catch (cause) {
       // STEP 3: Resume only on failure, after the cooldown if one was supplied.
       if (cause instanceof ApiError && (cause.code === 1014 || cause.code === 1015) && cause.retryAfter) {
-        setLimitedEmail(cause.code === 1015 ? email.trim().toLowerCase() : '');
+        setLimitedIdentifier(cause.code === 1015 ? identifier : '');
         setRemaining(cause.retryAfter);
         setRetryAt(Date.now() + cause.retryAfter * 1000);
       } else {
@@ -105,7 +108,7 @@ export default function LoginScreen() {
               <Text accessibilityRole="header" style={[styles.title, { color: colors.ink }]}>{t('signIn')}</Text>
               <Text style={[styles.subtitle, { color: colors.muted }]}>{t(byPhone ? 'phonePrompt' : 'signInPrompt')}</Text>
             </View>
-            <ContactField purpose="login" byPhone={byPhone} disabled={loading}
+            <ContactField draft={draft} clearError={() => setError('')} purpose="login" byPhone={byPhone} disabled={loading}
               onToggle={() => { setByPhone(!byPhone); setError(''); setVisible(false); }}>
               <View style={[styles.control, { borderColor: colors.border }]}>
                 <AuthInput accessibilityLabel={t('email')} placeholder={t('emailPlaceholder')}
@@ -136,13 +139,9 @@ export default function LoginScreen() {
               style={[styles.resendLink, { color: colors.accent, alignSelf: rtl ? 'flex-end' : 'flex-start' }]}>
               {t('forgotPassword')}
             </Link>
-            {byPhone ? (
-              <Text accessibilityLiveRegion="polite" style={[styles.subtitle, { color: colors.muted }]}>
-                {t('phoneUnavailable')}
-              </Text>
-            ) : waiting ? (
+            {waiting ? (
               <Text style={[styles.subtitle, { color: colors.error }]}>
-                {t(limitedEmail ? 'loginEmailRetryIn' : 'loginRetryIn', remaining)}
+                {t(limitedIdentifier ? 'loginIdentifierRetryIn' : 'loginRetryIn', remaining)}
               </Text>
             ) : verification.inline}
             {!!error && <Text accessibilityRole="alert" style={[styles.error, { color: colors.error }]}>{t(error)}</Text>}

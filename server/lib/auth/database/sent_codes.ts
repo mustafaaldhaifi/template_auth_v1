@@ -103,6 +103,7 @@ export class SentCodes_T_MS {
           AND payload::jsonb = ${JSON.stringify(record.payload)}::jsonb
           AND created_at > (statement_timestamp() AT TIME ZONE 'UTC') - interval '24 hours'
           AND NOT EXISTS (SELECT 1 FROM user_emails WHERE email = ${record.identifier})
+          AND NOT EXISTS (SELECT 1 FROM user_phones WHERE phone = ${record.identifier})
           AND id = (
             SELECT id FROM sent_codes
             WHERE identifier = ${record.identifier} AND device_id = ${record.device_id} AND type = 'signup'

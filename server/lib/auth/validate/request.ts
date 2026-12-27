@@ -18,9 +18,26 @@ export const signupNameSchema = nonBlank(80);
 export const identifierSchema = z.string().trim().pipe(
   z.union([
     emailSchema.transform(value => ({ type: "email" as const, value })),
-    z.string().regex(/^\+[1-9]\d{1,14}$/).transform(value => ({ type: "phone" as const, value })),
+    z.string().regex(/^\+[1-9]\d{1,14}$/)
+      .transform(value => ({ type: "phone" as const, value })),
   ]),
 );
+
+export const contactFields = {
+  email: z.string().trim().pipe(emailSchema).optional(),
+  identifier: identifierSchema.optional(),
+};
+
+export function resolveContact<T extends { email?: string; identifier?: z.infer<typeof identifierSchema> }>(
+  fields: T, context: z.RefinementCtx,
+) {
+  const { email, identifier, ...rest } = fields;
+  if ((!email && !identifier) || (email && identifier && email !== identifier.value)) {
+    context.addIssue({ code: "custom", message: "Provide one identifier", path: ["identifier"] });
+    return z.NEVER;
+  }
+  return { ...rest, identifier: identifier ?? { type: "email" as const, value: email! } };
+}
 
 export const signupAttemptFields = {
   identifier: identifierSchema,
