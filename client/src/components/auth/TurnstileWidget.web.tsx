@@ -59,7 +59,8 @@ export function TurnstileWidget({ sitekey, action, theme, language, finish }: Wi
       const id = api.render(container.current, {
         sitekey, action, theme, language, size: 'flexible', retry: 'never',
         callback: (token: string) => { if (active) finish(token); },
-        'error-callback': fail, 'expired-callback': fail, 'timeout-callback': fail,
+        'error-callback': (code: string) => { if (active) finish(undefined, String(code)); },
+        'expired-callback': fail, 'timeout-callback': fail,
       });
       remove = () => api.remove(id);
     }).catch(fail);

@@ -120,6 +120,7 @@ export const en = {
   waitForVerification: 'Wait for verification to finish, then try again.',
   verificationKeyMissing: 'The verification key hasn’t been configured.',
   verificationRetry: 'Verification failed. Tap to retry.',
+  verificationDomainError: 'This domain is not authorized for Turnstile. Tap to retry after updating the settings.',
   verificationLoading: 'Loading verification…',
   invalidVerificationResponse: 'Unexpected response from the verification server.',
   logoutConfirmationFailed: 'Couldn’t confirm sign-out.',

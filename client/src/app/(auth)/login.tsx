@@ -55,8 +55,8 @@ export default function LoginScreen() {
   /**
    * Start one login request at a time.
    * 1. Reject duplicate taps and incomplete credentials.
-   * 2. Complete Turnstile before signing in and opening Home.
-   * 3. Report failures inline and release the request lock.
+   * 2. Submit once and keep Turnstile paused through navigation on success.
+   * 3. Re-enable verification on failure, respecting any server cooldown.
    */
   async function submit() {
     // STEP 1: Existing accounts need only a nonempty password.
@@ -68,7 +68,7 @@ export default function LoginScreen() {
     setLoading(true);
     setError('');
 
-    // STEP 2: Consume the preloaded token before sending credentials.
+    // STEP 2: The protected stack removes this screen after successful sign-in.
     try {
       const token = verification.consume();
       await login(email, password, token);
@@ -76,7 +76,7 @@ export default function LoginScreen() {
       setVisible(false);
       signedIn();
     } catch (cause) {
-      // STEP 3: Show a countdown only when the server supplies a retry delay.
+      // STEP 3: Resume only on failure, after the cooldown if one was supplied.
       if (cause instanceof ApiError && (cause.code === 1014 || cause.code === 1015) && cause.retryAfter) {
         setLimitedEmail(cause.code === 1015 ? email.trim().toLowerCase() : '');
         setRemaining(cause.retryAfter);
@@ -84,7 +84,6 @@ export default function LoginScreen() {
       } else {
         setError(errorKey(cause, 'signInFailed'));
       }
-    } finally {
       pending.current = false;
       setLoading(false);
     }

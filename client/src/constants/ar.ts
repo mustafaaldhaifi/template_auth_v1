@@ -122,6 +122,7 @@ export const ar = {
   waitForVerification: 'انتظر اكتمال التحقق ثم حاول مجددًا.',
   verificationKeyMissing: 'مفتاح التحقق غير مضبوط.',
   verificationRetry: 'تعذّر التحقق. اضغط لإعادة المحاولة',
+  verificationDomainError: 'هذا النطاق غير مصرّح له في Turnstile. اضغط للمحاولة بعد تحديث الإعدادات.',
   verificationLoading: 'جارٍ تحميل التحقق…',
   invalidVerificationResponse: 'استجابة غير متوقعة من خادم التحقق.',
   logoutConfirmationFailed: 'تعذّر تأكيد تسجيل الخروج.',
