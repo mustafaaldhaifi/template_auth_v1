@@ -7,6 +7,7 @@ import {
 } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 
+import { ContactField } from '@/components/auth/ContactField';
 import { AuthInput } from '@/components/auth/AuthInput';
 import { useAppearance } from '@/hooks/use-appearance';
 import { useLanguage } from '@/hooks/use-language';
@@ -103,9 +104,9 @@ type Registration = ReturnType<typeof useRegister>;
  * Present the registration form on the register screen.
  * 1. Keep the draft and visibility settings in memory.
  * 2. Show field errors after blur or a local submission attempt.
- * 3. Submit only a valid draft.
+ * 3. Allow only valid email drafts to be submitted.
  */
-function SignupForm({ loading, run, reset, verification }: Registration) {
+function SignupForm({ byPhone, setByPhone, loading, run, reset, verification }: Registration) {
   // STEP 1: Keep all form state local to this screen.
   const { colors } = useAppearance();
   const { styles, t, rtl } = useLanguage();
@@ -122,9 +123,8 @@ function SignupForm({ loading, run, reset, verification }: Registration) {
     const email = key === 'email';
     const error = visited[key] && fieldError(key, values);
     const borderColor = error ? colors.error : focused === key ? colors.accent : colors.border;
-    return (
-      <View style={styles.field}>
-        <Text style={[styles.label, { color: colors.ink }]}>{t(labels[key])}</Text>
+    const control = (
+      <>
         <View style={[styles.control, { borderColor }]}>
           {secret && (
             <Pressable
@@ -167,12 +167,26 @@ function SignupForm({ loading, run, reset, verification }: Registration) {
         {error ? (
           <Text accessibilityLiveRegion="polite" style={[styles.error, { color: colors.error }]}>{t(error)}</Text>
         ) : null}
+      </>
+    );
+    if (email) {
+      return (
+        <ContactField purpose="register" byPhone={byPhone} disabled={loading}
+          onToggle={() => { setByPhone(!byPhone); reset(); setVisible({}); }}>
+          {control}
+        </ContactField>
+      );
+    }
+    return (
+      <View style={styles.field}>
+        <Text style={[styles.label, { color: colors.ink }]}>{t(labels[key])}</Text>
+        {control}
       </View>
     );
   }
 
-  // STEP 3: Require the inline challenge and validate all fields before sending.
-  const disabled = loading || !verification.ready;
+  // STEP 3: Keep phone entry local and require the challenge for email signup.
+  const disabled = byPhone || loading || !verification.ready;
   return (
     <>
       <View style={styles.header}>
@@ -190,7 +204,11 @@ function SignupForm({ loading, run, reset, verification }: Registration) {
       {renderField('email')}
       {renderField('password')}
       {renderField('confirmation')}
-      {verification.inline}
+      {byPhone ? (
+        <Text accessibilityLiveRegion="polite" style={[styles.subtitle, { color: colors.muted }]}>
+          {t('phoneSignupUnavailable')}
+        </Text>
+      ) : verification.inline}
       <Pressable
         accessibilityRole="button"
         disabled={disabled}

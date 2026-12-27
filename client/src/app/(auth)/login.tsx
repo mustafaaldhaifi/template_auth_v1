@@ -1,5 +1,4 @@
 import { Link } from 'expo-router';
-import type { CountryCode } from 'libphonenumber-js';
 import { SymbolView } from 'expo-symbols';
 import { useEffect, useRef, useState } from 'react';
 import {
@@ -10,7 +9,7 @@ import { SafeAreaView } from 'react-native-safe-area-context';
 
 import type { TranslationKey } from '@/constants/en';
 import { AuthInput } from '@/components/auth/AuthInput';
-import { PhoneField } from '@/components/auth/PhoneField';
+import { ContactField } from '@/components/auth/ContactField';
 import { useAppearance } from '@/hooks/use-appearance';
 import { errorKey, useLanguage } from '@/hooks/use-language';
 import { login } from '@/services/auth/login';
@@ -32,8 +31,6 @@ export default function LoginScreen() {
   const { width } = useWindowDimensions();
   const [email, setEmail] = useState('');
   const [byPhone, setByPhone] = useState(false);
-  const [country, setCountry] = useState<CountryCode>('SA');
-  const [phone, setPhone] = useState('');
   const [password, setPassword] = useState('');
   const [visible, setVisible] = useState(false);
   const [error, setError] = useState<TranslationKey | ''>('');
@@ -108,27 +105,15 @@ export default function LoginScreen() {
               <Text accessibilityRole="header" style={[styles.title, { color: colors.ink }]}>{t('signIn')}</Text>
               <Text style={[styles.subtitle, { color: colors.muted }]}>{t(byPhone ? 'phonePrompt' : 'signInPrompt')}</Text>
             </View>
-            <View style={styles.field}>
-              <View style={[styles.resendRow, { justifyContent: 'space-between' }]}>
-                <Text style={[styles.label, { color: colors.ink }]}>{t(byPhone ? 'phoneNumber' : 'email')}</Text>
-                <Pressable accessibilityRole="button" disabled={loading} hitSlop={6}
-                  onPress={() => { Keyboard.dismiss(); setByPhone(!byPhone); setError(''); setVisible(false); }}>
-                  <Text style={[styles.resendLink, styles.align, { color: colors.accent }]}>
-                    {t(byPhone ? 'signInWithEmail' : 'signInWithPhone')}
-                  </Text>
-                </Pressable>
+            <ContactField purpose="login" byPhone={byPhone} disabled={loading}
+              onToggle={() => { setByPhone(!byPhone); setError(''); setVisible(false); }}>
+              <View style={[styles.control, { borderColor: colors.border }]}>
+                <AuthInput accessibilityLabel={t('email')} placeholder={t('emailPlaceholder')}
+                  autoComplete="email" keyboardType="email-address" autoCorrect={false} autoCapitalize="none"
+                  editable={!loading} value={email} maxLength={254}
+                  onChangeText={text => { setEmail(text); setError(''); }} />
               </View>
-              {byPhone ? (
-                <PhoneField country={country} onCountryChange={setCountry} phone={phone} onChange={setPhone} />
-              ) : (
-                <View style={[styles.control, { borderColor: colors.border }]}>
-                  <AuthInput accessibilityLabel={t('email')} placeholder={t('emailPlaceholder')}
-                    autoComplete="email" keyboardType="email-address" autoCorrect={false} autoCapitalize="none"
-                    editable={!loading} value={email} maxLength={254}
-                    onChangeText={text => { setEmail(text); setError(''); }} />
-                </View>
-              )}
-            </View>
+            </ContactField>
             <View style={styles.field}>
               <Text style={[styles.label, { color: colors.ink }]}>{t('password')}</Text>
               <View style={[styles.control, { borderColor: colors.border }]}>

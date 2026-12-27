@@ -14,7 +14,7 @@ type Operation = 'send' | 'reset' | 'change';
  * Manage recovery without persisting the code or password.
  * 1. Restore this server's recovery record and clear secrets on blur.
  * 2. Track resend and expiration independently of the challenge.
- * 3. Serialize requests and expose inline feedback.
+ * 3. Pause phone requests and serialize email recovery actions.
  */
 export function useRecovery() {
   const [attempt, setAttempt] = useState<Attempt | null>(null);
@@ -86,19 +86,20 @@ export function useRecovery() {
   }, [complete]);
 
   // STEP 3: Sending mail requires Turnstile. Resetting the password never waits for it.
-  const showChallenge = ready && !complete && (!attempt || !remaining);
+  const [byPhone, setByPhone] = useState(false);
+  const showChallenge = !byPhone && ready && !complete && (!attempt || !remaining);
   const verification = useTurnstile(showChallenge && busy !== 'send' ? 'forgot-password' : null);
 
   /**
    * Execute a single form action.
-   * 1. Recheck deadlines and validate the current step before sending.
+   * 1. Skip phone mode, recheck deadlines and validate the current step.
    * 2. Submit only the fields for the chosen operation.
    * 3. Persist the new public state, preserving a successful reset on storage failure.
    * 4. Report rejected requests and release the submission lock.
    */
   async function run(operation: Operation) {
     // STEP 1: Prevent overlapping changes even before the button rerenders.
-    if (pending.current || !ready || complete) return;
+    if (byPhone || pending.current || !ready || complete) return;
     if (operation === 'send') {
       if (Date.now() < resendAt || !verification.ready) return;
       if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email.trim())) return setError('invalidEmail');
@@ -145,9 +146,9 @@ export function useRecovery() {
   }
 
   return {
-    ready, attempt, complete, error, notice, busy, expired, remaining, run,
+    byPhone, setByPhone, ready, attempt, complete, error, notice, busy, expired, remaining, run,
     email, setEmail, code, setCode, password, setPassword, confirmation, setConfirmation,
     clearError: () => setError(''), inline: showChallenge ? verification.inline : null,
-    canSend: !busy && !remaining && verification.ready,
+    canSend: !byPhone && !busy && !remaining && verification.ready,
   };
 }

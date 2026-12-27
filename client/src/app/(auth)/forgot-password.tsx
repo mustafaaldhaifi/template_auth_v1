@@ -7,6 +7,7 @@ import {
 } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 
+import { ContactField } from '@/components/auth/ContactField';
 import { AuthInput } from '@/components/auth/AuthInput';
 import { useAppearance } from '@/hooks/use-appearance';
 import { useLanguage } from '@/hooks/use-language';
@@ -46,7 +47,7 @@ function PasswordField({ form, confirm = false }: { form: Recovery; confirm?: bo
 function RecoveryForm({ form }: { form: Recovery }) {
   const { colors } = useAppearance();
   const { styles, t } = useLanguage();
-  const { attempt, expired, remaining, busy } = form;
+  const { byPhone, attempt, expired, remaining, busy } = form;
   const disabled = attempt ? !!busy : !form.canSend;
   const sendLabel = remaining ? t('resendInSeconds', remaining) : t('resendCode');
   return (
@@ -59,14 +60,14 @@ function RecoveryForm({ form }: { form: Recovery }) {
           {attempt ? t('setNewPassword') : t('resetPassword')}
         </Text>
         <Text style={[styles.subtitle, { color: colors.muted }]}>
-          {!attempt ? t('resetEmailPrompt') : expired
+          {!attempt ? t(byPhone ? 'resetPhonePrompt' : 'resetEmailPrompt') : expired
             ? t('expiredCodeRequestNew') : t('resetCodeInstructions')}
         </Text>
         {attempt && <Text selectable style={[styles.label, { color: colors.accent }]}>{attempt.identifier}</Text>}
       </View>
       {!attempt ? (
-        <View style={styles.field}>
-          <Text style={[styles.label, { color: colors.ink }]}>{t('email')}</Text>
+        <ContactField purpose="recovery" byPhone={byPhone} disabled={!!busy}
+          onToggle={() => { form.setByPhone(!byPhone); form.clearError(); }}>
           <View style={[styles.control, { borderColor: colors.border }]}>
             <AuthInput accessibilityLabel={t('email')} placeholder={t('emailPlaceholder')}
               autoComplete="email" keyboardType="email-address" autoCorrect={false} autoCapitalize="none"
@@ -75,7 +76,7 @@ function RecoveryForm({ form }: { form: Recovery }) {
               onSubmitEditing={() => void form.run('send')}
               onChangeText={text => { form.setEmail(text); form.clearError(); }} />
           </View>
-        </View>
+        </ContactField>
       ) : !expired && (
         <>
           <AuthInput accessibilityLabel={t('resetCode')} autoComplete="one-time-code" keyboardType="number-pad"
@@ -89,7 +90,11 @@ function RecoveryForm({ form }: { form: Recovery }) {
           <PasswordField form={form} confirm />
         </>
       )}
-      {!attempt && form.inline}
+      {!attempt && (byPhone ? (
+        <Text accessibilityLiveRegion="polite" style={[styles.subtitle, { color: colors.muted }]}>
+          {t('phoneResetUnavailable')}
+        </Text>
+      ) : form.inline)}
       {!!form.error && <Text accessibilityRole="alert" style={[styles.error, { color: colors.error }]}>{t(form.error)}</Text>}
       {!!form.notice && <Text accessibilityLiveRegion="polite" style={[styles.subtitle, { color: colors.accent }]}>{t(form.notice)}</Text>}
       {!expired && (
@@ -98,7 +103,7 @@ function RecoveryForm({ form }: { form: Recovery }) {
           style={({ pressed }) => [styles.button, { marginTop: 0, backgroundColor: colors.accent, opacity: disabled ? 0.55 : pressed ? 0.8 : 1 }]}>
           {busy === (attempt ? 'reset' : 'send') ? <ActivityIndicator color={colors.surface} /> : (
             <Text style={[styles.buttonText, { color: colors.surface }]}>
-              {attempt ? t('savePassword') : remaining ? sendLabel : t('sendResetCode')}
+              {attempt ? t('savePassword') : !byPhone && remaining ? sendLabel : t('sendResetCode')}
             </Text>
           )}
         </Pressable>

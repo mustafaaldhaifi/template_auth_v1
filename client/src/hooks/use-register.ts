@@ -13,7 +13,7 @@ type Action = { type: 'register'; input: Signup } | { type: 'verify'; code: stri
 /**
  * Manage signup and verification on one screen.
  * 1. Restore the saved attempt before showing the form.
- * 2. Serialize actions and expose their current status.
+ * 2. Pause requests in phone mode and serialize email actions.
  */
 export function useRegister() {
   // STEP 1: Never read localStorage during server rendering.
@@ -33,17 +33,18 @@ export function useRegister() {
   // STEP 2: A synchronous lock also covers taps before the next render.
   const pending = useRef(false);
   const [loading, setLoading] = useState(false);
-  const verification = useTurnstile(!ready || complete || loading ? null : attempt ? 'resend-code' : 'register');
+  const [byPhone, setByPhone] = useState(false);
+  const verification = useTurnstile(byPhone || !ready || complete || loading ? null : attempt ? 'resend-code' : 'register');
 
   /**
    * Transition between registration, verification and completion.
-   * 1. Guard against duplicates and recheck deadlines before sending.
+   * 1. Skip phone mode and duplicate requests, then recheck deadlines.
    * 2. Challenge signup and resend only, then update the saved attempt.
    * 3. Keep the current step on request failure and unlock the controls.
    */
   async function run(action: Action) {
     // STEP 1: Only an active attempt can be verified, resent or cancelled.
-    if (!ready || pending.current || complete) return;
+    if (byPhone || !ready || pending.current || complete) return;
     if (action.type === 'register' ? attempt : !attempt) return;
     if (attempt) {
       const { resendAt, expiresAt, closeAt } = verificationTimes(attempt);
@@ -78,5 +79,5 @@ export function useRegister() {
     }
   }
 
-  return { ready, loading, error, attempt, complete, setComplete, run, verification, reset: () => setError('') };
+  return { byPhone, setByPhone, ready, loading, error, attempt, complete, setComplete, run, verification, reset: () => setError('') };
 }
