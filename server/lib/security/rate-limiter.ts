@@ -35,18 +35,59 @@ export function requestIp(headers: Headers) {
   return new URL(`http://[${ip}]`).hostname.slice(1, -1);
 }
 
-// Reserve before verification so concurrent requests share the same limit.
-const reserveAttempt = `
+// Each transition runs atomically. Pending checks expire separately from confirmed failures.
+const failureWindow = `
+  local history, pending, blocked = KEYS[1], KEYS[2], KEYS[3]
+  local action, id, window = ARGV[1], ARGV[2], tonumber(ARGV[3])
   local clock = redis.call('TIME')
   local now = clock[1] * 1000 + math.floor(clock[2] / 1000)
-  local window = tonumber(ARGV[1])
-  redis.call('ZREMRANGEBYSCORE', KEYS[1], '-inf', now - window)
-  if redis.call('ZCARD', KEYS[1]) >= tonumber(ARGV[2]) then
-    local oldest = redis.call('ZRANGE', KEYS[1], 0, 0, 'WITHSCORES')
+
+  -- STEP 1: Reject blocked requests without changing any deadline.
+  if action == 'reserve' then
+    local ttl = redis.call('PTTL', blocked)
+    if ttl > 0 then return ttl end
+  else
+    if redis.call('ZREM', pending, id) == 0 then return -1 end
+    if action == 'success' then
+      redis.call('DEL', history, blocked)
+      return 0
+    end
+  end
+
+  -- STEP 2: Only confirmed failures extend the rolling history.
+  redis.call('ZREMRANGEBYSCORE', history, '-inf', now - window)
+  if action == 'failure' then
+    redis.call('ZADD', history, now, id)
+    redis.call('PEXPIRE', history, window)
+  end
+  local count = redis.call('ZCARD', history)
+
+  -- STEP 3: Block once at each threshold, never on re-entry after expiry.
+  local limit = tonumber(ARGV[4])
+  for i = 5, #ARGV, 2 do
+    local threshold = tonumber(ARGV[i])
+    if action == 'failure' and count == threshold then
+      local delay = tonumber(ARGV[i+1])
+      redis.call('SET', blocked, '1', 'PX', delay)
+      return delay
+    end
+    if count < threshold then
+      limit = threshold
+      break
+    end
+  end
+  if action == 'failure' then return 0 end
+
+  -- STEP 4: Reserve only the slots left before the next threshold.
+  if count >= limit then
+    local oldest = redis.call('ZRANGE', history, 0, 0, 'WITHSCORES')
     return tonumber(oldest[2]) + window - now
   end
-  redis.call('ZADD', KEYS[1], now, ARGV[3])
-  redis.call('PEXPIRE', KEYS[1], window)
+  local lease = 60000
+  redis.call('ZREMRANGEBYSCORE', pending, '-inf', now - lease)
+  if count + redis.call('ZCARD', pending) >= limit then return 1000 end
+  redis.call('ZADD', pending, now, id)
+  redis.call('PEXPIRE', pending, lease)
   return 0
 `;
 
@@ -58,7 +99,26 @@ function identifierKey(field: RateLimitRule["field"], value: string) {
 
 type Redis = Awaited<ReturnType<typeof getRedis>>;
 
-async function chargeRequest(redis: Redis, prefix: string, key: string, rule: RateLimitRule) {
+function failureCounter(redis: Redis, key: string, rule: RateLimitRule, id: string) {
+  const levels = rule.levels ?? [];
+  const limit = rule.points ?? levels[levels.length - 1].attempts;
+  const params = [rule.duration * 1000, limit, ...levels.flatMap(level => [level.attempts, level.block * 1000])];
+  const pending = key + ":pending";
+  return {
+    error: rule.error,
+    cancel: () => withDeadline(redis.zRem(pending, id)),
+    async update(action: "reserve" | "failure" | "success") {
+      const result = await withDeadline(redis.eval(failureWindow, {
+        keys: [key, pending, key + ":block"],
+        arguments: [action, id, ...params.map(String)],
+      }));
+      if (typeof result !== "number" || result < 0) throw new Error("Invalid rate limiter reservation");
+      return result;
+    },
+  };
+}
+
+async function chargeRequest(redis: Redis, prefix: string, key: string, rule: RateLimitRule & { points: number }) {
   const limiter = new RateLimiterRedis({
     storeClient: redis, useRedisPackage: true, rejectIfRedisNotReady: true,
     keyPrefix: prefix, points: rule.points, duration: rule.duration,
@@ -76,7 +136,7 @@ async function chargeRequest(redis: Redis, prefix: string, key: string, rule: Ra
  * Apply the supplied identifiers at the current validation stage.
  * 1. Resolve configured rules and require a verifier for failure counters.
  * 2. Charge all requests or reserve slots for pending verification.
- * 3. Keep reservations on null (failed verification), reset them on success.
+ * 3. Commit failures and report new blocks, or reset history on success.
  * 4. Release pending slots on errors or rejection by another rule.
  */
 export async function checkRateLimit<T = never>(
@@ -93,7 +153,7 @@ export async function checkRateLimit<T = never>(
   if (!redis.isReady) throw new Error("Rate limiter unavailable");
 
   // STEP 2: Keep independent counters for each route and field.
-  const reserved: string[] = [];
+  const reserved: ReturnType<typeof failureCounter>[] = [];
   const id = randomUUID();
   try {
     for (const rule of rules) {
@@ -103,27 +163,24 @@ export async function checkRateLimit<T = never>(
       if (rule.countOn === "all") {
         wait = await chargeRequest(redis, prefix, value, rule);
       } else {
-        const key = `${prefix}:${value}`;
-        const result = await withDeadline(redis.eval(reserveAttempt, {
-          keys: [key], arguments: [String(rule.duration * 1000), String(rule.points), id],
-        }));
-        if (typeof result !== "number") throw new Error("Invalid rate limiter response");
-        wait = result;
-        if (!wait) reserved.push(key);
+        const counter = failureCounter(redis, `${prefix}:${value}`, rule, id);
+        wait = await counter.update("reserve");
+        if (!wait) reserved.push(counter);
       }
       if (wait > 0) return limitedResponse(rule.error ?? policy.error, wait);
     }
 
-    // STEP 3: Only an explicit null counts as a verification failure.
+    // STEP 3: Return the cooldown on the failure that triggers it.
     if (!verify) return null;
     const result = await verify();
-    if (result !== null) {
-      await Promise.all(reserved.map(key => withDeadline(redis.del(key))));
-    }
+    const outcome = result === null ? "failure" : "success";
+    const waits = await Promise.all(reserved.map(counter => counter.update(outcome)));
+    const index = waits.findIndex(wait => wait > 0);
+    const error = reserved[index]?.error ?? policy.error;
     reserved.length = 0;
-    return result;
+    return index < 0 ? result : limitedResponse(error, waits[index]);
   } finally {
     // STEP 4: Roll back only this request's uncommitted slots.
-    await Promise.all(reserved.map(key => withDeadline(redis.zRem(key, id))));
+    await Promise.all(reserved.map(counter => counter.cancel()));
   }
 }
