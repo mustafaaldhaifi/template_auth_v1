@@ -79,16 +79,18 @@ export class Users_T_MS {
     return rows.length === 1;
   }
 
-  /** Return the signup email and public profile fields for the authenticated account. */
+  /** Read the earliest contacts and sign-in methods without exposing credentials or provider IDs. */
   static async readProfile(userId: string) {
     const sql = getDb();
     const [profile] = await sql`
-      SELECT u.id, u.first_name, u.last_name, e.email
+      SELECT u.id, u.first_name, u.last_name,
+        (SELECT email FROM user_emails WHERE user_id = u.id ORDER BY created_at, id LIMIT 1) AS email,
+        (SELECT phone FROM user_phones WHERE user_id = u.id ORDER BY created_at, id LIMIT 1) AS phone,
+        EXISTS (SELECT 1 FROM user_passwords WHERE user_id = u.id) AS has_password,
+        COALESCE((SELECT json_agg(provider ORDER BY provider) FROM user_providers WHERE user_id = u.id),
+                 '[]'::json) AS providers
       FROM users u
-      LEFT JOIN user_emails e ON e.user_id = u.id
       WHERE u.id = ${userId}
-      ORDER BY e.created_at, e.id
-      LIMIT 1
     `;
     return profile ?? null;
   }

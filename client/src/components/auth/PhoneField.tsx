@@ -108,7 +108,10 @@ export function PhoneField({ valid, disabled, country, onCountryChange, phone, o
 }
 
 const local = StyleSheet.create({
-  numberRow: { flexDirection: 'row', gap: 8, direction: 'ltr' },
+  numberRow: {
+    flexDirection: 'row', gap: 8,
+    ...Platform.select({ web: { writingDirection: 'ltr' }, default: { direction: 'ltr' } } as const),
+  },
   prefix: { paddingHorizontal: 10 },
   code: { writingDirection: 'ltr', fontSize: 16, fontWeight: '600' },
   number: { flex: 1, minWidth: 0 },
