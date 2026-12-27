@@ -2,7 +2,10 @@ import { z } from "zod";
 import { turnstileToken } from "../../../../lib/auth/security/turnstile";
 import { deviceDetailSchema, contactFields, resolveContact, platformSchema } from "../../../../lib/auth/validate/request";
 
-export const loginSchema = z.object({
+const passwordLogin = z.object({
+  provider: z.never().optional(),
+  id_token: z.never().optional(),
+  link_password: z.never().optional(),
   turnstile_token: turnstileToken,
   platform_id: platformSchema,
   ...contactFields,
@@ -10,4 +13,18 @@ export const loginSchema = z.object({
   device_detail: deviceDetailSchema.optional(),
 }).transform(resolveContact);
 
+const googleLogin = z.object({
+  provider: z.literal("google"),
+  id_token: z.string().trim().min(1).max(8192),
+  source: z.enum(["login", "register"]).default("login"),
+  link_password: z.string().min(1).max(128).optional(),
+  email: z.never().optional(),
+  identifier: z.never().optional(),
+  password: z.never().optional(),
+  platform_id: platformSchema,
+  device_detail: deviceDetailSchema.optional(),
+  turnstile_token: turnstileToken,
+});
+
+export const loginSchema = z.union([passwordLogin, googleLogin]);
 export type LoginInput = z.infer<typeof loginSchema>;

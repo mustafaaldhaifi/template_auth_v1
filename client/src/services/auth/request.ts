@@ -5,6 +5,10 @@ import { Platform } from 'react-native';
 import type { TranslationKey } from '@/constants/en';
 
 const messages: Record<number, TranslationKey> = {
+  1016: 'googleLinkPrompt',
+  1017: 'googleFailed',
+  1018: 'googleConflict',
+  1019: 'googleUnavailable',
   1011: 'securityCheckRequired',
   1012: 'securityCheckFailed',
   1013: 'securityCheckUnavailable',
@@ -36,7 +40,7 @@ export const origin = process.env.EXPO_PUBLIC_API_URL?.trim().replace(/\/+$/, ''
 export const web = Platform.OS === 'web';
 
 export class ApiError extends Error {
-  constructor(readonly code: number, readonly retryAfter?: number) {
+  constructor(readonly code: number, readonly retryAfter?: number, readonly linkEmail?: string) {
     super(messages[code] || 'requestRetry');
   }
 }
@@ -101,7 +105,8 @@ export async function request(
   if (response.status === 404) throw new Error('authEndpointMissing');
   if (!response.ok) {
     const wait = Number(response.headers.get('Retry-After') ?? data?.retry_after);
-    throw new ApiError(data?.code, Number.isSafeInteger(wait) && wait > 0 ? wait : undefined);
+    throw new ApiError(data?.code, Number.isSafeInteger(wait) && wait > 0 ? wait : undefined,
+      data?.code === 1016 && typeof data.email === 'string' ? data.email : undefined);
   }
   if (!web && establishesDevice && installation !== data?.installation_id) {
     if (!uuid.test(data?.installation_id)) throw new Error('invalidDeviceId');

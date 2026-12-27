@@ -1,5 +1,9 @@
 // Public numeric codes are stable across message and HTTP status changes.
 export const ERRORS = {
+  GOOGLE_LINK_REQUIRED: { code: 1016, status: 409, message: "Confirm the existing password to link Google", hideDetails: false },
+  GOOGLE_INVALID: { code: 1017, status: 401, message: "Google identity could not be verified", hideDetails: false },
+  GOOGLE_CONFLICT: { code: 1018, status: 409, message: "Google account cannot be linked", hideDetails: false },
+  GOOGLE_UNAVAILABLE: { code: 1019, status: 503, message: "Google sign-in is unavailable", hideDetails: false },
   LOGIN_RATE_LIMITED: { code: 1014, status: 429, message: "Too many login requests", hideDetails: false },
   LOGIN_VALUE_LIMITED: { code: 1015, status: 429, message: "Too many failed login attempts", hideDetails: false },
   TURNSTILE_REQUIRED: { code: 1011, status: 403, message: "Verification required", hideDetails: false },

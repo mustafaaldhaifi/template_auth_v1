@@ -117,5 +117,5 @@ export function useTurnstile(action: Action | null) {
       </View>
     </View>
   );
-  return { inline, ready, consume };
+  return { inline, ready, consume, retry };
 }

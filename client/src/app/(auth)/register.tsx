@@ -8,6 +8,7 @@ import {
 import { SafeAreaView } from 'react-native-safe-area-context';
 
 import { ContactField, usePhoneDraft } from '@/components/auth/ContactField';
+import { GoogleAccess } from '@/components/auth/GoogleAccess';
 import { AuthInput } from '@/components/auth/AuthInput';
 import { useAppearance } from '@/hooks/use-appearance';
 import { useLanguage } from '@/hooks/use-language';
@@ -90,6 +91,11 @@ export default function RegisterScreen() {
             {content}
             {!!error && (
               <Text accessibilityRole="alert" style={[styles.subtitle, { color: colors.error }]}>{t(error)}</Text>
+            )}
+            {error === 'emailAlreadyRegistered' && (
+              <Link href="/forgot-password" style={[styles.subtitle, { color: colors.accent }]}>
+                {t('addPasswordViaRecovery')}
+              </Link>
             )}
           </View>
         </ScrollView>
@@ -233,6 +239,7 @@ function SignupForm({ byPhone, setByPhone, loading, run, reset, verification }: 
             tintColor={colors.surface} size={21} />
         )}
       </Pressable>
+      <GoogleAccess source="register" verification={verification} disabled={disabled} clearError={reset} />
       <Link replace href="/login" style={[styles.subtitle, { color: colors.accent }]}>{t('signInLink')}</Link>
     </>
   );

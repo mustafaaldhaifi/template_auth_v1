@@ -1,5 +1,6 @@
 import { NextResponse, type NextRequest } from "next/server";
 import { loginSchema } from "./schema";
+import { authenticateGoogle } from "../../../../lib/auth/google";
 import { verifyTurnstile } from "../../../../lib/auth/security/turnstile";
 import { readRequestContext } from "../../../../lib/auth/request/read-request-context";
 import { issueSession } from "../../../../lib/auth/sessions/session";
@@ -10,10 +11,10 @@ import { logServerError } from "../../../../lib/auth/errors/server-log";
 import { checkRateLimit, requestIp } from "../../../../lib/security/rate-limiter";
 
 /**
- * Start a new session with a contact identifier and password.
+ * Start a session with Google or an existing password.
  * 1. Limit requests by IP before reading the body.
  * 2. Validate the request and limit existing installations independently.
- * 3. Verify Turnstile and enforce the identifier failure limit before issuing a session.
+ * 3. Verify the form challenge and authenticate the selected method before issuing a session.
  * 4. Set HttpOnly cookies for browsers or return credentials to native apps.
  * 5. Log sanitized diagnostics and return a hidden error when a dependency fails.
  */
@@ -34,8 +35,9 @@ export async function POST(request: NextRequest): Promise<Response> {
     const { body: credentials, installationId, generated, browser } = context;
     const platform = credentials.platform_id;
 
-    const identifier = credentials.identifier.value;
-    privateValues.push(identifier, credentials.password, installationId);
+    privateValues.push(installationId);
+    if (credentials.provider === "google") privateValues.push(credentials.id_token, credentials.link_password ?? "");
+    else privateValues.push(credentials.identifier.value, credentials.password);
     if (!generated) {
       stage = "login_device_limit";
       const deviceLimit = await checkRateLimit("login", { device: installationId });
@@ -44,10 +46,14 @@ export async function POST(request: NextRequest): Promise<Response> {
 
     // STEP 3: A rejected challenge must not consume an identifier attempt.
     stage = "login_challenge";
-    const failure = await verifyTurnstile(credentials.turnstile_token, "login");
+    const failure = await verifyTurnstile(credentials.turnstile_token,
+      credentials.provider === "google" ? credentials.source : "login");
     if (failure) return failure;
     stage = "credentials_verification";
-    const user = await checkRateLimit("login", { value: identifier }, () => getUser(identifier, credentials.password));
+    const user = credentials.provider === "google"
+      ? await authenticateGoogle(credentials.id_token, credentials.link_password)
+      : await checkRateLimit("login", { value: credentials.identifier.value },
+          () => getUser(credentials.identifier.value, credentials.password));
     if (user instanceof Response) return user;
     if (!user) return errorResponse(ERRORS.AUTH_INVALID_CREDENTIALS);
     privateValues.push(user.id);

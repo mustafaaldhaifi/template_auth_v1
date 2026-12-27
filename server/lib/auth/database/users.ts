@@ -39,7 +39,7 @@ export class Users_T_MS {
 
   /**
    * Commit password replacement and account-wide invalidation together.
-   * 1. Serialize competing resets for the same password row.
+   * 1. Serialize resets on the account even when it has no password yet.
    * 2. Recheck the verified snapshot and contact ownership after acquiring the lock.
    * 3. Revoke sessions and consume all recovery codes only for the changed account.
    */
@@ -47,7 +47,7 @@ export class Users_T_MS {
     const sql = getDb();
     const [, rows] = await sql.transaction([
       // STEP 1: The next statement gets a fresh snapshot after any competing reset.
-      sql`SELECT user_id FROM user_passwords WHERE user_id = ${attempt.user_id} FOR UPDATE`,
+      sql`SELECT id FROM users WHERE id = ${attempt.user_id} FOR UPDATE`,
       // STEP 2: Lock the code and contact before changing the password.
       sql`
         WITH verified AS (
@@ -59,8 +59,9 @@ export class Users_T_MS {
             AND NOT c.used AND c.expire_after > (clock_timestamp() AT TIME ZONE 'UTC')
           FOR UPDATE OF c, e
         ), changed AS (
-          UPDATE user_passwords SET password_hash = ${passwordHash}
-          WHERE user_id IN (SELECT user_id FROM verified)
+          INSERT INTO user_passwords (user_id, password_hash)
+          SELECT user_id, ${passwordHash} FROM verified
+          ON CONFLICT (user_id) DO UPDATE SET password_hash = EXCLUDED.password_hash
           RETURNING user_id
         ),
         /* STEP 3: Both invalidations depend on the successful password update. */

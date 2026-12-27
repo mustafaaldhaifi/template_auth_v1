@@ -1,0 +1,143 @@
+import { router, useFocusEffect } from 'expo-router';
+import { useCallback, useRef, useState } from 'react';
+import { ActivityIndicator, Keyboard, KeyboardAvoidingView, Modal, Platform, Pressable, ScrollView, Text, View } from 'react-native';
+import type { TranslationKey } from '@/constants/en';
+import { useAppearance } from '@/hooks/use-appearance';
+import { useAuth } from '@/hooks/use-auth';
+import { errorKey, useLanguage } from '@/hooks/use-language';
+import { useTurnstile } from '@/hooks/use-turnstile';
+import { loginWithGoogle } from '@/services/auth/login';
+import { ApiError } from '@/services/auth/request';
+import { AuthInput } from './AuthInput';
+import { GoogleButton } from './GoogleButton';
+
+const clientId = process.env.EXPO_PUBLIC_GOOGLE_WEB_CLIENT_ID?.trim();
+type Props = {
+  source: 'login' | 'register';
+  verification: ReturnType<typeof useTurnstile>;
+  disabled: boolean;
+  clearError: () => void;
+};
+
+/**
+ * Use the same Google flow from either form.
+ * 1. Keep the credential in memory only while confirmation is pending.
+ * 2. Exchange a selected identity or confirm a matching password account.
+ * 3. Offer password recovery only through the existing recovery screen.
+ */
+export function GoogleAccess({ source, verification, disabled, clearError }: Props) {
+  // STEP 1: Discard the pending link on cancellation or loss of focus.
+  const { colors } = useAppearance();
+  const { styles, t } = useLanguage();
+  const { signedIn } = useAuth();
+  const [link, setLink] = useState<{ token: string; email: string }>();
+  const [password, setPassword] = useState('');
+  const [error, setError] = useState<TranslationKey | ''>('');
+  const [busy, setBusy] = useState(false);
+  const pending = useRef(false);
+  const focused = useRef(false);
+  const confirmation = useTurnstile(link && !busy ? 'login' : null);
+  const clearLink = useCallback(() => {
+    setLink(undefined);
+    setPassword('');
+    setError('');
+  }, []);
+  useFocusEffect(useCallback(() => {
+    focused.current = true;
+    return () => { focused.current = false; clearLink(); };
+  }, [clearLink]));
+
+  // STEP 2: Only a verified Google credential may trigger the link prompt.
+  /**
+   * Exchange one credential at a time.
+   * 1. Consume the appropriate form challenge and submit.
+   * 2. Open the authenticated session or handle a verified collision.
+   * 3. Refresh the consumed challenge after an unsuccessful exchange.
+   */
+  async function submit(token: string) {
+    // STEP 1: The confirmation password is never taken from a signup draft.
+    if (!focused.current || pending.current || (!link && disabled)) return;
+    if (link && (!password || !confirmation.ready)) return;
+    pending.current = true;
+    setBusy(true);
+    setError('');
+    clearError();
+    Keyboard.dismiss();
+    try {
+      const challenge = (link ? confirmation : verification).consume();
+      await loginWithGoogle(token, link ? 'login' : source, challenge, link ? password : undefined);
+      // STEP 2: Both platforms have saved the session before switching screens.
+      signedIn();
+    } catch (cause) {
+      if (!focused.current) return;
+      if (!link && cause instanceof ApiError && cause.code === 1016 && cause.linkEmail) {
+        setLink({ token, email: cause.linkEmail });
+      } else {
+        if (link && cause instanceof ApiError && [1017, 1018].includes(cause.code)) clearLink();
+        setError(errorKey(cause, 'googleFailed'));
+      }
+      // STEP 3: A failed link remounts its own challenge when busy clears.
+      if (!link) verification.retry();
+    } finally {
+      pending.current = false;
+      setBusy(false);
+    }
+  }
+
+  // STEP 3: Use a distinct confirmation field and leave existing account details intact.
+  const feedback = !!error && <Text accessibilityRole="alert" style={[styles.error, { color: colors.error }]}>{t(error)}</Text>;
+  const blocked = busy || !confirmation.ready || !password;
+  return (
+    <>
+      <View style={{ flexDirection: 'row', alignItems: 'center', gap: 12 }}>
+        <View style={{ flex: 1, height: 1, backgroundColor: colors.border }} />
+        <Text style={{ color: colors.muted }}>{t('authOr')}</Text>
+        <View style={{ flex: 1, height: 1, backgroundColor: colors.border }} />
+      </View>
+      {clientId ? (
+        <GoogleButton clientId={clientId} disabled={disabled || busy || !!link}
+          onToken={submit} onFailure={() => setError('googleFailed')} />
+      ) : (
+        <View accessibilityRole="button" accessibilityState={{ disabled: true }}
+          style={[styles.control, { justifyContent: 'center', borderColor: colors.border }]}>
+          <Text style={[styles.label, { color: colors.muted }]}>{t('googleContinue')}</Text>
+        </View>
+      )}
+      {!link && (busy ? <ActivityIndicator color={colors.accent} /> : feedback)}
+      {link && (
+        <Modal transparent animationType="fade" onRequestClose={() => { if (!busy) clearLink(); }}>
+          <KeyboardAvoidingView style={[styles.page, { backgroundColor: 'rgba(0,0,0,0.55)' }]}
+            behavior={Platform.OS === 'ios' ? 'padding' : undefined}>
+            <ScrollView contentContainerStyle={styles.scroll} keyboardShouldPersistTaps="handled">
+              <View style={[styles.card, { backgroundColor: colors.surface, padding: 24 }]}>
+                <Text accessibilityRole="header" style={[styles.title, { color: colors.ink }]}>{t('googleLinkTitle')}</Text>
+                <Text selectable style={[styles.subtitle, { color: colors.accent }]}>{link.email}</Text>
+                <Text style={[styles.subtitle, { color: colors.muted }]}>{t('googleLinkPrompt')}</Text>
+                <View style={[styles.control, { borderColor: colors.border }]}>
+                  <AuthInput accessibilityLabel={t('password')} placeholder={t('passwordPlaceholder')}
+                    autoComplete="current-password" secureTextEntry editable={!busy} maxLength={128}
+                    value={password} onChangeText={value => { setPassword(value); setError(''); }}
+                    onSubmitEditing={() => submit(link.token)} />
+                </View>
+                {confirmation.inline}
+                {feedback}
+                <Pressable accessibilityRole="button" disabled={blocked} onPress={() => submit(link.token)}
+                  style={[styles.button, { backgroundColor: colors.accent, opacity: blocked ? 0.55 : 1 }]}>
+                  {busy ? <ActivityIndicator color={colors.surface} /> :
+                    <Text style={[styles.buttonText, { color: colors.surface }]}>{t('googleLinkAction')}</Text>}
+                </Pressable>
+                <Pressable accessibilityRole="link" disabled={busy}
+                  onPress={() => { clearLink(); router.push('/forgot-password'); }}>
+                  <Text style={[styles.subtitle, { color: colors.accent }]}>{t('forgotPassword')}</Text>
+                </Pressable>
+                <Pressable accessibilityRole="button" disabled={busy} onPress={clearLink}>
+                  <Text style={[styles.subtitle, { color: colors.muted }]}>{t('cancel')}</Text>
+                </Pressable>
+              </View>
+            </ScrollView>
+          </KeyboardAvoidingView>
+        </Modal>
+      )}
+    </>
+  );
+}

@@ -8,6 +8,7 @@ import {
 import { SafeAreaView } from 'react-native-safe-area-context';
 
 import type { TranslationKey } from '@/constants/en';
+import { GoogleAccess } from '@/components/auth/GoogleAccess';
 import { AuthInput } from '@/components/auth/AuthInput';
 import { ContactField, usePhoneDraft } from '@/components/auth/ContactField';
 import { useAppearance } from '@/hooks/use-appearance';
@@ -150,6 +151,7 @@ export default function LoginScreen() {
               {loading ? <ActivityIndicator color={colors.surface} /> :
                 <Text style={[styles.buttonText, { color: colors.surface }]}>{t('signIn')}</Text>}
             </Pressable>
+            <GoogleAccess source="login" verification={verification} disabled={disabled} clearError={() => setError('')} />
             <Link replace href="/register" style={[styles.subtitle, { color: colors.accent }]}>{t('signUpLink')}</Link>
           </View>
         </ScrollView>
