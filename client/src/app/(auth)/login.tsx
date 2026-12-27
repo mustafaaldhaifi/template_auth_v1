@@ -1,4 +1,5 @@
 import { Link } from 'expo-router';
+import type { CountryCode } from 'libphonenumber-js';
 import { SymbolView } from 'expo-symbols';
 import { useEffect, useRef, useState } from 'react';
 import {
@@ -9,6 +10,7 @@ import { SafeAreaView } from 'react-native-safe-area-context';
 
 import type { TranslationKey } from '@/constants/en';
 import { AuthInput } from '@/components/auth/AuthInput';
+import { PhoneField } from '@/components/auth/PhoneField';
 import { useAppearance } from '@/hooks/use-appearance';
 import { errorKey, useLanguage } from '@/hooks/use-language';
 import { login } from '@/services/auth/login';
@@ -17,7 +19,7 @@ import { useAuth } from '@/hooks/use-auth';
 import { useTurnstile } from '@/hooks/use-turnstile';
 
 /**
- * Present email sign-in using the registration screen's layout.
+ * Present email sign-in and a local preview of phone entry.
  * 1. Keep credentials and validation feedback in this screen.
  * 2. Respect the retry deadline for the affected email or all sign-ins.
  * 3. Offer sign-in, recovery and registration.
@@ -29,6 +31,9 @@ export default function LoginScreen() {
   const { styles, t, rtl } = useLanguage();
   const { width } = useWindowDimensions();
   const [email, setEmail] = useState('');
+  const [byPhone, setByPhone] = useState(false);
+  const [country, setCountry] = useState<CountryCode>('SA');
+  const [phone, setPhone] = useState('');
   const [password, setPassword] = useState('');
   const [visible, setVisible] = useState(false);
   const [error, setError] = useState<TranslationKey | ''>('');
@@ -49,12 +54,12 @@ export default function LoginScreen() {
     return () => clearInterval(timer);
   }, [retryAt]);
   const waiting = remaining > 0 && (!limitedEmail || limitedEmail === email.trim().toLowerCase());
-  const verification = useTurnstile(loading || waiting ? null : 'login');
-  const disabled = loading || waiting || !verification.ready;
+  const verification = useTurnstile(byPhone || loading || waiting ? null : 'login');
+  const disabled = byPhone || loading || waiting || !verification.ready;
 
   /**
    * Start one login request at a time.
-   * 1. Reject duplicate taps and incomplete credentials.
+   * 1. Skip phone mode, duplicate taps and incomplete email credentials.
    * 2. Submit once and keep Turnstile paused through navigation on success.
    * 3. Re-enable verification on failure, respecting any server cooldown.
    */
@@ -101,16 +106,28 @@ export default function LoginScreen() {
                   tintColor={colors.accent} size={34} />
               </View>
               <Text accessibilityRole="header" style={[styles.title, { color: colors.ink }]}>{t('signIn')}</Text>
-              <Text style={[styles.subtitle, { color: colors.muted }]}>{t('signInPrompt')}</Text>
+              <Text style={[styles.subtitle, { color: colors.muted }]}>{t(byPhone ? 'phonePrompt' : 'signInPrompt')}</Text>
             </View>
             <View style={styles.field}>
-              <Text style={[styles.label, { color: colors.ink }]}>{t('email')}</Text>
-              <View style={[styles.control, { borderColor: colors.border }]}>
-                <AuthInput accessibilityLabel={t('email')} placeholder={t('emailPlaceholder')}
-                  autoComplete="email" keyboardType="email-address" autoCorrect={false} autoCapitalize="none"
-                  editable={!loading} value={email} maxLength={254}
-                  onChangeText={text => { setEmail(text); setError(''); }} />
+              <View style={[styles.resendRow, { justifyContent: 'space-between' }]}>
+                <Text style={[styles.label, { color: colors.ink }]}>{t(byPhone ? 'phoneNumber' : 'email')}</Text>
+                <Pressable accessibilityRole="button" disabled={loading} hitSlop={6}
+                  onPress={() => { Keyboard.dismiss(); setByPhone(!byPhone); setError(''); setVisible(false); }}>
+                  <Text style={[styles.resendLink, styles.align, { color: colors.accent }]}>
+                    {t(byPhone ? 'signInWithEmail' : 'signInWithPhone')}
+                  </Text>
+                </Pressable>
               </View>
+              {byPhone ? (
+                <PhoneField country={country} onCountryChange={setCountry} phone={phone} onChange={setPhone} />
+              ) : (
+                <View style={[styles.control, { borderColor: colors.border }]}>
+                  <AuthInput accessibilityLabel={t('email')} placeholder={t('emailPlaceholder')}
+                    autoComplete="email" keyboardType="email-address" autoCorrect={false} autoCapitalize="none"
+                    editable={!loading} value={email} maxLength={254}
+                    onChangeText={text => { setEmail(text); setError(''); }} />
+                </View>
+              )}
             </View>
             <View style={styles.field}>
               <Text style={[styles.label, { color: colors.ink }]}>{t('password')}</Text>
@@ -134,7 +151,11 @@ export default function LoginScreen() {
               style={[styles.resendLink, { color: colors.accent, alignSelf: rtl ? 'flex-end' : 'flex-start' }]}>
               {t('forgotPassword')}
             </Link>
-            {waiting ? (
+            {byPhone ? (
+              <Text accessibilityLiveRegion="polite" style={[styles.subtitle, { color: colors.muted }]}>
+                {t('phoneUnavailable')}
+              </Text>
+            ) : waiting ? (
               <Text style={[styles.subtitle, { color: colors.error }]}>
                 {t(limitedEmail ? 'loginEmailRetryIn' : 'loginRetryIn', remaining)}
               </Text>
