@@ -12,7 +12,7 @@ export function loginWithGoogle(id_token: string, source: 'login' | 'register', 
 /**
  * Sign in on the current installation.
  * 1. Wait for pending rotation and submit credentials with the challenge token.
- * 2. Accept the new session before navigating home.
+ * 2. Save the session and return its local greeting before navigating home.
  */
 async function submitLogin(fields: Record<string, unknown>) {
   // STEP 1: Avoid a late refresh overwriting the new login.
@@ -20,5 +20,5 @@ async function submitLogin(fields: Record<string, unknown>) {
   const data = await request('login', fields);
 
   // STEP 2: Share the same storage format as token rotation.
-  await saveSession(data);
+  return saveSession(data);
 }

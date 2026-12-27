@@ -77,10 +77,10 @@ export default function LoginScreen() {
     // STEP 2: The protected stack removes this screen after successful sign-in.
     try {
       const token = verification.consume();
-      await login(identifier, password, token);
+      const firstName = await login(identifier, password, token);
       setPassword('');
       setVisible(false);
-      signedIn();
+      signedIn(firstName);
     } catch (cause) {
       // STEP 3: Resume only on failure, after the cooldown if one was supplied.
       if (cause instanceof ApiError && (cause.code === 1014 || cause.code === 1015) && cause.retryAfter) {

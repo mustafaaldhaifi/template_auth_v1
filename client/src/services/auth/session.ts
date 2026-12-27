@@ -3,7 +3,16 @@ import * as SecureStore from 'expo-secure-store';
 import { ApiError, origin, request, web } from './request';
 
 type Tokens = { access_token: string; refresh_token: string };
-type SessionResponse = Partial<Tokens> & { success?: boolean; expires_in?: number };
+type Metadata = { first_name: string; access_expires_at: number; session_expires_at: number };
+type SessionResponse = Partial<Tokens & Metadata> & { success?: boolean };
+type LocalSession = Metadata & { tokens?: Tokens };
+
+function hasMetadata(value: SessionResponse | null): value is SessionResponse & Metadata {
+  return typeof value?.first_name === 'string' &&
+    typeof value.access_expires_at === 'number' && Number.isSafeInteger(value.access_expires_at) &&
+    typeof value.session_expires_at === 'number' && Number.isSafeInteger(value.session_expires_at) &&
+    value.access_expires_at > 0 && value.access_expires_at <= value.session_expires_at;
+}
 
 export class SessionEnded extends Error {}
 
@@ -21,61 +30,84 @@ function hasTokens(value: Partial<Tokens> | null): value is Tokens {
 }
 
 /**
- * Restore the credential pair used by protected requests and logout.
- * 1. Leave browser credentials to HttpOnly cookies.
- * 2. Distinguish unavailable storage from missing or malformed credentials.
+ * Restore display state locally without treating it as server authorization.
+ * 1. Distinguish storage failures from missing records.
+ * 2. Validate the full lifetime independently of the short access lifetime.
+ * 3. Remove unusable records without touching the installation ID.
  */
-export async function readSession(): Promise<Tokens | undefined> {
-  // STEP 1: Never expose browser tokens to JavaScript.
-  if (web) return undefined;
-
-  // STEP 2: A temporary SecureStore failure should permit retry.
-  const raw = await SecureStore.getItemAsync(sessionKey()).catch(() => {
-    throw new Error('sessionReadFailed');
-  });
-  if (!raw) throw new SessionEnded();
+export async function readSession(): Promise<LocalSession> {
+  // STEP 1: Keep storage errors retryable.
+  const key = sessionKey();
+  let raw;
   try {
-    const tokens = JSON.parse(raw);
-    if (hasTokens(tokens)) return tokens;
+    raw = web ? localStorage.getItem(key) : await SecureStore.getItemAsync(key);
   } catch {
-    // Malformed local credentials require a fresh login.
+    throw new Error('sessionReadFailed');
   }
+  if (raw === null) throw new SessionEnded();
+
+  // STEP 2: Older native pairs gain their authoritative deadline on first rotation.
+  let value;
+  try {
+    value = JSON.parse(raw);
+  } catch {
+    value = null;
+  }
+  if (!web && hasTokens(value) && !('session_expires_at' in value) &&
+      'expires_at' in value && typeof value.expires_at === 'number') {
+    value = { ...value, first_name: '', access_expires_at: value.expires_at,
+      session_expires_at: value.expires_at + 30 * 86400000 };
+  }
+  if (hasMetadata(value) && value.session_expires_at > Date.now()) {
+    const { first_name, access_expires_at, session_expires_at } = value;
+    const metadata = { first_name, access_expires_at, session_expires_at };
+    if (web) return metadata;
+    if (hasTokens(value)) {
+      const { access_token, refresh_token } = value;
+      return { ...metadata, tokens: { access_token, refresh_token } };
+    }
+  }
+
+  // STEP 3: An expired access token alone never reaches this branch.
+  await clearSession();
   throw new SessionEnded();
 }
 
 /**
- * Accept a login or rotation response.
- * 1. Confirm cookie issuance on web or validate the native credentials.
- * 2. Replace the native pair together before releasing waiting requests.
+ * Persist a login or rotation and return the greeting name.
+ * 1. Validate server deadlines and platform-specific credentials.
+ * 2. Store only display metadata on web and the complete pair in SecureStore.
  */
 export async function saveSession(data: SessionResponse) {
-  // STEP 1: The browser applies both Set-Cookie headers before fetch resolves.
-  const invalid = 'invalidAuthResponse';
-  if (web) {
-    if (data?.success !== true) throw new Error(invalid);
-  } else {
-    const lifetime = data?.expires_in;
-    if (!hasTokens(data) || typeof lifetime !== 'number' || !Number.isFinite(lifetime) || lifetime <= 0) {
-      throw new Error(invalid);
-    }
-    // STEP 2: Keep the existing storage key and format for installed clients.
-    const session = {
-      access_token: data.access_token,
-      refresh_token: data.refresh_token,
-      expires_at: Date.now() + lifetime * 1000,
-    };
-    await SecureStore.setItemAsync(sessionKey(), JSON.stringify(session)).catch(() => {
-      throw new Error('sessionSaveFailed');
-    });
+  // STEP 1: Browser credentials stay in HttpOnly cookies.
+  if (!hasMetadata(data) || (web ? data.success !== true : !hasTokens(data))) {
+    throw new Error('invalidAuthResponse');
+  }
+  const { first_name, access_expires_at, session_expires_at } = data;
+  const metadata = { first_name, access_expires_at, session_expires_at };
+
+  // STEP 2: Replace the entire record in one write.
+  const key = sessionKey();
+  try {
+    if (web) localStorage.setItem(key, JSON.stringify(metadata));
+    else await SecureStore.setItemAsync(key, JSON.stringify({
+      ...metadata, access_token: data.access_token, refresh_token: data.refresh_token,
+    }));
+  } catch {
+    throw new Error('sessionSaveFailed');
   }
   revision++;
+  return first_name;
 }
 
 export async function clearSession() {
   revision++;
-  if (!web) await SecureStore.deleteItemAsync(sessionKey()).catch(() => {
+  try {
+    if (web) localStorage.removeItem(sessionKey());
+    else await SecureStore.deleteItemAsync(sessionKey());
+  } catch {
     throw new Error('sessionDeleteFailed');
-  });
+  }
 }
 
 export async function waitForRotation() {
@@ -86,7 +118,7 @@ export async function waitForRotation() {
  * Rotate once for all callers that received the same expired access token.
  * 1. Skip late expiry responses and share an in-flight request.
  * 2. Present both native credentials or rely on scoped browser cookies.
- * 3. Accept an already renewed web session and release the lock on every outcome.
+ * 3. Accept a still-valid token and release the lock on every outcome.
  */
 async function renew(version: number, tokens?: Tokens) {
   // STEP 1: Another request may have finished refreshing while this one was in flight.
@@ -95,10 +127,12 @@ async function renew(version: number, tokens?: Tokens) {
 
   // STEP 2: Use the raw request so refresh cannot recursively refresh itself.
   rotation = request('refresh-token', tokens ? { refresh_token: tokens.refresh_token } : {}, tokens?.access_token)
-    .then(saveSession)
+    .then(async data => {
+      if (revision === version) await saveSession(data);
+    })
     .catch(error => {
-      // STEP 3: Another browser tab may already have updated the shared cookies.
-      if (web && error instanceof ApiError && error.code === 1010) return;
+      // STEP 3: The device clock may be ahead or another tab may have refreshed.
+      if (error instanceof ApiError && error.code === 1010) return;
       throw error;
     })
     .finally(() => { rotation = undefined; });
@@ -107,26 +141,32 @@ async function renew(version: number, tokens?: Tokens) {
 
 /**
  * Send a protected request with at most one replay.
- * 1. Wait for pending rotation and use the latest access credential.
- * 2. Refresh only on the server's explicit token-expired code.
- * 3. End rejected sessions while leaving network and server failures retryable.
+ * 1. Refresh locally expired access only when protected data is needed.
+ * 2. Handle server-reported expiry if the local clock lags behind.
+ * 3. Clear rejected sessions while keeping transient failures retryable.
  */
 export async function protectedRequest(action: 'profile' | 'sessions', fields: Record<string, unknown> = {}) {
   let version = revision;
   try {
-    // STEP 1: Avoid sending a known stale token while rotation is pending.
+    // STEP 1: Share pending rotation and read the newly stored credentials.
     if (rotation) await rotation;
     version = revision;
-    const tokens = await readSession();
+    let session = await readSession();
+    if (session.access_expires_at <= Date.now()) {
+      await renew(version, session.tokens);
+      version = revision;
+      session = await readSession();
+    }
+
+    // STEP 2: Only the explicit access-expired response permits a replay.
     try {
-      return await request(action, fields, tokens?.access_token);
+      return await request(action, fields, session.tokens?.access_token);
     } catch (error) {
-      // STEP 2: Replay outside the first request's catch boundary.
       if (!(error instanceof ApiError) || error.code !== 1003) throw error;
-      await renew(version, tokens);
+      await renew(version, session.tokens);
       version = revision;
       const updated = await readSession();
-      return await request(action, fields, updated?.access_token);
+      return await request(action, fields, updated.tokens?.access_token);
     }
   } catch (error) {
     // STEP 3: Never remove a newer session because an older request failed.

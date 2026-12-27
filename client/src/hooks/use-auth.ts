@@ -1,9 +1,8 @@
 import { createContext, useContext } from 'react';
-import type { Profile } from '@/services/auth/profile';
 
 type AuthState = {
-  initialProfile: Profile | null;
-  signedIn: () => void;
+  firstName: string;
+  signedIn: (firstName: string) => void;
   signedOut: () => void;
 };
 

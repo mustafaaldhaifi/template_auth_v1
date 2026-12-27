@@ -65,9 +65,9 @@ export function GoogleAccess({ source, verification, disabled, clearError }: Pro
     Keyboard.dismiss();
     try {
       const challenge = (link ? confirmation : verification).consume();
-      await loginWithGoogle(token, link ? 'login' : source, challenge, link ? password : undefined);
+      const firstName = await loginWithGoogle(token, link ? 'login' : source, challenge, link ? password : undefined);
       // STEP 2: Both platforms have saved the session before switching screens.
-      signedIn();
+      signedIn(firstName);
     } catch (cause) {
       if (!focused.current) return;
       if (!link && cause instanceof ApiError && cause.code === 1016 && cause.linkEmail) {

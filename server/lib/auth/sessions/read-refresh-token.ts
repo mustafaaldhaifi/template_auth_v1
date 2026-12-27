@@ -54,6 +54,6 @@ export async function readRefreshToken(request: NextRequest) {
   return {
     refreshToken: token.data, installationId, platform: body.platform_id,
     userId: access.user_id, sessionId: access.session_id,
-    expiresAt: session.expiresAt,
+    expiresAt: session.expiresAt, firstName: session.firstName,
   };
 }

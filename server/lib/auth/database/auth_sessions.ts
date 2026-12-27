@@ -6,7 +6,7 @@ export class AuthSessions_T_MS {
    * Replace sessions for one user and device in one transaction.
    * 1. Resolve and lock the installation on its original platform.
    * 2. Revoke this user's previous device sessions after acquiring the lock.
-   * 3. Insert the replacement, rolling back revocation if insertion fails.
+   * 3. Insert the replacement and return its ID, deadline and greeting name.
    */
   static async create(
     userId: string,
@@ -15,7 +15,7 @@ export class AuthSessions_T_MS {
     detail: LoginInput["device_detail"],
     tokenHash: string,
     lifetimeSeconds: number,
-  ): Promise<string | null> {
+  ): Promise<{ id: string; expiresAt: number; firstName: string } | null> {
     const sql = getDb();
     const [, , rows] = await sql.transaction([
       // STEP 1: Hold a device row lock until the transaction finishes.
@@ -39,11 +39,12 @@ export class AuthSessions_T_MS {
       SELECT ${userId}, id, ${tokenHash}, clock_timestamp() + ${lifetimeSeconds}::int * interval '1 second'
       FROM devices
       WHERE intallation_id = ${installationId} AND platform_id = ${platform}
-      RETURNING id::text AS id
+      RETURNING id::text AS id, floor(extract(epoch FROM expires_at)) AS expires_at,
+        (SELECT first_name FROM users WHERE id = ${userId}) AS first_name
       `,
     ]);
     const [row] = rows;
-    return row?.id ?? null;
+    return row ? { id: row.id, expiresAt: Number(row.expires_at), firstName: row.first_name } : null;
   }
 
   /** Check the signed session and its device together for each protected request. */
@@ -59,19 +60,20 @@ export class AuthSessions_T_MS {
     return rows.length === 1;
   }
 
-  /** Read the original expiry only for a live session matching every refresh credential. */
+  /** Read the original deadline and greeting name only for a matching live session. */
   static async readRefreshSession(
     tokenHash: string, id: string, userId: string, installationId: string, platform: number,
-  ): Promise<{ expiresAt: number } | null> {
+  ): Promise<{ expiresAt: number; firstName: string } | null> {
     const sql = getDb();
     const rows = await sql`
-      SELECT floor(extract(epoch FROM s.expires_at)) AS expires_at FROM auth_sessions s
+      SELECT floor(extract(epoch FROM s.expires_at)) AS expires_at, u.first_name FROM auth_sessions s
+      JOIN users u ON u.id = s.user_id
       JOIN devices d ON d.id = s.device_id
       WHERE s.token_hash = ${tokenHash} AND s.id = ${id} AND s.user_id = ${userId}
         AND d.intallation_id = ${installationId} AND d.platform_id = ${platform}
         AND s.revoked_at IS NULL AND s.expires_at > now()
     `;
-    return rows.length === 1 ? { expiresAt: Number(rows[0].expires_at) } : null;
+    return rows.length === 1 ? { expiresAt: Number(rows[0].expires_at), firstName: rows[0].first_name } : null;
   }
 
   /** Replace the presented digest atomically without changing session identity or expiry. */

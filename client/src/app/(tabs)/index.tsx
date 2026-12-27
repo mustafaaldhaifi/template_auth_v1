@@ -1,16 +1,16 @@
 import { router } from 'expo-router';
 import { SymbolView } from 'expo-symbols';
-import { ActivityIndicator, Pressable, ScrollView, Text, View } from 'react-native';
+import { Pressable, ScrollView, Text, View } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 
 import { useAppearance } from '@/hooks/use-appearance';
 import { useLanguage } from '@/hooks/use-language';
-import { useAccountProfile } from '@/hooks/use-account-profile';
+import { useAuth } from '@/hooks/use-auth';
 
 export default function HomeScreen() {
   const { colors } = useAppearance();
   const { styles, t } = useLanguage();
-  const { profile, error, retry } = useAccountProfile(true);
+  const { firstName } = useAuth();
 
   return (
     <SafeAreaView style={[styles.page, { backgroundColor: colors.canvas }]} edges={['top', 'left', 'right']}>
@@ -21,26 +21,15 @@ export default function HomeScreen() {
               <SymbolView name={{ ios: 'house.fill', android: 'home', web: 'home' }}
                 size={32} tintColor={colors.accent} />
             </View>
-            {profile ? (
-              <Text accessibilityRole="header" style={[styles.title, { color: colors.ink }]}>
-                {t('welcome')} {profile.first_name}
-              </Text>
-            ) : error ? (
-              <Text accessibilityRole="alert" style={[styles.subtitle, { color: colors.error }]}>{t(error)}</Text>
-            ) : <ActivityIndicator color={colors.accent} accessibilityLabel={t('loading')} />}
-            {profile && <Text style={[styles.subtitle, { color: colors.muted }]}>
-              {t('homeDescription')}
-            </Text>}
+            <Text accessibilityRole="header" style={[styles.title, { color: colors.ink }]}>
+              {firstName ? [t('welcome'), firstName].join(' ') : t('home')}
+            </Text>
+            <Text style={[styles.subtitle, { color: colors.muted }]}>{t('homeDescription')}</Text>
           </View>
-          {!!(profile || error) && (
-            <Pressable accessibilityRole={error ? 'button' : 'link'}
-              onPress={error ? retry : () => router.navigate('/settings')}
-              style={({ pressed }) => [styles.button, { backgroundColor: colors.accent, opacity: pressed ? 0.8 : 1 }]}>
-              <Text style={[styles.buttonText, { color: colors.surface }]}>
-                {error ? t('retry') : t('openSettings')}
-              </Text>
-            </Pressable>
-          )}
+          <Pressable accessibilityRole="link" onPress={() => router.navigate('/settings')}
+            style={({ pressed }) => [styles.button, { backgroundColor: colors.accent, opacity: pressed ? 0.8 : 1 }]}>
+            <Text style={[styles.buttonText, { color: colors.surface }]}>{t('openSettings')}</Text>
+          </Pressable>
         </View>
       </ScrollView>
     </SafeAreaView>

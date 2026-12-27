@@ -1,5 +1,5 @@
 import { useFocusEffect } from 'expo-router';
-import { useCallback, useRef, useState } from 'react';
+import { useCallback, useState } from 'react';
 
 import type { TranslationKey } from '@/constants/en';
 import { errorKey } from '@/hooks/use-language';
@@ -9,21 +9,16 @@ import { SessionEnded } from '@/services/auth/session';
 
 /**
  * Load account details for a focused screen.
- * 1. Optionally reuse the startup profile once, then fetch on each focus.
+ * 1. Request up-to-date details only while the profile screen is focused.
  * 2. End invalid sessions and keep temporary errors retryable.
  */
-export function useAccountProfile(reuseStartup = false) {
-  const { initialProfile, signedOut } = useAuth();
-  const firstVisit = useRef(reuseStartup && !!initialProfile);
-  const [profile, setProfile] = useState<Profile | null>(reuseStartup ? initialProfile : null);
+export function useAccountProfile() {
+  const { signedOut } = useAuth();
+  const [profile, setProfile] = useState<Profile | null>(null);
   const [error, setError] = useState<TranslationKey | ''>('');
   const [retry, setRetry] = useState(0);
-  // STEP 1: Skip a duplicate fetch only when startup already verified this account.
+  // STEP 1: Handle both first focus and explicit retries.
   useFocusEffect(useCallback(() => {
-    if (firstVisit.current) {
-      firstVisit.current = false;
-      return;
-    }
     let active = true;
     setProfile(null);
     setError('');

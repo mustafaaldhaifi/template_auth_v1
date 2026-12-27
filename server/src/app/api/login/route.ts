@@ -63,18 +63,18 @@ export async function POST(request: NextRequest): Promise<Response> {
     privateValues.push(tokens.accessToken, tokens.refreshToken);
     stage = "response_creation";
 
-    // STEP 4: Only native apps receive tokens in the response body.
+    // STEP 4: Share local restoration metadata but keep browser tokens in HttpOnly cookies.
     const headers = { "Cache-Control": "no-store" };
     if (!browser) {
       return NextResponse.json({
         access_token: tokens.accessToken,
-        expires_in: tokens.expiresIn,
+        ...tokens.metadata,
         installation_id: installationId,
         refresh_token: tokens.refreshToken,
       }, { headers });
     }
 
-    const response = NextResponse.json({installationId:installationId, success: true, expires_in: tokens.expiresIn }, { headers });
+    const response = NextResponse.json({ installationId, success: true, ...tokens.metadata }, { headers });
     const cookie = { httpOnly: true, secure: true, sameSite: "strict" } as const;
     if (generated) {
       response.cookies.set("installation_id", installationId, {

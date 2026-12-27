@@ -9,7 +9,7 @@ import { logServerError } from "../../../../lib/auth/errors/server-log";
  * Rotate access and refresh tokens on the same stored session.
  * 1. Require a signed expired JWT and a matching active refresh session.
  * 2. Sign replacement credentials and atomically replace the presented digest.
- * 3. Return native credentials or update browser cookies without exposing tokens in JSON.
+ * 3. Return updated deadlines with native credentials or HttpOnly browser cookies.
  * 4. Log sanitized dependency failures and return a hidden service error.
  */
 export async function POST(request: NextRequest): Promise<Response> {
@@ -30,12 +30,12 @@ export async function POST(request: NextRequest): Promise<Response> {
     if (credentials.platform !== 3) {
       return NextResponse.json({
         access_token: tokens.accessToken,
-        expires_in: tokens.expiresIn,
+        ...tokens.metadata,
         installation_id: credentials.installationId,
         refresh_token: tokens.refreshToken,
       }, { headers });
     }
-    const response = NextResponse.json({ success: true, expires_in: tokens.expiresIn }, { headers });
+    const response = NextResponse.json({ success: true, ...tokens.metadata }, { headers });
     const cookie = {
       httpOnly: true, secure: true, sameSite: "strict",
       expires: new Date(tokens.sessionExpiresAt * 1000),
