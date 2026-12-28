@@ -7,7 +7,7 @@ import { checkJWT } from "../jwt/jwtms";
 /**
  * Authenticate a protected request using its validated device context.
  * 1. Read the platform credential after request context validation.
- * 2. Reject invalid, mismatched or expired access tokens.
+ * 2. Return a retryable error for key outages and reject invalid, mismatched or expired tokens.
  * 3. Return the signed identity only for an active session on this device.
  */
 export async function validateSession(request: NextRequest, platform: 1 | 2 | 3, installationId: string) {
@@ -19,6 +19,7 @@ export async function validateSession(request: NextRequest, platform: 1 | 2 | 3,
 
   // STEP 2: Verify the signature and installation before querying the session.
   const claims = await checkJWT(token, installationId);
+  if (claims.error === "key_unavailable") return errorResponse(ERRORS.SYSTEM_SESSION_UNAVAILABLE);
   if (claims.error === "invalid") return errorResponse(ERRORS.AUTH_TOKEN_INVALID);
   if (claims.error === "installation_mismatch") return errorResponse(ERRORS.AUTH_TOKEN_DEVICE_MISMATCH);
   if (claims.error === "expired") return errorResponse(ERRORS.AUTH_TOKEN_EXPIRED);

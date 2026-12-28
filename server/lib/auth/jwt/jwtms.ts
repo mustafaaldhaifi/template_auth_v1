@@ -4,6 +4,7 @@ import { UUID_PATTERN } from "../validate/request";
 
 // export const ACCESS_SECONDS = 20 * 60;
 export const ACCESS_SECONDS = 30;
+const KEY_LOOKUP_TIMEOUT_MS = 3000;
 
 
 /**
@@ -39,7 +40,8 @@ export async function createJWT(
 /**
  * Returns signed user and session IDs for valid or expired tokens, or a rejection reason.
  * 1. Parse and validate the token structure.
- * 2. Verify the HS256 signature before checking expiration and installation.
+ * 2. Distinguish a missing key from a failed or stalled lookup.
+ * 3. Verify the HS256 signature before checking installation and expiration.
  */
 export async function checkJWT(
   token: string,
@@ -48,6 +50,7 @@ export async function checkJWT(
   | { user_id: string; session_id: string; error: null }
   | { user_id: string; session_id: string; error: "expired" }
   | { user_id: null; error: "invalid" }
+  | { user_id: null; error: "key_unavailable" }
   | { user_id: null; error: "installation_mismatch" }
 > {
   const invalid = { user_id: null, error: "invalid" } as const;
@@ -103,13 +106,24 @@ export async function checkJWT(
     return invalid;
   }
 
-  // STEP 2: Verify the signature before returning a specific failure reason.
-  let signingKey: string;
+  // STEP 2: A Redis reconnect can outlast the request. Keep the session retryable.
+  let signingKey: string | null;
+  let timer: ReturnType<typeof setTimeout> | undefined;
   try {
-    signingKey = await get_signin_key_by_uuid(header.kid as string);
+    signingKey = await Promise.race([
+      get_signin_key_by_uuid(header.kid),
+      new Promise<never>((_, reject) => {
+        timer = setTimeout(() => reject(new Error("Signing key lookup timed out")), KEY_LOOKUP_TIMEOUT_MS);
+      }),
+    ]);
   } catch {
-    return invalid;
+    return { user_id: null, error: "key_unavailable" };
+  } finally {
+    clearTimeout(timer);
   }
+  if (signingKey === null) return invalid;
+
+  // STEP 3: Only authenticated claims can identify a session or report expiration.
   const supplied = Buffer.from(parts[2], "base64url");
   const expected = createHmac("sha256", Buffer.from(signingKey, "hex"))
     .update(`${parts[0]}.${parts[1]}`)

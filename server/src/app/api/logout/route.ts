@@ -12,7 +12,7 @@ const logoutSchema = z.object({ platform_id: platformSchema });
 /**
  * End only the session identified by the signed access token.
  * 1. Validate the platform, installation and browser origin.
- * 2. Check the platform credential and revoke its session, including after JWT expiry.
+ * 2. Stop on key outages or revoke the verified session, including after JWT expiry.
  * 3. Expire browser credentials at their original paths, keeping the installation.
  * 4. Leave credentials available for retry if a dependency fails.
  */
@@ -32,6 +32,7 @@ export async function POST(request: NextRequest): Promise<Response> {
     if (!browser && !token) return errorResponse(ERRORS.AUTH_TOKEN_REQUIRED);
     if (token) {
       const claims = await checkJWT(token, context.installationId);
+      if (claims.error === "key_unavailable") return errorResponse(ERRORS.SYSTEM_SESSION_UNAVAILABLE);
       if (claims.error === "invalid") return errorResponse(ERRORS.AUTH_TOKEN_INVALID);
       if (claims.error === "installation_mismatch") return errorResponse(ERRORS.AUTH_TOKEN_DEVICE_MISMATCH);
       await AuthSessions_T_MS.revoke(claims.session_id);

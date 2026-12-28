@@ -13,7 +13,7 @@ import { checkJWT } from "../jwt/jwtms";
  * 1. Validate the request, installation and browser origin.
  * 2. Select the browser cookie or native request body.
  * 3. Validate the refresh format and read the access token from its platform source.
- * 4. Require a valid signature, matching installation, and expired access JWT.
+ * 4. Preserve the session on key outages and require a signed, matching, expired access JWT.
  * 5. Match the refresh digest to a live session and the signed access-token identity.
  */
 export async function readRefreshToken(request: NextRequest) {
@@ -35,6 +35,7 @@ export async function readRefreshToken(request: NextRequest) {
 
   // STEP 4: checkJWT validates the signature before reporting expiration.
   const access = await checkJWT(accessToken, installationId);
+  if (access.error === "key_unavailable") return errorResponse(ERRORS.SYSTEM_SESSION_UNAVAILABLE);
   if (access.error === "invalid") return errorResponse(ERRORS.AUTH_TOKEN_INVALID);
   if (access.error === "installation_mismatch") return errorResponse(ERRORS.AUTH_TOKEN_DEVICE_MISMATCH);
   if (access.error === null) return errorResponse(ERRORS.AUTH_TOKEN_NOT_EXPIRED);

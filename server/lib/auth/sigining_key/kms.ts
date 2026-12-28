@@ -104,11 +104,11 @@ async function get_signin_key_by_date(month: string): Promise<SigningKey | null>
 }
 
 /**
- * Retrieves a signing key by its UUID portion.
- * 1. Validate the UUID and check the cache before reading Redis.
- * 2. Decrypt and cache the value when Redis supplies it.
+ * Look up a verification key by UUID, propagating storage and decoding failures.
+ * 1. Check the cache and return null only after a successful lookup finds no match.
+ * 2. Decrypt and cache the unique matching key.
  */
-export async function get_signin_key_by_uuid(uuid: string): Promise<string> {
+export async function get_signin_key_by_uuid(uuid: string): Promise<string | null> {
   // STEP 1: Locate exactly one key matching the UUID.
   if (
     !/^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(
@@ -126,8 +126,7 @@ export async function get_signin_key_by_uuid(uuid: string): Promise<string> {
   const ids = Object.keys(keys).filter((id) =>
     id.toLowerCase().endsWith(`_${uuid.toLowerCase()}`),
   );
-  if (ids.length === 0)
-    throw new Error(`Signing key UUID ${uuid} was not found.`);
+  if (ids.length === 0) return null;
   if (ids.length > 1)
     throw new Error(`Signing key UUID ${uuid} is not unique.`);
 
