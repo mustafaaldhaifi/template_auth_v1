@@ -1,44 +1,45 @@
-import { NextResponse, type NextRequest } from "next/server";
-import { loginSchema } from "./schema";
-import { authenticateGoogle } from "../../../../lib/auth/google";
+import type { NextRequest } from "next/server";
+import { loginSchema, type LoginInput } from "./schema";
+import { authenticateLogin } from "../../../../lib/auth/login/login-service";
+import { buildLoginResponse, sessionFailureResponse } from "../../../../lib/auth/login/login-response";
 import { verifyTurnstile } from "../../../../lib/auth/security/turnstile";
 import { readRequestContext } from "../../../../lib/auth/request/read-request-context";
 import { issueSession } from "../../../../lib/auth/sessions/session";
-import { restorationPrompt } from "../../../../lib/auth/account-deletion";
-import { getUser } from "../../../../lib/db/neon/db";
 import { ERRORS } from "../../../../lib/auth/errors/codes";
 import { errorResponse } from "../../../../lib/auth/errors/requests";
 import { logServerError } from "../../../../lib/auth/errors/server-log";
 import { checkRateLimit, requestIp } from "../../../../lib/security/rate-limiter";
 
+function credentialsToRedact(credentials: LoginInput) {
+  return credentials.provider === "google"
+    ? [credentials.id_token, credentials.link_password ?? ""]
+    : [credentials.identifier.value, credentials.password];
+}
+
 /**
- * Start a session with Google or an existing password.
- * 1. Limit requests by IP before reading the body.
- * 2. Validate the request and limit existing installations independently.
- * 3. Verify the form challenge and authenticate before checking restoration and issuing a session.
- * 4. Set HttpOnly cookies for browsers or return credentials to native apps.
- * 5. Log sanitized diagnostics and return a hidden error when a dependency fails.
+ * Start a password or Google session, returning early on each failed check.
+ * 1. Limit requests by IP before parsing the body.
+ * 2. Validate the request and limit known installations.
+ * 3. Verify the challenge before authenticating and checking account state.
+ * 4. Issue a session and build the platform response.
+ * 5. Sanitize unexpected failures and return a generic error.
  */
 export async function POST(request: NextRequest): Promise<Response> {
   let stage = "login_ip_limit";
   const privateValues: string[] = [];
   try {
-    // STEP 1: Count all login requests, including malformed submissions.
+    // STEP 1: Count malformed submissions against the IP limit too.
     const ip = requestIp(request.headers);
     privateValues.push(ip);
     const ipLimit = await checkRateLimit("login", { ip });
     if (ipLimit) return ipLimit;
 
-    // STEP 2: A newly generated ID is not retained by the client until login succeeds.
+    // STEP 2: New installations have no retained ID until login succeeds.
     stage = "request_validation";
     const context = await readRequestContext(request, loginSchema, { allowNewInstallation: true });
     if (context instanceof Response) return context;
-    const { body: credentials, installationId, generated, browser } = context;
-    const platform = credentials.platform_id;
-
-    privateValues.push(installationId);
-    if (credentials.provider === "google") privateValues.push(credentials.id_token, credentials.link_password ?? "");
-    else privateValues.push(credentials.identifier.value, credentials.password);
+    const { body: credentials, installationId, generated } = context;
+    privateValues.push(installationId, ...credentialsToRedact(credentials));
     if (!generated) {
       stage = "login_device_limit";
       const deviceLimit = await checkRateLimit("login", { device: installationId });
@@ -51,51 +52,18 @@ export async function POST(request: NextRequest): Promise<Response> {
       credentials.provider === "google" ? credentials.source : "login");
     if (failure) return failure;
     stage = "credentials_verification";
-    const user = credentials.provider === "google"
-      ? await authenticateGoogle(credentials.id_token, credentials.link_password, !!credentials.action)
-      : await checkRateLimit("login", { value: credentials.identifier.value },
-          () => getUser(credentials.identifier.value, credentials.password));
-    if (user instanceof Response) return user;
-    if (!user) return errorResponse(ERRORS.AUTH_INVALID_CREDENTIALS);
-    privateValues.push(user.id);
-    // NOTE: Only proven credentials may reveal a disabled account or its restoration deadline.
-    if (user.disabled) {
-      if (!credentials.action) return await restorationPrompt(user.id);
-    } else if (credentials.action) {
-      return errorResponse(ERRORS.ACCOUNT_DISABLED);
-    }
+    const userId = await authenticateLogin(credentials, privateValues);
+    if (userId instanceof Response) return userId;
+
+    // STEP 4: Preserve the restoration deadline for the session transaction.
     stage = "session_creation";
-    const tokens = await issueSession(user.id, installationId, platform, credentials.device_detail, credentials.restore_before);
-    if (!tokens) return errorResponse(credentials.action ? ERRORS.ACCOUNT_DISABLED : ERRORS.DEVICE_INSTALLATION_INVALID);
+    const tokens = await issueSession(
+      userId, installationId, credentials.platform_id, credentials.device_detail, credentials.restore_before,
+    );
+    if (!tokens) return sessionFailureResponse(!!credentials.action);
     privateValues.push(tokens.accessToken, tokens.refreshToken);
     stage = "response_creation";
-
-    // STEP 4: Share local restoration metadata but keep browser tokens in HttpOnly cookies.
-    const headers = { "Cache-Control": "no-store" };
-    if (!browser) {
-      return NextResponse.json({
-        access_token: tokens.accessToken,
-        ...tokens.metadata,
-        installation_id: installationId,
-        refresh_token: tokens.refreshToken,
-      }, { headers });
-    }
-
-    const response = NextResponse.json({ installationId, success: true, ...tokens.metadata }, { headers });
-    const cookie = { httpOnly: true, secure: true, sameSite: "strict" } as const;
-    if (generated) {
-      response.cookies.set("installation_id", installationId, {
-        ...cookie, sameSite: "lax", path: "/", maxAge: 31536000,
-      });
-    }
-    response.cookies.set("access_token", tokens.accessToken, {
-      // NOTE: Retain the expired JWT for refresh verification. Its signed exp still limits API access.
-      ...cookie, path: "/api", maxAge: tokens.refreshSeconds,
-    });
-    response.cookies.set("session", tokens.refreshToken, {
-      ...cookie, path: "/api/refresh-token", maxAge: tokens.refreshSeconds,
-    });
-    return response;
+    return buildLoginResponse(tokens, context);
   } catch (error) {
     // STEP 5: Never log credentials, tokens, or database parameters.
     logServerError("Login unavailable", error, stage, privateValues);
