@@ -1,5 +1,5 @@
 import type { NextRequest } from "next/server";
-import { loginSchema } from "./schema";
+import { loginSchema } from "../../../../lib/auth/login/schemas";
 import { authenticateLogin } from "../../../../lib/auth/login/login-service";
 import { buildLoginResponse, sessionFailureResponse } from "../../../../lib/auth/login/login-response";
 import { verifyTurnstile } from "../../../../lib/auth/security/turnstile";
