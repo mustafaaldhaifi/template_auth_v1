@@ -1,0 +1,24 @@
+# Local configuration and credentials across the template
+.env*
+!.env.example
+.vercel/
+.aws/
+.npmrc
+*.pem
+*.key
+*.p8
+*.p12
+*.pfx
+*.jks
+*.keystore
+*.mobileprovision
+credentials.json
+google-services.json
+GoogleService-Info.plist
+service-account*.json
+client_secret*.json
+
+# Local build and installation artifacts
+node_modules/
+*.tsbuildinfo
+*.log
