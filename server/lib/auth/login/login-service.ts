@@ -9,14 +9,13 @@ import { authenticateWithStrategy } from "./strategies/resolver";
  * 1. Run the selected strategy and return early on a provider response or invalid credentials.
  * 2. Check restoration eligibility before returning the verified user ID.
  */
-export async function authenticateLogin(credentials: LoginInput, privateValues: string[]): Promise<string | Response> {
+export async function authenticateLogin(credentials: LoginInput): Promise<string | Response> {
   // STEP 1: Preserve provider responses, including rate limits and account linking prompts.
   const user = await authenticateWithStrategy(credentials);
   if (user instanceof Response) return user;
   if (!user) return errorResponse(ERRORS.AUTH_INVALID_CREDENTIALS);
 
-  // STEP 2: Redact the verified ID even if reading the restoration deadline fails.
-  privateValues.push(user.id);
+  // STEP 2: Prompt disabled accounts for confirmation and reject restoration for active accounts.
   if (user.disabled) {
     if (!credentials.action) return restorationPrompt(user.id);
   } else if (credentials.action) {

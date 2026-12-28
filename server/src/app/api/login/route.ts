@@ -1,5 +1,5 @@
 import type { NextRequest } from "next/server";
-import { loginSchema, type LoginInput } from "./schema";
+import { loginSchema } from "./schema";
 import { authenticateLogin } from "../../../../lib/auth/login/login-service";
 import { buildLoginResponse, sessionFailureResponse } from "../../../../lib/auth/login/login-response";
 import { verifyTurnstile } from "../../../../lib/auth/security/turnstile";
@@ -7,14 +7,8 @@ import { readRequestContext } from "../../../../lib/auth/request/read-request-co
 import { issueSession } from "../../../../lib/auth/sessions/session";
 import { ERRORS } from "../../../../lib/auth/errors/codes";
 import { errorResponse } from "../../../../lib/auth/errors/requests";
-import { logServerError } from "../../../../lib/auth/errors/server-log";
+import { logLoginError, type LoginStage } from "../../../../lib/auth/errors/login-log";
 import { checkRateLimit, requestIp } from "../../../../lib/security/rate-limiter";
-
-function credentialsToRedact(credentials: LoginInput) {
-  return credentials.provider === "google"
-    ? [credentials.id_token, credentials.link_password ?? ""]
-    : [credentials.identifier.value, credentials.password];
-}
 
 /**
  * Start a password or Google session, returning early on each failed check.
@@ -22,15 +16,13 @@ function credentialsToRedact(credentials: LoginInput) {
  * 2. Validate the request and limit known installations.
  * 3. Verify the challenge before authenticating and checking account state.
  * 4. Issue a session and build the platform response.
- * 5. Sanitize unexpected failures and return a generic error.
+ * 5. Log only the stage, error code and time of unexpected failures and return a generic error.
  */
 export async function POST(request: NextRequest): Promise<Response> {
-  let stage = "login_ip_limit";
-  const privateValues: string[] = [];
+  let stage: LoginStage = "login_ip_limit";
   try {
     // STEP 1: Count malformed submissions against the IP limit too.
     const ip = requestIp(request.headers);
-    privateValues.push(ip);
     const ipLimit = await checkRateLimit("login", { ip });
     if (ipLimit) return ipLimit;
 
@@ -39,7 +31,6 @@ export async function POST(request: NextRequest): Promise<Response> {
     const context = await readRequestContext(request, loginSchema, { allowNewInstallation: true });
     if (context instanceof Response) return context;
     const { body: credentials, installationId, generated } = context;
-    privateValues.push(installationId, ...credentialsToRedact(credentials));
     if (!generated) {
       stage = "login_device_limit";
       const deviceLimit = await checkRateLimit("login", { device: installationId });
@@ -52,7 +43,7 @@ export async function POST(request: NextRequest): Promise<Response> {
       credentials.provider === "google" ? credentials.source : "login");
     if (failure) return failure;
     stage = "credentials_verification";
-    const userId = await authenticateLogin(credentials, privateValues);
+    const userId = await authenticateLogin(credentials);
     if (userId instanceof Response) return userId;
 
     // STEP 4: Preserve the restoration deadline for the session transaction.
@@ -61,12 +52,11 @@ export async function POST(request: NextRequest): Promise<Response> {
       userId, installationId, credentials.platform_id, credentials.device_detail, credentials.restore_before,
     );
     if (!tokens) return sessionFailureResponse(!!credentials.action);
-    privateValues.push(tokens.accessToken, tokens.refreshToken);
     stage = "response_creation";
     return buildLoginResponse(tokens, context);
-  } catch (error) {
-    // STEP 5: Never log credentials, tokens, or database parameters.
-    logServerError("Login unavailable", error, stage, privateValues);
+  } catch {
+    // STEP 5: Report the failed stage without exposing provider errors.
+    logLoginError(stage, ERRORS.SYSTEM_LOGIN_UNAVAILABLE.code);
     return errorResponse(ERRORS.SYSTEM_LOGIN_UNAVAILABLE, { hideDetails: true });
   }
 }
