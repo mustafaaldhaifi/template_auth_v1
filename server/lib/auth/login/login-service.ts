@@ -1,22 +1,17 @@
 import type { LoginInput } from "../../../src/app/api/login/schema";
-import { getUser } from "../../db/neon/db";
-import { checkRateLimit } from "../../security/rate-limiter";
 import { restorationPrompt } from "../account-deletion";
 import { ERRORS } from "../errors/codes";
 import { errorResponse } from "../errors/requests";
-import { authenticateGoogle } from "../google";
+import { authenticateWithStrategy } from "./strategies/resolver";
 
 /**
  * Resolve the account eligible for a session after the challenge succeeds.
- * 1. Authenticate with Google or check the password under the identifier limit.
- * 2. Forward authentication failures and enforce restoration eligibility.
+ * 1. Run the selected strategy and return early on a provider response or invalid credentials.
+ * 2. Check restoration eligibility before returning the verified user ID.
  */
 export async function authenticateLogin(credentials: LoginInput, privateValues: string[]): Promise<string | Response> {
-  // STEP 1: Google handles its own password limit when linking an account.
-  const user = credentials.provider === "google"
-    ? await authenticateGoogle(credentials.id_token, credentials.link_password, !!credentials.action)
-    : await checkRateLimit("login", { value: credentials.identifier.value },
-        () => getUser(credentials.identifier.value, credentials.password));
+  // STEP 1: Preserve provider responses, including rate limits and account linking prompts.
+  const user = await authenticateWithStrategy(credentials);
   if (user instanceof Response) return user;
   if (!user) return errorResponse(ERRORS.AUTH_INVALID_CREDENTIALS);
 
