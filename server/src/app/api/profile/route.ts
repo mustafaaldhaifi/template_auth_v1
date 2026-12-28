@@ -1,5 +1,6 @@
 import type { NextRequest } from "next/server";
 import { z } from "zod";
+import { deleteAccount } from "../../../../lib/auth/account-deletion";
 import { Users_T_MS } from "../../../../lib/auth/database/users";
 import { ERRORS } from "../../../../lib/auth/errors/codes";
 import { errorResponse } from "../../../../lib/auth/errors/requests";
@@ -10,6 +11,11 @@ import { linkGoogle } from "../../../../lib/auth/google";
 import { requestPhone, verifyPhone } from "../../../../lib/auth/profile-phone";
 
 const profileSchema = z.discriminatedUnion("action", [
+  z.object({
+    platform_id: platformSchema, action: z.literal("delete_account"),
+    password: z.string().min(1).max(128).optional(),
+    id_token: z.string().min(1).max(8192).optional(),
+  }),
   z.object({ platform_id: platformSchema, action: z.literal("get").optional() }),
   z.object({ platform_id: platformSchema, action: z.literal("add_phone"), phone: phoneSchema }),
   z.object({
@@ -23,9 +29,9 @@ const profileSchema = z.discriminatedUnion("action", [
 ]);
 
 /**
- * Read the signed-in profile or add a contact or identity.
+ * Read or update a profile, or request logical deletion.
  * 1. Validate the installation and browser origin.
- * 2. Authenticate the session before handling additions.
+ * 2. Authenticate the session before handling additions or reauthenticated deletion.
  * 3. Return only the owner's profile for explicit and legacy reads.
  */
 export async function POST(request: NextRequest): Promise<Response> {
@@ -38,6 +44,9 @@ export async function POST(request: NextRequest): Promise<Response> {
     const session = await validateSession(request, context.body.platform_id, context.installationId);
     if (session instanceof Response) return session;
     const { body, installationId } = context;
+    if (body.action === "delete_account") {
+      return await deleteAccount(session, body, context.browser);
+    }
     if (body.action === "add_phone") return await requestPhone(session, installationId, body.phone);
     if (body.action === "verify_phone") {
       return await verifyPhone(session, installationId, body.phone, body.code_identifier, body.code);

@@ -49,7 +49,7 @@ async function matchesSignupPayload(payload: SentCodeRow["payload"], values: Reg
  * 1. Reject existing accounts before writing device records.
  * 2. Resolve the device and reject unrelated code IDs.
  * 3. Reuse the latest active code only for matching signup details.
- * 4. Replace the code atomically and expire it if delivery fails.
+ * 4. Send only a stored replacement and expire it if delivery fails.
  */
 export async function processRegistration(
   values: RegisterInput,
@@ -102,6 +102,7 @@ export async function processRegistration(
     password_hash: await hashValue(values.password),
     ...(type === "phone" && { phone_inbox: phoneInbox }),
   });
+  if (!replacement) return { success: false, error: "DELIVERY_FAILED" };
   return deliverSignupCode(sender, value, code, replacement);
 }
 
@@ -130,7 +131,7 @@ export async function deliverSignupCode(
 /**
  * Saves a sent code with a five-minute expiry and returns its ID and expiry.
  * 1. Allocate a fresh code ID.
- * 2. Replace active codes with the salted hash and signup payload.
+ * 2. Replace active codes or return null when issuance is no longer allowed.
  */
 export async function saveSentCode(
   identifier: string,

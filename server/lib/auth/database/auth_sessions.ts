@@ -4,9 +4,9 @@ import type { LoginInput } from "../../../src/app/api/login/schema";
 export class AuthSessions_T_MS {
   /**
    * Replace sessions for one user and device in one transaction.
-   * 1. Resolve and lock the installation on its original platform.
+   * 1. Lock the installation and serialize with deletion on the user row.
    * 2. Revoke this user's previous device sessions after acquiring the lock.
-   * 3. Insert the replacement and return its ID, deadline and greeting name.
+   * 3. Require an active account or restore the confirmed deletion atomically with session creation.
    */
   static async create(
     userId: string,
@@ -15,9 +15,10 @@ export class AuthSessions_T_MS {
     detail: LoginInput["device_detail"],
     tokenHash: string,
     lifetimeSeconds: number,
+    restoreBefore?: string,
   ): Promise<{ id: string; expiresAt: number; firstName: string } | null> {
     const sql = getDb();
-    const [, , rows] = await sql.transaction([
+    const [, , , rows] = await sql.transaction([
       // STEP 1: Hold a device row lock until the transaction finishes.
       sql`
         INSERT INTO devices (intallation_id, platform_id, detail)
@@ -25,20 +26,31 @@ export class AuthSessions_T_MS {
         ON CONFLICT (intallation_id) DO UPDATE SET intallation_id = EXCLUDED.intallation_id
         WHERE devices.platform_id = EXCLUDED.platform_id
       `,
+      sql`SELECT id FROM users WHERE id = ${userId} FOR UPDATE`,
       // STEP 2: A new statement sees sessions committed by a preceding login.
       sql`
         UPDATE auth_sessions s SET revoked_at = clock_timestamp()
         FROM devices d
         WHERE s.device_id = d.id AND s.user_id = ${userId}
           AND d.intallation_id = ${installationId} AND d.platform_id = ${platform}
-          AND s.revoked_at IS NULL
+          AND s.revoked_at IS NULL AND ${!restoreBefore}
       `,
-      // STEP 3: Start expiry after any lock wait and keep bigint IDs as text.
+      // STEP 3: Recheck the exact deadline after locking, including the device platform.
       sql`
+      WITH device AS (
+        SELECT id FROM devices WHERE intallation_id = ${installationId} AND platform_id = ${platform}
+      ), eligible AS (
+        ${restoreBefore ? sql`
+          UPDATE users SET deletion_requested_at = NULL
+          WHERE id = ${userId} AND EXISTS (SELECT 1 FROM device)
+            AND deletion_requested_at + interval '720 hours' = ${restoreBefore}::timestamptz
+            AND deletion_requested_at + interval '720 hours' > clock_timestamp()
+          RETURNING id`
+          : sql`SELECT id FROM users WHERE id = ${userId} AND deletion_requested_at IS NULL`}
+      )
       INSERT INTO auth_sessions (user_id, device_id, token_hash, expires_at)
-      SELECT ${userId}, id, ${tokenHash}, clock_timestamp() + ${lifetimeSeconds}::int * interval '1 second'
-      FROM devices
-      WHERE intallation_id = ${installationId} AND platform_id = ${platform}
+      SELECT eligible.id, device.id, ${tokenHash}, clock_timestamp() + ${lifetimeSeconds}::int * interval '1 second'
+      FROM device CROSS JOIN eligible
       RETURNING id::text AS id, floor(extract(epoch FROM expires_at)) AS expires_at,
         (SELECT first_name FROM users WHERE id = ${userId}) AS first_name
       `,
@@ -52,6 +64,7 @@ export class AuthSessions_T_MS {
     const sql = getDb();
     const rows = await sql`
       SELECT 1 FROM auth_sessions s
+      JOIN users u ON u.id = s.user_id AND u.deletion_requested_at IS NULL
       JOIN devices d ON d.id = s.device_id
       WHERE s.id = ${id} AND s.user_id = ${userId}
         AND d.intallation_id = ${installationId} AND d.platform_id = ${platform}
@@ -67,7 +80,7 @@ export class AuthSessions_T_MS {
     const sql = getDb();
     const rows = await sql`
       SELECT floor(extract(epoch FROM s.expires_at)) AS expires_at, u.first_name FROM auth_sessions s
-      JOIN users u ON u.id = s.user_id
+      JOIN users u ON u.id = s.user_id AND u.deletion_requested_at IS NULL
       JOIN devices d ON d.id = s.device_id
       WHERE s.token_hash = ${tokenHash} AND s.id = ${id} AND s.user_id = ${userId}
         AND d.intallation_id = ${installationId} AND d.platform_id = ${platform}
@@ -86,6 +99,7 @@ export class AuthSessions_T_MS {
       UPDATE auth_sessions s SET token_hash = ${newHash}
       FROM devices d
       WHERE s.device_id = d.id AND s.id = ${id} AND s.user_id = ${userId}
+        AND EXISTS (SELECT 1 FROM users u WHERE u.id = s.user_id AND u.deletion_requested_at IS NULL)
         AND s.token_hash = ${oldHash} AND s.revoked_at IS NULL
         AND s.expires_at > clock_timestamp()
         AND d.intallation_id = ${installationId} AND d.platform_id = ${platform}

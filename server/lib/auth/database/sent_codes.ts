@@ -23,9 +23,9 @@ export type SentCodeRow = typeof sentCodes.$inferSelect;
 export class SentCodes_T_MS {
   /**
    * Replaces active codes in one transaction.
-   * 1. Lock the device to serialize issuance even when no code exists yet.
+   * 1. Lock the device and any existing account before replacing its codes.
    * 2. Expire outstanding codes for this recipient, device, and purpose.
-   * 3. Insert the replacement, rolling back expiration if insertion fails.
+   * 3. Issue signup codes freely but skip account-bound codes if deletion won the lock.
    */
   static async replaceActive(input: {
     id: string;
@@ -39,24 +39,29 @@ export class SentCodes_T_MS {
     const { id, hash_code, identifier, device_id, type, payload, expire_after } = input;
 
     const client = getDb();
-    await client.transaction([
-      // STEP 1: Acquire the lock before the next statement takes its snapshot.
+    const owner = type === "signup" ? null : payload?.user_id;
+    if (type !== "signup" && (!owner || typeof owner !== "string")) return null;
+    const results = await client.transaction([
+      // STEP 1: Use the same device-then-user lock order as session creation.
       client`SELECT id FROM devices WHERE id = ${device_id} FOR UPDATE`,
+      ...(owner ? [client`SELECT id FROM users WHERE id = ${owner} FOR UPDATE`] : []),
       // STEP 2: Leave historical and consumed codes untouched.
       client`
         UPDATE sent_codes SET expire_after = clock_timestamp() AT TIME ZONE 'UTC'
         WHERE identifier = ${identifier} AND device_id = ${device_id} AND type = ${type}
           AND NOT used AND expire_after > (clock_timestamp() AT TIME ZONE 'UTC')
       `,
-      // STEP 3: Use the time after lock acquisition for readLatest ordering.
+      // STEP 3: Recheck eligibility after waiting for concurrent deletion.
       client`
         INSERT INTO sent_codes (id, hash_code, identifier, device_id, type, payload, expire_after, created_at, updated_at)
-        VALUES (${id}, ${hash_code}, ${identifier}, ${device_id}, ${type}, ${JSON.stringify(payload ?? null)}::json,
+        SELECT ${id}, ${hash_code}, ${identifier}, ${device_id}, ${type}, ${JSON.stringify(payload ?? null)}::json,
                 ${expire_after.toISOString()}::timestamp, statement_timestamp() AT TIME ZONE 'UTC',
-                statement_timestamp() AT TIME ZONE 'UTC')
+                statement_timestamp() AT TIME ZONE 'UTC'
+        ${owner ? client`WHERE EXISTS (SELECT 1 FROM users WHERE id = ${owner} AND deletion_requested_at IS NULL)` : client``}
+        RETURNING id
       `,
     ]);
-    return { id, hash_code, expire_after };
+    return results.at(-1)?.length ? { id, hash_code, expire_after } : null;
   }
 
   /** Reads a sent code matching its ID, identifier, type, and device. */

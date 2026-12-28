@@ -33,6 +33,7 @@ export class UserPhones_T_MS {
     const sql = getDb();
     const [account] = await sql`
       SELECT p.user_id FROM user_phones p
+      JOIN users u ON u.id = p.user_id AND u.deletion_requested_at IS NULL
       JOIN sent_codes signup ON signup.id = p.id AND signup.identifier = p.phone
       WHERE p.phone = ${phone} AND signup.used AND signup.type = 'signup'
         AND signup.payload->>'phone_inbox' = ${phoneInbox}

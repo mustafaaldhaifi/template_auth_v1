@@ -31,6 +31,16 @@ export class UserEmails_T_MS {
     return rows.length > 0;
   }
 
+  /** Keep registration reservations independent of recovery eligibility. */
+  static async readForRecovery(email: string) {
+    const sql = getDb();
+    const [account] = await sql`
+      SELECT e.user_id FROM user_emails e JOIN users u ON u.id = e.user_id
+      WHERE e.email = ${email} AND u.deletion_requested_at IS NULL
+    `;
+    return account;
+  }
+
   /** Reads the first user email matching the address. */
   static async read(email: string): Promise<UserEmailRow | null> {
     const db = drizzle({ client: getDb() });

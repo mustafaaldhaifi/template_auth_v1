@@ -14,7 +14,7 @@ const verifier = new OAuth2Client();
  * 1. Require a configured audience and verify the signed token.
  * 2. Reject missing subjects and unverified or invalid emails.
  */
-async function verifyGoogle(token: string) {
+export async function verifyGoogle(token: string) {
   // STEP 1: Never log verifier exceptions that may include the credential.
   const audience = process.env.GOOGLE_WEB_CLIENT_ID?.trim();
   if (!audience) return errorResponse(ERRORS.GOOGLE_UNAVAILABLE);
@@ -33,12 +33,12 @@ async function verifyGoogle(token: string) {
 /**
  * Resolve a Google login without trusting client profile fields.
  * 1. Verify the signature, issuer, lifetime, audience and verified email.
- * 2. Match by subject and refresh the provider email without changing the primary contact.
+ * 2. Match by subject, preserving disabled identities and rejecting unlinked restores.
  * 3. Require the existing password and recheck its hash before linking.
  * 4. Create a new profile, email and provider together, without a password.
  * 5. Reject concurrent ownership conflicts without merging accounts.
  */
-export async function authenticateGoogle(token: string, password?: string) {
+export async function authenticateGoogle(token: string, password?: string, restoring = false) {
   // STEP 1: Reverify the token even on a password confirmation.
   const identity = await verifyGoogle(token);
   if (identity instanceof Response) return identity;
@@ -47,25 +47,31 @@ export async function authenticateGoogle(token: string, password?: string) {
   // STEP 2: A changed Google email must never redirect a linked login to someone else.
   const sql = getDb();
   const [linked] = await sql`
-    SELECT user_id, provider_email FROM user_providers WHERE provider = 'google' AND provider_user_id = ${claims.sub}
+    SELECT g.user_id, g.provider_email, u.deletion_requested_at IS NOT NULL AS disabled
+    FROM user_providers g JOIN users u ON u.id = g.user_id
+    WHERE g.provider = 'google' AND g.provider_user_id = ${claims.sub}
   `;
   if (linked) {
+    if (linked.disabled || restoring) return { id: String(linked.user_id), disabled: Boolean(linked.disabled) };
     if (linked.provider_email !== email) {
       await sql.transaction([
         sql`SELECT pg_advisory_xact_lock(hashtextextended(${email}, 0))`,
+        sql`SELECT id FROM users WHERE id = ${linked.user_id} FOR UPDATE`,
         sql`UPDATE user_providers SET provider_email = ${email}
             WHERE provider = 'google' AND provider_user_id = ${claims.sub} AND user_id = ${linked.user_id}
+              AND EXISTS (SELECT 1 FROM users WHERE id = ${linked.user_id} AND deletion_requested_at IS NULL)
               AND NOT EXISTS (SELECT 1 FROM user_emails WHERE email = ${email} AND user_id <> ${linked.user_id})
               AND NOT EXISTS (SELECT 1 FROM user_providers WHERE lower(provider_email) = ${email} AND user_id <> ${linked.user_id})`,
       ]);
     }
-    return { id: String(linked.user_id) };
+    return { id: String(linked.user_id), disabled: false };
   }
+  if (restoring) return errorResponse(ERRORS.AUTH_INVALID_CREDENTIALS);
   const [reserved] = await sql`SELECT 1 FROM user_providers WHERE lower(provider_email) = ${email} LIMIT 1`;
   if (reserved) return errorResponse(ERRORS.GOOGLE_CONFLICT);
   const [account] = await sql`
-    SELECT e.user_id, p.password_hash, g.id AS provider_id
-    FROM user_emails e
+    SELECT e.user_id, p.password_hash, g.id AS provider_id, u.deletion_requested_at IS NOT NULL AS disabled
+    FROM user_emails e JOIN users u ON u.id = e.user_id
     LEFT JOIN user_passwords p ON p.user_id = e.user_id
     LEFT JOIN user_providers g ON g.user_id = e.user_id AND g.provider = 'google'
     WHERE e.email = ${email}
@@ -73,7 +79,7 @@ export async function authenticateGoogle(token: string, password?: string) {
   try {
     // STEP 3: Never accept a user ID or matching email as proof of the existing account.
     if (account) {
-      if (account.provider_id || !account.password_hash) return errorResponse(ERRORS.GOOGLE_CONFLICT);
+      if (account.disabled || account.provider_id || !account.password_hash) return errorResponse(ERRORS.GOOGLE_CONFLICT);
       if (!password) return Response.json({
         code: ERRORS.GOOGLE_LINK_REQUIRED.code, email,
       }, { status: 409, headers: { "Cache-Control": "no-store" } });
@@ -83,12 +89,13 @@ export async function authenticateGoogle(token: string, password?: string) {
           INSERT INTO user_providers (id, user_id, provider, provider_user_id, provider_email)
           SELECT ${randomUUID()}, e.user_id, 'google', ${claims.sub}, ${email}
           FROM user_emails e JOIN user_passwords p ON p.user_id = e.user_id
+          JOIN users u ON u.id = e.user_id AND u.deletion_requested_at IS NULL
           WHERE e.email = ${email} AND e.user_id = ${account.user_id}
             AND p.password_hash = ${account.password_hash}
-          FOR UPDATE OF e, p
+          FOR UPDATE OF u, e, p
           RETURNING user_id
         `;
-        return row ? { id: String(row.user_id) } : null;
+        return row ? { id: String(row.user_id), disabled: false } : null;
       });
       return result ?? errorResponse(ERRORS.AUTH_INVALID_CREDENTIALS);
     }
@@ -112,7 +119,7 @@ export async function authenticateGoogle(token: string, password?: string) {
       SELECT ${randomUUID()}, user_id, 'google', ${claims.sub}, ${email} FROM contact RETURNING user_id`,
     ]);
     if (!created.length) return errorResponse(ERRORS.GOOGLE_CONFLICT);
-    return { id };
+    return { id, disabled: false };
   } catch (error) {
     // STEP 5: Unique constraints arbitrate races across installations.
     if (error instanceof Error && "code" in error && error.code === "23505") {

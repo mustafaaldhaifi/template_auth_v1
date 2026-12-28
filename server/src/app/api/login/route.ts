@@ -4,6 +4,7 @@ import { authenticateGoogle } from "../../../../lib/auth/google";
 import { verifyTurnstile } from "../../../../lib/auth/security/turnstile";
 import { readRequestContext } from "../../../../lib/auth/request/read-request-context";
 import { issueSession } from "../../../../lib/auth/sessions/session";
+import { restorationPrompt } from "../../../../lib/auth/account-deletion";
 import { getUser } from "../../../../lib/db/neon/db";
 import { ERRORS } from "../../../../lib/auth/errors/codes";
 import { errorResponse } from "../../../../lib/auth/errors/requests";
@@ -14,7 +15,7 @@ import { checkRateLimit, requestIp } from "../../../../lib/security/rate-limiter
  * Start a session with Google or an existing password.
  * 1. Limit requests by IP before reading the body.
  * 2. Validate the request and limit existing installations independently.
- * 3. Verify the form challenge and authenticate the selected method before issuing a session.
+ * 3. Verify the form challenge and authenticate before checking restoration and issuing a session.
  * 4. Set HttpOnly cookies for browsers or return credentials to native apps.
  * 5. Log sanitized diagnostics and return a hidden error when a dependency fails.
  */
@@ -51,15 +52,21 @@ export async function POST(request: NextRequest): Promise<Response> {
     if (failure) return failure;
     stage = "credentials_verification";
     const user = credentials.provider === "google"
-      ? await authenticateGoogle(credentials.id_token, credentials.link_password)
+      ? await authenticateGoogle(credentials.id_token, credentials.link_password, !!credentials.action)
       : await checkRateLimit("login", { value: credentials.identifier.value },
           () => getUser(credentials.identifier.value, credentials.password));
     if (user instanceof Response) return user;
     if (!user) return errorResponse(ERRORS.AUTH_INVALID_CREDENTIALS);
     privateValues.push(user.id);
+    // NOTE: Only proven credentials may reveal a disabled account or its restoration deadline.
+    if (user.disabled) {
+      if (!credentials.action) return await restorationPrompt(user.id);
+    } else if (credentials.action) {
+      return errorResponse(ERRORS.ACCOUNT_DISABLED);
+    }
     stage = "session_creation";
-    const tokens = await issueSession(user.id, installationId, platform, credentials.device_detail);
-    if (!tokens) return errorResponse(ERRORS.DEVICE_INSTALLATION_INVALID);
+    const tokens = await issueSession(user.id, installationId, platform, credentials.device_detail, credentials.restore_before);
+    if (!tokens) return errorResponse(credentials.action ? ERRORS.ACCOUNT_DISABLED : ERRORS.DEVICE_INSTALLATION_INVALID);
     privateValues.push(tokens.accessToken, tokens.refreshToken);
     stage = "response_creation";
 

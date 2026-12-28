@@ -28,8 +28,8 @@ export async function reserveRecovery(identifier: string) {
 
 /**
  * Deliver a recovery code after the public response.
- * 1. Skip unsupported channels and unknown accounts before creating any device or code.
- * 2. Store a salted hash bound to the account, installation and recovery purpose.
+ * 1. Skip unsupported channels, disabled and unknown accounts before creating any device or code.
+ * 2. Store an account-bound hash only if the account remains active.
  * 3. Expire this version if SMTP fails.
  */
 export async function deliverRecoveryCode(
@@ -41,7 +41,7 @@ export async function deliverRecoveryCode(
   const { type, value } = input.identifier;
   const sender = getCodeSender(type);
   if (!sender) return;
-  const account = type === "phone" ? await UserPhones_T_MS.readForRecovery(value) : await UserEmails_T_MS.read(value);
+  const account = type === "phone" ? await UserPhones_T_MS.readForRecovery(value) : await UserEmails_T_MS.readForRecovery(value);
   if (!account) return;
 
   // STEP 2: Recovery codes cannot be redeemed by the signup verification handler.
@@ -56,6 +56,8 @@ export async function deliverRecoveryCode(
     payload: { user_id: account.user_id },
     expire_after: attempt.expire_at,
   });
+
+  if (!record) return;
 
   // STEP 3: Never invalidate a newer request on delivery failure.
   try {

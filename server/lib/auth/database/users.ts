@@ -29,6 +29,7 @@ export class Users_T_MS {
       SELECT c.id, e.user_id, c.identifier, c.device_id, c.hash_code
       FROM sent_codes c
       ${recoveryOwner(sql, identifier)}
+      JOIN users u ON u.id = e.user_id AND u.deletion_requested_at IS NULL
       JOIN devices d ON d.id = c.device_id
       WHERE c.id = ${id} AND c.identifier = ${identifier} AND c.type = 'forgot-password'
         AND d.intallation_id = ${installationId} AND d.platform_id = ${platform}
@@ -40,7 +41,7 @@ export class Users_T_MS {
   /**
    * Commit password replacement and account-wide invalidation together.
    * 1. Serialize resets on the account even when it has no password yet.
-   * 2. Recheck the verified snapshot and contact ownership after acquiring the lock.
+   * 2. Recheck account status, the verified snapshot and ownership after acquiring the lock.
    * 3. Revoke sessions and consume all recovery codes only for the changed account.
    */
   static async completeRecovery(attempt: RecoveryAttempt, passwordHash: string): Promise<boolean> {
@@ -53,6 +54,7 @@ export class Users_T_MS {
         WITH verified AS (
           SELECT e.user_id FROM sent_codes c
           ${recoveryOwner(sql, attempt.identifier)}
+          JOIN users u ON u.id = e.user_id AND u.deletion_requested_at IS NULL
           WHERE e.user_id = ${attempt.user_id} AND c.id = ${attempt.id}
             AND c.identifier = ${attempt.identifier} AND c.device_id = ${attempt.device_id}
             AND c.hash_code = ${attempt.hash_code} AND c.type = 'forgot-password'
@@ -91,7 +93,7 @@ export class Users_T_MS {
         COALESCE((SELECT json_agg(provider ORDER BY provider) FROM user_providers WHERE user_id = u.id),
                  '[]'::json) AS providers
       FROM users u
-      WHERE u.id = ${userId}
+      WHERE u.id = ${userId} AND u.deletion_requested_at IS NULL
     `;
     return profile ?? null;
   }

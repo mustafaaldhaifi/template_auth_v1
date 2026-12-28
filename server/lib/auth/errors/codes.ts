@@ -1,5 +1,7 @@
 // Public numeric codes are stable across message and HTTP status changes.
 export const ERRORS = {
+  ACCOUNT_RESTORE_REQUIRED: { code: 1020, status: 409, message: "Account restoration requires confirmation", hideDetails: false },
+  ACCOUNT_DISABLED: { code: 1021, status: 403, message: "Account restoration is unavailable", hideDetails: false },
   GOOGLE_LINK_REQUIRED: { code: 1016, status: 409, message: "Confirm the existing password to link Google", hideDetails: false },
   GOOGLE_INVALID: { code: 1017, status: 401, message: "Google identity could not be verified", hideDetails: false },
   GOOGLE_CONFLICT: { code: 1018, status: 409, message: "Google account cannot be linked", hideDetails: false },

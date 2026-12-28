@@ -14,7 +14,7 @@ const purpose = "add-phone";
 /**
  * Issue a phone addition challenge for an authenticated device.
  * 1. Reject existing phones and unknown devices.
- * 2. Reserve a cooldown and store a single-purpose code hash.
+ * 2. Reserve a cooldown and store the code only while the account remains active.
  * 3. Deliver the code or expire only the failed challenge.
  */
 export async function requestPhone(owner: Owner, installationId: string, phone: string) {
@@ -34,6 +34,8 @@ export async function requestPhone(owner: Owner, installationId: string, phone: 
   const saved = await saveSentCode(phone, deviceId, purpose, code, {
     user_id: owner.userId, session_id: owner.sessionId,
   });
+
+  if (!saved) return errorResponse(ERRORS.AUTH_SESSION_INVALID);
 
   // STEP 3: The delivery address is configured exclusively on the server.
   try {

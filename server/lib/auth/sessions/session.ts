@@ -18,7 +18,7 @@ function sessionMetadata(firstName: string, accessExpiry: number, sessionExpiry:
 
 /**
  * Issue login credentials bound to a PostgreSQL session.
- * 1. Generate a refresh token and persist its digest with the device.
+ * 1. Generate a refresh token and persist its digest with any confirmed restoration in one transaction.
  * 2. Sign the access JWT and return its deadline separately from the session deadline.
  * 3. Revoke the session if signing fails.
  */
@@ -27,12 +27,13 @@ export async function issueSession(
   installationId: string,
   platform: number,
   detail?: LoginInput["device_detail"],
+  restoreBefore?: string,
 ) {
   // STEP 1: Only the client receives the original refresh token.
   const refreshToken = randomBytes(32).toString("base64url");
   const tokenHash = createHash("sha256").update(refreshToken).digest("hex");
   const session = await AuthSessions_T_MS.create(
-    userId, installationId, platform, detail, tokenHash, SESSION_SECONDS,
+    userId, installationId, platform, detail, tokenHash, SESSION_SECONDS, restoreBefore,
   );
   if (!session) return null;
 

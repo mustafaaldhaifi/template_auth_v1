@@ -32,6 +32,8 @@ export function useAccountProfile() {
     });
     // NOTE: Keep the outgoing screen intact until its transition finishes.
     return () => { active = false; };
+    // The retry counter intentionally re-runs the focus effect after an error.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [retry, signedOut]));
 
   return { profile, error, setError, retry: () => setRetry(value => value + 1) };
