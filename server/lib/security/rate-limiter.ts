@@ -1,3 +1,4 @@
+import { SERVER_CONFIG } from "../config/constants";
 import { createHash, randomUUID } from "node:crypto";
 import { isIP } from "node:net";
 import { RateLimiterRedis, RateLimiterRes } from "rate-limiter-flexible";
@@ -19,7 +20,7 @@ async function withDeadline<T>(operation: Promise<T>): Promise<T> {
   let timer: ReturnType<typeof setTimeout> | undefined;
   try {
     return await Promise.race([operation, new Promise<never>((_, reject) => {
-      timer = setTimeout(() => reject(new Error("Rate limiter timed out")), 3000);
+      timer = setTimeout(() => reject(new Error("Rate limiter timed out")), SERVER_CONFIG.redis.rateLimitTimeoutMs);
     })]);
   } finally {
     clearTimeout(timer);
@@ -87,9 +88,9 @@ const failureWindow = `
     local oldest = redis.call('ZRANGE', history, 0, 0, 'WITHSCORES')
     return tonumber(oldest[2]) + window - now
   end
-  local lease = 60000
+  local lease = ${SERVER_CONFIG.redis.pendingLeaseMs}
   redis.call('ZREMRANGEBYSCORE', pending, '-inf', now - lease)
-  if count + redis.call('ZCARD', pending) >= limit then return 1000 end
+  if count + redis.call('ZCARD', pending) >= limit then return ${SERVER_CONFIG.redis.pendingRetryMs} end
   redis.call('ZADD', pending, now, id)
   redis.call('PEXPIRE', pending, lease)
   return 0

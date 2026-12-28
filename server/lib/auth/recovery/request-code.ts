@@ -1,3 +1,4 @@
+import { SERVER_CONFIG } from "../../config/constants";
 import { createHash, randomUUID } from "node:crypto";
 import type { ForgotPasswordInput } from "../../../src/app/api/forgot-password/schema";
 import { getRedis } from "../../redis/redis-client";
@@ -8,7 +9,7 @@ import { UserEmails_T_MS } from "../database/user_emails";
 import { UserPhones_T_MS } from "../database/user_phones";
 import { getCodeSender } from "../delivery/senders";
 
-export const recoveryCooldown = 30;
+export const recoveryCooldown = SERVER_CONFIG.verification.recoveryCooldownSeconds;
 
 /**
  * Reserve a request without checking account existence.
@@ -23,7 +24,7 @@ export async function reserveRecovery(identifier: string) {
   if (!reserved) return null;
 
   // STEP 2: Use the same deadline in the response and the stored record.
-  return { code_identifier: randomUUID(), expire_at: new Date(Date.now() + 5 * 60_000) };
+  return { code_identifier: randomUUID(), expire_at: new Date(Date.now() + SERVER_CONFIG.verification.expirationMinutes * 60_000) };
 }
 
 /**
@@ -46,7 +47,7 @@ export async function deliverRecoveryCode(
 
   // STEP 2: Recovery codes cannot be redeemed by the signup verification handler.
   const deviceId = await Devices_T_MS.getOrCreate(installationId, input.platform_id, input.device_detail);
-  const code = createRandom(6);
+  const code = createRandom();
   const record = await SentCodes_T_MS.replaceActive({
     id: attempt.code_identifier,
     hash_code: await hashValue(code),

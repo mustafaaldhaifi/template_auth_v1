@@ -1,12 +1,15 @@
+import { SERVER_CONFIG } from "../../../../lib/config/constants";
 import { z } from "zod";
-import { contactFields, resolveContact, nonBlank, platformSchema, uuidSchema } from "../../../../lib/auth/validate/request";
+import {
+  contactFields, resolveContact, nonBlank, platformSchema, uuidSchema, verificationCodeSchema,
+} from "../../../../lib/auth/validate/request";
 
 export const resetPasswordSchema = z.object({
   platform_id: platformSchema,
   ...contactFields,
   code_identifier: uuidSchema.transform(id => id.toLowerCase()),
-  code: z.string().regex(/^[0-9]{6}$/),
-  new_password: nonBlank(128).min(8),
+  code: verificationCodeSchema,
+  new_password: nonBlank(SERVER_CONFIG.validation.passwordMaxLength).min(SERVER_CONFIG.validation.newPasswordMinLength),
 }).transform(resolveContact);
 
 export type ResetPasswordInput = z.infer<typeof resetPasswordSchema>;

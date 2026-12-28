@@ -1,3 +1,4 @@
+import { SERVER_CONFIG } from "../config/constants";
 import { NextResponse } from "next/server";
 import { getDb } from "../db/neon/db";
 import { checkRateLimit } from "../security/rate-limiter";
@@ -7,7 +8,7 @@ import { errorResponse } from "./errors/requests";
 import { verifyGoogle } from "./google";
 
 // NOTE: Keep PostgreSQL microseconds so a confirmation applies to exactly one deletion.
-const deadline = (sql: ReturnType<typeof getDb>) => sql`to_char((deletion_requested_at + interval '720 hours') AT TIME ZONE 'UTC',
+const deadline = (sql: ReturnType<typeof getDb>) => sql`to_char((deletion_requested_at + ${SERVER_CONFIG.account.restorationHours}::int * interval '1 hour') AT TIME ZONE 'UTC',
   'YYYY-MM-DD"T"HH24:MI:SS.US"Z"')`;
 
 /**
@@ -20,7 +21,7 @@ export async function restorationPrompt(userId: string) {
   const sql = getDb();
   const [row] = await sql`
     SELECT ${deadline(sql)} AS restore_before FROM users
-    WHERE id = ${userId} AND deletion_requested_at + interval '720 hours' > clock_timestamp()
+    WHERE id = ${userId} AND deletion_requested_at + ${SERVER_CONFIG.account.restorationHours}::int * interval '1 hour' > clock_timestamp()
   `;
   if (!row) return errorResponse(ERRORS.ACCOUNT_DISABLED);
 

@@ -5,7 +5,7 @@ import { Users_T_MS } from "../database/users";
 /**
  * Verify a recovery code and replace the account password.
  * 1. Load the active challenge bound to this identifier and installation.
- * 2. Check the six-digit code without recording failed guesses.
+ * 2. Check the verification code without recording failed guesses.
  * 3. Hash the password and commit only if the verified challenge is still live.
  */
 export async function resetPassword(input: ResetPasswordInput, installationId: string) {

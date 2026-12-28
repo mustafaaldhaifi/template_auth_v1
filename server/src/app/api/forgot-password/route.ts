@@ -1,3 +1,4 @@
+import { SERVER_CONFIG } from "../../../../lib/config/constants";
 import { after, NextResponse, type NextRequest } from "next/server";
 import { ERRORS } from "../../../../lib/auth/errors/codes";
 import { errorResponse } from "../../../../lib/auth/errors/requests";
@@ -43,7 +44,8 @@ export async function POST(request: NextRequest): Promise<Response> {
     });
     if (browser && generated) {
       response.cookies.set("installation_id", installationId, {
-        path: "/", httpOnly: true, sameSite: "lax", secure: request.nextUrl.protocol === "https:", maxAge: 31536000,
+        path: "/", httpOnly: true, sameSite: "lax", secure: request.nextUrl.protocol === "https:",
+        maxAge: SERVER_CONFIG.cookies.installationMaxAgeSeconds,
       });
     }
     return response;

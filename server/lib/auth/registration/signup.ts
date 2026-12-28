@@ -1,3 +1,4 @@
+import { SERVER_CONFIG } from "../../config/constants";
 import { randomUUID } from "node:crypto";
 import { z } from "zod";
 import { create_random as createRandom, hashValue, SCRYPT_HASH_PATTERN, verifyValue } from "../crypto/cryptoms";
@@ -95,7 +96,7 @@ export async function processRegistration(
   // STEP 4: Skip issuance for unsupported delivery channels.
   const sender = getCodeSender(type);
   if (!sender) return { success: false, error: "PHONE_UNAVAILABLE" };
-  const code = createRandom(6);
+  const code = createRandom();
   const replacement = await saveSentCode(value, deviceId, SIGNUP_CODE_TYPE, code, {
     first_name: values.first_name,
     last_name: values.last_name,
@@ -129,7 +130,7 @@ export async function deliverSignupCode(
 }
 
 /**
- * Saves a sent code with a five-minute expiry and returns its ID and expiry.
+ * Saves a sent code with the configured lifetime and returns its ID and expiry.
  * 1. Allocate a fresh code ID.
  * 2. Replace active codes or return null when issuance is no longer allowed.
  */
@@ -151,7 +152,7 @@ export async function saveSentCode(
     device_id: deviceId,
     type,
     payload,
-    expire_after: new Date(Date.now() + 5 * 60 * 1000),
+    expire_after: new Date(Date.now() + SERVER_CONFIG.verification.expirationMinutes * 60_000),
   });
 }
 

@@ -1,3 +1,4 @@
+import { SERVER_CONFIG } from "../../config/constants";
 import { createCipheriv, createDecipheriv, randomBytes, randomInt, scrypt, timingSafeEqual } from "node:crypto";
 import { loadEnvConfig } from "@next/env";
 
@@ -37,8 +38,8 @@ export async function verifyValue(value: string, storedHash: string): Promise<bo
   return timingSafeEqual(actual, expected);
 }
 
-export function create_random(value: number): string {
-  return randomInt(0, 1_000_000).toString().padStart(value, "0");
+export function create_random(value: number = SERVER_CONFIG.verification.codeLength): string {
+  return randomInt(0, 10 ** SERVER_CONFIG.verification.codeLength).toString().padStart(value, "0");
 }
 
 let encryptionKey: Buffer | undefined;

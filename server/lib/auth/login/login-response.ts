@@ -1,3 +1,4 @@
+import { SERVER_CONFIG } from "../../config/constants";
 import { NextResponse } from "next/server";
 import { ERRORS } from "../errors/codes";
 import { errorResponse } from "../errors/requests";
@@ -32,7 +33,7 @@ export function buildLoginResponse(tokens: LoginTokens, { installationId, browse
   const cookie = { httpOnly: true, secure: true, sameSite: "strict" } as const;
   if (generated) {
     response.cookies.set("installation_id", installationId, {
-      ...cookie, sameSite: "lax", path: "/", maxAge: 31536000,
+      ...cookie, sameSite: "lax", path: "/", maxAge: SERVER_CONFIG.cookies.installationMaxAgeSeconds,
     });
   }
   response.cookies.set("access_token", tokens.accessToken, {

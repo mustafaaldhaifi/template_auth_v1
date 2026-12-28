@@ -1,3 +1,4 @@
+import { SERVER_CONFIG } from "../../../../lib/config/constants";
 import { z } from "zod";
 import { turnstileToken } from "../../../../lib/auth/security/turnstile";
 import {
@@ -15,7 +16,7 @@ export const registerSchema = z.object({
   platform_id: platformSchema,
   first_name: signupNameSchema,
   last_name: signupNameSchema,
-  password: nonBlank(128).min(8),
+  password: nonBlank(SERVER_CONFIG.validation.passwordMaxLength).min(SERVER_CONFIG.validation.newPasswordMinLength),
   device_detail: deviceDetailSchema,
   identifier: identifierSchema,
 });

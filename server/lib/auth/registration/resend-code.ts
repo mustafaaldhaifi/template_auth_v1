@@ -37,10 +37,10 @@ export async function resendSignupCode(values: ResendCodeInput, installationId: 
     return { success: false, error: values.identifier.type === "phone" ? "PHONE_REGISTERED" : "EMAIL_REGISTERED" } as const;
   }
 
-  // STEP 3: Avoid accidentally reissuing the same six digits under a different salt.
-  let code = createRandom(6);
+  // STEP 3: Avoid accidentally reissuing the same code under a different salt.
+  let code = createRandom();
   while (SCRYPT_HASH_PATTERN.test(record.hash_code) && await verifyValue(code, record.hash_code)) {
-    code = createRandom(6);
+    code = createRandom();
   }
   const renewed = await renewSentCode(record, code);
   if (!renewed) return { success: false, error: "INVALID_ATTEMPT" } as const;

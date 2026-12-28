@@ -1,8 +1,9 @@
+import { SERVER_CONFIG } from "../../config/constants";
 import { z } from "zod";
 import { ERRORS } from "../errors/codes";
 import { errorResponse } from "../errors/requests";
 
-export const turnstileToken = z.string().trim().min(1).max(2048).optional();
+export const turnstileToken = z.string().trim().min(1).max(SERVER_CONFIG.turnstile.tokenMaxLength).optional();
 
 /**
  * Validate a single-use challenge before processing the protected action.
@@ -21,17 +22,17 @@ export async function verifyTurnstile(
 
   try {
     // STEP 2: Never log credentials or forward the user's form data.
-    const response = await fetch("https://challenges.cloudflare.com/turnstile/v0/siteverify", {
+    const response = await fetch(SERVER_CONFIG.turnstile.verificationUrl, {
       method: "POST",
       body: new URLSearchParams({ secret, response: token }),
-      signal: AbortSignal.timeout(8000),
+      signal: AbortSignal.timeout(SERVER_CONFIG.turnstile.timeoutMs),
       cache: "no-store",
     });
     if (!response.ok) return errorResponse(ERRORS.TURNSTILE_UNAVAILABLE);
     const result = await response.json();
 
     // STEP 3: The development web client also calls the deployed API through Metro.
-    const host = new URL(process.env.WEB_ORIGIN || "https://template-auth-web.vercel.app").hostname;
+    const host = new URL(process.env.WEB_ORIGIN || SERVER_CONFIG.web.defaultOrigin).hostname;
     if (result?.success !== true || result.action !== action ||
         (result.hostname !== host && result.hostname !== "localhost")) {
       return errorResponse(ERRORS.TURNSTILE_INVALID);

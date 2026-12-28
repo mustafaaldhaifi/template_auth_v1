@@ -1,3 +1,4 @@
+import { SERVER_CONFIG } from "../../config/constants";
 import { send_email as sendEmail } from "./email/transport";
 import type { CodeSender } from "./code-sender";
 
@@ -6,7 +7,7 @@ export class EmailCodeSender implements CodeSender {
   async send(email: string, code: string, purpose: "signup" | "recovery" = "signup"): Promise<void> {
     const { subject, text } = purpose === "signup" ? signupVerificationEmail(code) : {
       subject: "رمز استعادة كلمة المرور",
-      text: `رمز استعادة كلمة المرور هو ${code}.\n\nالرمز صالح لمدة 5 دقائق. لا تشاركه مع أحد.\nإذا لم تطلب استعادة كلمة المرور، تجاهل هذه الرسالة.`,
+      text: `رمز استعادة كلمة المرور هو ${code}.\n\nالرمز صالح لمدة ${SERVER_CONFIG.verification.expirationMinutes} دقائق. لا تشاركه مع أحد.\nإذا لم تطلب استعادة كلمة المرور، تجاهل هذه الرسالة.`,
     };
     await sendEmail(email, subject, text);
   }
@@ -22,7 +23,7 @@ export function signupVerificationEmail(code: string) {
 
 ${code}
 
-هذا الرمز صالح لمدة 5 دقائق. حفاظًا على أمان حسابك، لا تشاركه مع أي شخص.
+هذا الرمز صالح لمدة ${SERVER_CONFIG.verification.expirationMinutes} دقائق. حفاظًا على أمان حسابك، لا تشاركه مع أي شخص.
 
 إذا لم تطلب إنشاء حساب، يمكنك تجاهل هذه الرسالة.`,
   };

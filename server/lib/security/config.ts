@@ -1,4 +1,5 @@
 import { ERRORS, type ErrorDefinition } from "../auth/errors/codes";
+import { SERVER_CONFIG } from "../config/constants";
 
 type Level = { attempts: number; block: number };
 
@@ -15,17 +16,10 @@ export const rateLimits = {
   login: {
     error: ERRORS.LOGIN_RATE_LIMITED,
     rules: [
-      { field: "ip", countOn: "all", points: 30, duration: 60 },
-      { field: "device", countOn: "all", points: 10, duration: 60 },
+      { field: "ip", countOn: "all", ...SERVER_CONFIG.rateLimits.login.ip },
+      { field: "device", countOn: "all", ...SERVER_CONFIG.rateLimits.login.device },
       {
-        field: "value", countOn: "failure", duration: 24 * 60 * 60,
-        levels: [
-          { attempts: 5, block: 5 * 60 },
-          { attempts: 9, block: 4 * 60 },
-          { attempts: 11, block: 60 * 60 },
-          { attempts: 12, block: 2 * 60 * 60 },
-          { attempts: 20, block: 24 * 60 * 60 },
-        ],
+        field: "value", countOn: "failure", ...SERVER_CONFIG.rateLimits.login.identifier,
         error: ERRORS.LOGIN_VALUE_LIMITED,
       },
     ],

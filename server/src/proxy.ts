@@ -1,3 +1,4 @@
+import { SERVER_CONFIG } from "../lib/config/constants";
 import { NextResponse, type NextRequest } from "next/server";
 import { uuidSchema } from "../lib/auth/validate/request";
 import { hasTrustedOrigin } from "../lib/auth/security/browser-origin";
@@ -30,7 +31,7 @@ export function proxy(request: NextRequest) {
     secure: true,
     sameSite: "lax",
     path: "/",
-    maxAge: 31536000,
+    maxAge: SERVER_CONFIG.cookies.installationMaxAgeSeconds,
   });
   response.headers.set("Cache-Control", "private, no-store");
   return response;

@@ -1,3 +1,4 @@
+import { SERVER_CONFIG } from "../config/constants";
 import { randomUUID } from "node:crypto";
 import { OAuth2Client } from "google-auth-library";
 import { getDb } from "../db/neon/db";
@@ -23,7 +24,7 @@ export async function verifyGoogle(token: string) {
   // STEP 2: Normalize the verified address before comparing account ownership.
   const claims = ticket?.getPayload();
   const email = emailSchema.safeParse(claims?.email);
-  if (!claims?.sub || claims.sub.length > 255 || claims.email_verified !== true || !email.success) {
+  if (!claims?.sub || claims.sub.length > SERVER_CONFIG.validation.googleSubjectMaxLength || claims.email_verified !== true || !email.success) {
     return errorResponse(ERRORS.GOOGLE_INVALID);
   }
 
@@ -103,8 +104,8 @@ export async function authenticateGoogle(token: string, password?: string, resto
     // STEP 4: A stale linking submission cannot silently become a new account.
     if (password) return errorResponse(ERRORS.GOOGLE_CONFLICT);
     const id = randomUUID();
-    const first = (claims.given_name?.trim() || claims.name?.trim() || email.split("@")[0]).slice(0, 80);
-    const last = claims.family_name?.trim().slice(0, 80) || "";
+    const first = (claims.given_name?.trim() || claims.name?.trim() || email.split("@")[0]).slice(0, SERVER_CONFIG.validation.nameMaxLength);
+    const last = claims.family_name?.trim().slice(0, SERVER_CONFIG.validation.nameMaxLength) || "";
     const [, created] = await sql.transaction([
       sql`SELECT pg_advisory_xact_lock(hashtextextended(${email}, 0))`,
       sql`WITH account AS (

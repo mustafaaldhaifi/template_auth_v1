@@ -1,9 +1,9 @@
 import { z } from "zod";
-import { signupAttemptFields } from "../../../../lib/auth/validate/request";
+import { signupAttemptFields, verificationCodeSchema } from "../../../../lib/auth/validate/request";
 
 export const verifyCodeSchema = z.object({
   ...signupAttemptFields,
-  code: z.string().regex(/^[0-9]{6}$/),
+  code: verificationCodeSchema,
 });
 
 export type VerifyCodeInput = z.infer<typeof verifyCodeSchema>;

@@ -1,3 +1,4 @@
+import { SERVER_CONFIG } from "../../config/constants";
 import { getDb } from "../../db/neon/db";
 import type { DeviceDetail } from "../validate/request";
 
@@ -43,8 +44,8 @@ export class AuthSessions_T_MS {
         ${restoreBefore ? sql`
           UPDATE users SET deletion_requested_at = NULL
           WHERE id = ${userId} AND EXISTS (SELECT 1 FROM device)
-            AND deletion_requested_at + interval '720 hours' = ${restoreBefore}::timestamptz
-            AND deletion_requested_at + interval '720 hours' > clock_timestamp()
+            AND deletion_requested_at + ${SERVER_CONFIG.account.restorationHours}::int * interval '1 hour' = ${restoreBefore}::timestamptz
+            AND deletion_requested_at + ${SERVER_CONFIG.account.restorationHours}::int * interval '1 hour' > clock_timestamp()
           RETURNING id`
           : sql`SELECT id FROM users WHERE id = ${userId} AND deletion_requested_at IS NULL`}
       )

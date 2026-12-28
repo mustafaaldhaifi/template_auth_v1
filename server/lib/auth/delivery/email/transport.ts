@@ -1,3 +1,4 @@
+import { SERVER_CONFIG } from "../../../config/constants";
 import nodemailer from "nodemailer";
 
 /**
@@ -12,12 +13,13 @@ export async function send_email(email: string, subject: string, text: string) {
     throw new Error("SMTP is not configured.");
 
   // STEP 2: Require STARTTLS when the connection does not use implicit TLS.
+  const implicitTls = Number(SMTP_PORT) === SERVER_CONFIG.delivery.implicitTlsPort;
   await nodemailer
     .createTransport({
       host: SMTP_HOST,
       port: Number(SMTP_PORT),
-      secure: Number(SMTP_PORT) === 465,
-      requireTLS: Number(SMTP_PORT) !== 465,
+      secure: implicitTls,
+      requireTLS: !implicitTls,
       auth: { user: SMTP_USER, pass: SMTP_PASS },
     })
     .sendMail({

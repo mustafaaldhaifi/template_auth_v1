@@ -1,14 +1,12 @@
+import { SERVER_CONFIG } from "../../config/constants";
 import { createHmac, timingSafeEqual } from "node:crypto";
 import { get_signin_key, get_signin_key_by_uuid } from "../sigining_key/kms";
 import { UUID_PATTERN } from "../validate/request";
 
-// export const ACCESS_SECONDS = 20 * 60;
-export const ACCESS_SECONDS = 30;
-const KEY_LOOKUP_TIMEOUT_MS = 3000;
-
+export const ACCESS_SECONDS = SERVER_CONFIG.jwt.accessSeconds;
 
 /**
- * Creates a session-bound JWT valid for at most 20 minutes.
+ * Creates a JWT for a session within the configured access lifetime.
  * 1. Retrieve the current signing key.
  * 2. Encode the header and claims, then sign them with HS256.
  * The optional session deadline limits access tokens issued near session expiry.
@@ -113,7 +111,7 @@ export async function checkJWT(
     signingKey = await Promise.race([
       get_signin_key_by_uuid(header.kid),
       new Promise<never>((_, reject) => {
-        timer = setTimeout(() => reject(new Error("Signing key lookup timed out")), KEY_LOOKUP_TIMEOUT_MS);
+        timer = setTimeout(() => reject(new Error("Signing key lookup timed out")), SERVER_CONFIG.jwt.keyLookupTimeoutMs);
       }),
     ]);
   } catch {

@@ -1,10 +1,9 @@
+import { SERVER_CONFIG } from "../../config/constants";
 import { createHash, randomBytes } from "node:crypto";
 import type { DeviceDetail } from "../validate/request";
 import { ACCESS_SECONDS, createJWT } from "../jwt/jwtms";
 import { AuthSessions_T_MS } from "../database/auth_sessions";
 import type { readRefreshToken } from "./read-refresh-token";
-
-const SESSION_SECONDS = 30 * 24 * 60 * 60;
 
 /** Expose only the greeting and millisecond deadlines alongside the legacy lifetime in seconds. */
 function sessionMetadata(firstName: string, accessExpiry: number, sessionExpiry: number) {
@@ -33,7 +32,7 @@ export async function issueSession(
   const refreshToken = randomBytes(32).toString("base64url");
   const tokenHash = createHash("sha256").update(refreshToken).digest("hex");
   const session = await AuthSessions_T_MS.create(
-    userId, installationId, platform, detail, tokenHash, SESSION_SECONDS, restoreBefore,
+    userId, installationId, platform, detail, tokenHash, SERVER_CONFIG.session.lifetimeSeconds, restoreBefore,
   );
   if (!session) return null;
 
@@ -42,7 +41,7 @@ export async function issueSession(
     const accessExpiresAt = Math.min(Math.floor(Date.now() / 1000) + ACCESS_SECONDS, session.expiresAt);
     const accessToken = await createJWT(userId, installationId, session.id, accessExpiresAt);
     return {
-      accessToken, refreshToken, refreshSeconds: SESSION_SECONDS,
+      accessToken, refreshToken, refreshSeconds: SERVER_CONFIG.session.lifetimeSeconds,
       metadata: sessionMetadata(session.firstName, accessExpiresAt, session.expiresAt),
     };
   } catch (error) {

@@ -1,3 +1,4 @@
+import { SERVER_CONFIG } from "../config/constants";
 import { create_random as createRandom, verifyValue } from "./crypto/cryptoms";
 import { getDb } from "../db/neon/db";
 import { getRedis } from "../redis/redis-client";
@@ -27,10 +28,10 @@ export async function requestPhone(owner: Owner, installationId: string, phone: 
 
   // STEP 2: Changing the input must not bypass the account cooldown.
   const redis = await getRedis();
-  if (!await redis.set("add-phone:" + owner.userId, "1", { NX: true, EX: 30 })) {
+  if (!await redis.set("add-phone:" + owner.userId, "1", { NX: true, EX: SERVER_CONFIG.verification.phoneCooldownSeconds })) {
     return errorResponse(ERRORS.RECOVERY_COOLDOWN);
   }
-  const code = createRandom(6);
+  const code = createRandom();
   const saved = await saveSentCode(phone, deviceId, purpose, code, {
     user_id: owner.userId, session_id: owner.sessionId,
   });
@@ -65,8 +66,11 @@ export async function verifyPhone(owner: Owner, installationId: string, phone: s
 
   // STEP 2: Count parallel guesses before checking the hash.
   const redis = await getRedis();
-  const [tries] = await redis.multi().incr("phone-attempt:" + id).expire("phone-attempt:" + id, 300).exec();
-  if (Number(tries) > 5 || !await verifyValue(code, saved.hash_code)) return invalid();
+  const [tries] = await redis.multi()
+    .incr("phone-attempt:" + id)
+    .expire("phone-attempt:" + id, SERVER_CONFIG.verification.phoneAttemptWindowSeconds)
+    .exec();
+  if (Number(tries) > SERVER_CONFIG.verification.phoneMaxAttempts || !await verifyValue(code, saved.hash_code)) return invalid();
 
   // STEP 3: The user lock prevents simultaneous claims for different numbers.
   const sql = getDb();

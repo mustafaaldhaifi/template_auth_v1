@@ -1,3 +1,4 @@
+import { SERVER_CONFIG } from "../../../../lib/config/constants";
 import type { NextRequest } from "next/server";
 import { z } from "zod";
 import { deleteAccount } from "../../../../lib/auth/account-deletion";
@@ -13,18 +14,19 @@ import { requestPhone, verifyPhone } from "../../../../lib/auth/profile-phone";
 const profileSchema = z.discriminatedUnion("action", [
   z.object({
     platform_id: platformSchema, action: z.literal("delete_account"),
-    password: z.string().min(1).max(128).optional(),
-    id_token: z.string().min(1).max(8192).optional(),
+    password: z.string().min(1).max(SERVER_CONFIG.validation.passwordMaxLength).optional(),
+    id_token: z.string().min(1).max(SERVER_CONFIG.validation.googleTokenMaxLength).optional(),
   }),
   z.object({ platform_id: platformSchema, action: z.literal("get").optional() }),
   z.object({ platform_id: platformSchema, action: z.literal("add_phone"), phone: phoneSchema }),
   z.object({
     platform_id: platformSchema, action: z.literal("verify_phone"), phone: phoneSchema,
-    code_identifier: uuidSchema, code: z.string().regex(/^\d{6}$/),
+    code_identifier: uuidSchema, code: z.string().regex(new RegExp(`^\\d{${SERVER_CONFIG.verification.codeLength}}$`)),
   }),
   z.object({
     platform_id: platformSchema, action: z.literal("link_google"),
-    id_token: z.string().min(1).max(8192), password: z.string().min(1).max(128).optional(),
+    id_token: z.string().min(1).max(SERVER_CONFIG.validation.googleTokenMaxLength),
+    password: z.string().min(1).max(SERVER_CONFIG.validation.passwordMaxLength).optional(),
   }),
 ]);
 

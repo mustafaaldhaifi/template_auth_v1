@@ -1,3 +1,4 @@
+import { SERVER_CONFIG } from "../../../../lib/config/constants";
 import type { NextRequest } from "next/server";
 import { verifyTurnstile } from "../../../../lib/auth/security/turnstile";
 import { readRequestContext } from "../../../../lib/auth/request/read-request-context";
@@ -49,7 +50,7 @@ export async function POST(request: NextRequest): Promise<Response> {
       const secure = request.nextUrl.protocol === "https:" ? "; Secure" : "";
       response.headers.append(
         "Set-Cookie",
-        `installation_id=${installationId}; Path=/; HttpOnly; SameSite=Lax; Max-Age=31536000${secure}`,
+        `installation_id=${installationId}; Path=/; HttpOnly; SameSite=Lax; Max-Age=${SERVER_CONFIG.cookies.installationMaxAgeSeconds}${secure}`,
       );
     }
     return response;

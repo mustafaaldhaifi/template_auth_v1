@@ -1,3 +1,4 @@
+import { SERVER_CONFIG } from "../../config/constants";
 import { and, desc, eq, sql } from "drizzle-orm";
 import { drizzle } from "drizzle-orm/neon-http";
 import { boolean, integer, json, pgTable, text, timestamp, uuid } from "drizzle-orm/pg-core";
@@ -89,7 +90,7 @@ export class SentCodes_T_MS {
   }
 
   /**
-   * Renew the latest unused signup without extending its original 24-hour lifetime.
+   * Renew the latest unused signup without extending its original lifetime.
    * 1. Serialize with registration on the same device.
    * 2. Recheck the attempt and rotate its code only if the snapshot still matches.
    * 3. Return the stored expiry or null if the attempt is no longer eligible.
@@ -102,11 +103,11 @@ export class SentCodes_T_MS {
       // STEP 2: Compare the old hash to prevent overlapping resends from both winning.
       client`
         UPDATE sent_codes SET hash_code = ${hashCode},
-          expire_after = (statement_timestamp() AT TIME ZONE 'UTC') + interval '5 minutes',
+          expire_after = (statement_timestamp() AT TIME ZONE 'UTC') + ${SERVER_CONFIG.verification.expirationMinutes}::int * interval '1 minute',
           updated_at = statement_timestamp() AT TIME ZONE 'UTC'
         WHERE id = ${record.id} AND NOT used AND hash_code = ${record.hash_code}
           AND payload::jsonb = ${JSON.stringify(record.payload)}::jsonb
-          AND created_at > (statement_timestamp() AT TIME ZONE 'UTC') - interval '24 hours'
+          AND created_at > (statement_timestamp() AT TIME ZONE 'UTC') - ${SERVER_CONFIG.verification.signupLifetimeHours}::int * interval '1 hour'
           AND NOT EXISTS (SELECT 1 FROM user_emails WHERE email = ${record.identifier})
           AND NOT EXISTS (SELECT 1 FROM user_phones WHERE phone = ${record.identifier})
           AND id = (

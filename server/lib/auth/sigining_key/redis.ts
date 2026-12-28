@@ -1,3 +1,4 @@
+import { SERVER_CONFIG } from "../../config/constants";
 import { getRedis } from "../../redis/redis-client";
 
 const signingKeyName = (id: string) => `signing_keys:${id}`;
@@ -58,14 +59,23 @@ export async function RedisREAD(key: string) {
   }
 }
 
+/**
+ * Read encrypted signing keys in Redis batches.
+ * 1. Scan only names matching the monthly key format.
+ * 2. Collect values still present when each batch is fetched.
+ */
 export async function read_all_signin_keys(): Promise<Record<string, string>> {
+  // STEP 1: Scan by prefix and month without loading unrelated values.
   const client = await getRedis();
   const prefix = "signing_keys:";
   const values: Record<string, string> = {};
 
-  for await (const keys of client.scanIterator({ MATCH: `${prefix}????-??_*`, COUNT: 100 })) {
+  for await (const keys of client.scanIterator({
+    MATCH: `${prefix}????-??_*`, COUNT: SERVER_CONFIG.redis.signingKeyScanCount,
+  })) {
     if (keys.length === 0) continue;
 
+    // STEP 2: A key may disappear between the scan and the batch read.
     const results = await client.mGet(keys);
 
     keys.forEach((key, index) => {
