@@ -47,7 +47,7 @@ async function matchesSignupPayload(payload: SentCodeRow["payload"], values: Reg
 
 /**
  * Starts or resumes signup for a validated identifier and installation.
- * 1. Reject existing accounts before writing device records.
+ * 1. Reject unavailable phone delivery and existing accounts before writing device records.
  * 2. Resolve the device and reject unrelated code IDs.
  * 3. Reuse the latest active code only for matching signup details.
  * 4. Send only a stored replacement and expire it if delivery fails.
@@ -59,7 +59,8 @@ export async function processRegistration(
   const { identifier, code_identifier: codeId } = values;
   const { type, value } = identifier;
 
-  // STEP 1: Check the account before creating a device.
+  // STEP 1: Check delivery and account availability before creating a device.
+  if (type === "phone" && !phoneInbox) return { success: false, error: "PHONE_UNAVAILABLE" };
   if (await isIdentifierRegistered(identifier)) {
     return { success: false, error: type === "email" ? "EMAIL_REGISTERED" : "PHONE_REGISTERED" };
   }

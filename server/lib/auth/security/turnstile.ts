@@ -2,6 +2,7 @@ import { SERVER_CONFIG } from "../../config/constants";
 import { z } from "zod";
 import { ERRORS } from "../errors/codes";
 import { errorResponse } from "../errors/requests";
+import { getWebOrigin } from "./browser-origin";
 
 export const turnstileToken = z.string().trim().min(1).max(SERVER_CONFIG.turnstile.tokenMaxLength).optional();
 
@@ -15,10 +16,11 @@ export async function verifyTurnstile(
   token: string | undefined,
   action: "register" | "resend-code" | "login" | "forgot-password",
 ) {
-  // STEP 1: Reject missing tokens before contacting Cloudflare.
+  // STEP 1: Require a token and valid configuration before contacting Cloudflare.
   if (!token) return errorResponse(ERRORS.TURNSTILE_REQUIRED);
   const secret = process.env.TURNSTILE_SECRET_KEY?.trim();
-  if (!secret) return errorResponse(ERRORS.TURNSTILE_UNAVAILABLE);
+  const origin = getWebOrigin();
+  if (!secret || !origin) return errorResponse(ERRORS.TURNSTILE_UNAVAILABLE);
 
   try {
     // STEP 2: Never log credentials or forward the user's form data.
@@ -32,7 +34,7 @@ export async function verifyTurnstile(
     const result = await response.json();
 
     // STEP 3: The development web client also calls the deployed API through Metro.
-    const host = new URL(process.env.WEB_ORIGIN || SERVER_CONFIG.web.defaultOrigin).hostname;
+    const host = new URL(origin).hostname;
     if (result?.success !== true || result.action !== action ||
         (result.hostname !== host && result.hostname !== "localhost")) {
       return errorResponse(ERRORS.TURNSTILE_INVALID);

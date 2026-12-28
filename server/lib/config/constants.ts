@@ -10,9 +10,6 @@ export const SERVER_CONFIG = {
   cookies: {
     installationMaxAgeSeconds: 365 * 24 * 60 * 60,
   },
-  web: {
-    defaultOrigin: "https://template-auth-web.vercel.app",
-  },
   turnstile: {
     verificationUrl: "https://challenges.cloudflare.com/turnstile/v0/siteverify",
     timeoutMs: 8_000,
@@ -39,8 +36,6 @@ export const SERVER_CONFIG = {
     phoneMaxAttempts: 5,
   },
   delivery: {
-    // Temporary destination until the SMS provider is configured.
-    phoneInbox: "mustafaaldhaifi@gmail.com",
     implicitTlsPort: 465,
   },
   account: {

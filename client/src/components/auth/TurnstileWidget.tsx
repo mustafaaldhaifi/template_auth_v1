@@ -1,11 +1,22 @@
-import { useMemo } from 'react';
+import { useEffect, useMemo } from 'react';
 import { WebView } from 'react-native-webview';
 import type { WidgetProps } from '@/hooks/use-turnstile';
 
-const baseUrl = 'https://template-auth-web.vercel.app/';
+const origin = process.env.EXPO_PUBLIC_WEB_ORIGIN?.trim().replace(/\/+$/, '');
+const baseUrl = origin && /^https?:\/\/[^/?#@\s]+$/i.test(origin) ? origin + '/' : undefined;
 
-/** Load only the challenge, without app cookies or form data. */
+/**
+ * Load the challenge without app cookies or form data.
+ * 1. Report a missing or invalid site origin through the existing error callback.
+ * 2. Prepare the challenge and mount the WebView only with a configured origin.
+ */
 export function TurnstileWidget({ sitekey, action, theme, language, finish }: WidgetProps) {
+  // STEP 1: Report configuration failures after render.
+  useEffect(() => {
+    if (!baseUrl) finish(undefined, '110200');
+  }, [finish]);
+
+  // STEP 2: Never load the challenge with an implicit WebView origin.
   const source = useMemo(() => ({
     baseUrl,
     html: `<!doctype html><html lang="${language}"><head>
@@ -23,6 +34,7 @@ export function TurnstileWidget({ sitekey, action, theme, language, finish }: Wi
       <script src="https://challenges.cloudflare.com/turnstile/v0/api.js" onerror="fail()"></script>
       </body></html>`,
   }), [action, sitekey, theme, language]);
+  if (!baseUrl) return null;
   return (
     <WebView source={source} scrollEnabled={false} incognito javaScriptEnabled domStorageEnabled
       originWhitelist={['*']} setSupportMultipleWindows={false}

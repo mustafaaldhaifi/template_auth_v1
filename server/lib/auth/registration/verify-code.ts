@@ -17,7 +17,7 @@ export async function verifySignupCode(values: VerifyCodeInput, installationId: 
   const deviceId = await Devices_T_MS.read(installationId);
   if (deviceId === null) return "DEVICE_REQUIRED";
 
-  // STEP 2: Reject inactive codes before running scrypt.
+  // STEP 2: Reject inactive codes and missing or mismatched phone inboxes before running scrypt.
   const record = await SentCodes_T_MS.read({
     id: values.code_identifier,
     identifier: values.identifier.value,
@@ -25,7 +25,7 @@ export async function verifySignupCode(values: VerifyCodeInput, installationId: 
     type: SIGNUP_CODE_TYPE,
   });
   if (!record || record.used || record.expire_after.getTime() <= Date.now() ||
-      (values.identifier.type === "phone" && record.payload?.phone_inbox !== phoneInbox) ||
+      (values.identifier.type === "phone" && (!phoneInbox || record.payload?.phone_inbox !== phoneInbox)) ||
       !SCRYPT_HASH_PATTERN.test(record.hash_code) || !(await verifyValue(values.code, record.hash_code))) {
     return "INVALID_CODE";
   }
