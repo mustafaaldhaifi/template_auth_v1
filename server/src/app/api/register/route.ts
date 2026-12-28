@@ -1,3 +1,4 @@
+import { AUTH_FEATURES, contactEnabled } from "../../../../../shared/auth-features";
 import { SERVER_CONFIG } from "../../../../lib/config/constants";
 import type { NextRequest } from "next/server";
 import { verifyTurnstile } from "../../../../lib/auth/security/turnstile";
@@ -25,16 +26,19 @@ function registrationResponse(result: RegistrationResult, installationId: string
 
 /**
  * Starts registration and translates the outcome into an HTTP response.
- * 1. Reject malformed JSON, invalid installation IDs, and invalid signup fields.
+ * 1. Validate the installation, signup fields and enabled registration method.
  * 2. Verify Turnstile before processing the signup.
  * 3. Map the result to HTTP and set a new browser installation cookie when needed.
  * 4. Report unexpected failures without exposing request or database details.
  */
 export async function POST(request: NextRequest): Promise<Response> {
   try {
-    // STEP 1: Allow a new installation and validate the signup fields.
+    // STEP 1: Allow new installations only for valid, enabled signup requests.
     const context = await readRequestContext(request, registerSchema, { allowNewInstallation: true });
     if (context instanceof Response) return context;
+    if (!AUTH_FEATURES.registration || !contactEnabled(context.body.identifier.type)) {
+      return errorResponse(ERRORS.FEATURE_DISABLED);
+    }
     const { body, installationId, generated } = context;
 
     // STEP 2: Keep the challenge token out of signup storage.

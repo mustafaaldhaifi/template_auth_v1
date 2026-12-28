@@ -1,3 +1,4 @@
+import { AUTH_FEATURES, contactEnabled } from '@/constants/auth-features';
 import { useEffect, useRef, useState } from 'react';
 import { useTurnstile } from './use-turnstile';
 
@@ -12,7 +13,7 @@ type Action = { type: 'register'; input: Signup } | { type: 'verify'; code: stri
 
 /**
  * Manage signup and verification on one screen.
- * 1. Restore the saved attempt before showing the form.
+ * 1. Restore an enabled contact attempt before showing the form.
  * 2. Serialize registration and verification actions.
  */
 export function useRegister() {
@@ -24,7 +25,7 @@ export function useRegister() {
   useEffect(() => {
     let active = true;
     restoreAttempt()
-      .then(saved => { if (active) setAttempt(saved); })
+      .then(saved => { if (active && saved && contactEnabled(saved.identifier.startsWith('+') ? 'phone' : 'email')) setAttempt(saved); })
       .catch(() => { if (active) setError('registrationRestoreFailed'); })
       .finally(() => { if (active) setReady(true); });
     return () => { active = false; };
@@ -33,7 +34,7 @@ export function useRegister() {
   // STEP 2: A synchronous lock also covers taps before the next render.
   const pending = useRef(false);
   const [loading, setLoading] = useState(false);
-  const [byPhone, setByPhone] = useState(false);
+  const [byPhone, setByPhone] = useState(!AUTH_FEATURES.emailLogin);
   const verification = useTurnstile(!ready || complete || loading ? null : attempt ? 'resend-code' : 'register');
 
   /**

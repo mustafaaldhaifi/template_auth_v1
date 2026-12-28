@@ -1,3 +1,4 @@
+import { AUTH_FEATURES } from '@/constants/auth-features';
 import Constants from 'expo-constants';
 import { router } from 'expo-router';
 import { SymbolView } from 'expo-symbols';
@@ -42,7 +43,7 @@ export default function SettingsScreen() {
             <View key={section.title} style={local.section}>
               <Text style={[styles.label, { color: colors.muted }]}>{t(section.title)}</Text>
               <View style={[styles.card, local.group, { backgroundColor: colors.surface }]}>
-                {section.items.map(({ label, icon, href, ...meta }, index) => (
+                {section.items.filter(item => item.label !== 'manageSessions' || AUTH_FEATURES.sessionManagement).map(({ label, icon, href, ...meta }, index) => (
                   <Pressable key={label} accessibilityRole={href ? 'link' : 'value' in meta ? 'text' : 'button'}
                     disabled={!href && !('picker' in meta)}
                     onPress={href ? () => router.push(href) : 'picker' in meta ? () => setPicker(meta.picker) : undefined}

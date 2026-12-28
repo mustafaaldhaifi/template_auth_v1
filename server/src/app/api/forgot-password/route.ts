@@ -1,3 +1,4 @@
+import { AUTH_FEATURES, contactEnabled } from "../../../../../shared/auth-features";
 import { SERVER_CONFIG } from "../../../../lib/config/constants";
 import { after, NextResponse, type NextRequest } from "next/server";
 import { ERRORS } from "../../../../lib/auth/errors/codes";
@@ -9,15 +10,18 @@ import { forgotPasswordSchema } from "./schema";
 
 /**
  * Accept a password recovery request without disclosing account existence.
- * 1. Validate the device, browser origin, identifier and Turnstile action.
+ * 1. Validate the device, origin, enabled recovery method and challenge.
  * 2. Apply the same cooldown to every identifier.
  * 3. Schedule private processing and return only public attempt metadata.
  */
 export async function POST(request: NextRequest): Promise<Response> {
   try {
-    // STEP 1: A new installation may request recovery without signing in.
+    // STEP 1: Check the recovery method before requesting a challenge.
     const context = await readRequestContext(request, forgotPasswordSchema, { allowNewInstallation: true });
     if (context instanceof Response) return context;
+    if (!AUTH_FEATURES.forgotPassword || !contactEnabled(context.body.identifier.type)) {
+      return errorResponse(ERRORS.FEATURE_DISABLED);
+    }
     const { turnstile_token, ...input } = context.body;
     const failure = await verifyTurnstile(turnstile_token, "forgot-password");
     if (failure) return failure;

@@ -1,3 +1,4 @@
+import { AUTH_FEATURES } from '@/constants/auth-features';
 import { parsePhoneNumberFromString, type CountryCode } from 'libphonenumber-js';
 import { useState, type ReactNode } from 'react';
 import { Keyboard, Pressable, Text, View } from 'react-native';
@@ -39,12 +40,12 @@ export function ContactField({ draft, clearError, purpose, byPhone, disabled, on
     <View style={styles.field}>
       <View style={[styles.resendRow, { justifyContent: 'space-between' }]}>
         <Text style={[styles.label, { color: colors.ink }]}>{t(byPhone ? 'phoneNumber' : 'email')}</Text>
-        <Pressable accessibilityRole="button" disabled={disabled} hitSlop={6}
+        {AUTH_FEATURES.emailLogin && AUTH_FEATURES.phoneLogin && <Pressable accessibilityRole="button" disabled={disabled} hitSlop={6}
           style={{ maxWidth: '100%' }} onPress={() => { Keyboard.dismiss(); onToggle(); }}>
           <Text style={[styles.resendLink, styles.align, { color: colors.accent }]}>
             {t(labels[purpose][byPhone ? 1 : 0])}
           </Text>
-        </Pressable>
+        </Pressable>}
       </View>
       {byPhone ? (
         <PhoneField valid={!!draft.number} country={country} phone={phone} disabled={disabled}

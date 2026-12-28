@@ -1,3 +1,4 @@
+import { AUTH_FEATURES } from "../../../../shared/auth-features";
 import type { LoginInput } from "./schemas";
 import { restorationPrompt } from "../account-deletion";
 import { ERRORS } from "../errors/codes";
@@ -15,8 +16,9 @@ export async function authenticateLogin(credentials: LoginInput): Promise<string
   if (user instanceof Response) return user;
   if (!user) return errorResponse(ERRORS.AUTH_INVALID_CREDENTIALS);
 
-  // STEP 2: Prompt disabled accounts for confirmation and reject restoration for active accounts.
+  // STEP 2: Offer confirmation only when restoration is enabled and reject restoration for active accounts.
   if (user.disabled) {
+    if (!AUTH_FEATURES.accountRestoration) return errorResponse(ERRORS.ACCOUNT_DISABLED);
     if (!credentials.action) return restorationPrompt(user.id);
   } else if (credentials.action) {
     return errorResponse(ERRORS.ACCOUNT_DISABLED);

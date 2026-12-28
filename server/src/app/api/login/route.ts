@@ -1,3 +1,4 @@
+import { AUTH_FEATURES, contactEnabled } from "../../../../../shared/auth-features";
 import type { NextRequest } from "next/server";
 import { loginSchema } from "../../../../lib/auth/login/schemas";
 import { authenticateLogin } from "../../../../lib/auth/login/login-service";
@@ -13,7 +14,7 @@ import { checkIpRateLimit, checkRateLimit } from "../../../../lib/security/rate-
 /**
  * Start a password or Google session, returning early on each failed check.
  * 1. Limit requests by IP before parsing the body.
- * 2. Validate the request and limit known installations.
+ * 2. Validate the request, reject disabled methods and limit known installations.
  * 3. Verify the challenge before authenticating and checking account state.
  * 4. Issue a session and build the platform response.
  * 5. Log only the stage, error code and time of unexpected failures and return a generic error.
@@ -25,11 +26,17 @@ export async function POST(request: NextRequest): Promise<Response> {
     const ipLimit = await checkIpRateLimit("login", request.headers);
     if (ipLimit) return ipLimit;
 
-    // STEP 2: New installations have no retained ID until login succeeds.
+    // STEP 2: Check feature access before throttling known installations.
     stage = "request_validation";
     const context = await readRequestContext(request, loginSchema, { allowNewInstallation: true });
     if (context instanceof Response) return context;
     const { body: credentials, installationId, generated } = context;
+    const enabled = credentials.provider === "google"
+      ? AUTH_FEATURES.googleLogin && (credentials.source !== "register" || AUTH_FEATURES.registration)
+      : contactEnabled(credentials.identifier.type);
+    if (!enabled || (credentials.action && !AUTH_FEATURES.accountRestoration)) {
+      return errorResponse(ERRORS.FEATURE_DISABLED);
+    }
     if (!generated) {
       stage = "login_device_limit";
       const deviceLimit = await checkRateLimit("login", { device: installationId });

@@ -1,3 +1,4 @@
+import { AUTH_FEATURES, passwordEnabled, recoveryEnabled } from '@/constants/auth-features';
 import { router, useFocusEffect } from 'expo-router';
 import { useCallback, useRef, useState } from 'react';
 import { ActivityIndicator, Keyboard, KeyboardAvoidingView, Modal, Platform, Pressable, ScrollView, Text, View } from 'react-native';
@@ -24,7 +25,7 @@ type Props = {
  * Use the same Google flow from either form.
  * 1. Keep the credential in memory only while confirmation is pending.
  * 2. Exchange the identity or request explicit confirmation for linking or restoration.
- * 3. Offer password recovery only through the existing recovery screen.
+ * 3. Offer recovery only when email recovery is enabled.
  */
 export function GoogleAccess({ source, verification, disabled, clearError }: Props) {
   // STEP 1: Discard the pending link on cancellation or loss of focus.
@@ -72,7 +73,7 @@ export function GoogleAccess({ source, verification, disabled, clearError }: Pro
       signedIn(firstName);
     } catch (cause) {
       if (!focused.current) return;
-      if (cause instanceof ApiError && cause.restoreBefore) {
+      if (AUTH_FEATURES.accountRestoration && cause instanceof ApiError && cause.restoreBefore) {
         clearLink();
         setRestore({ provider: 'google', id_token: token, restore_before: cause.restoreBefore });
       } else if (!link && cause instanceof ApiError && cause.code === 1016 && cause.linkEmail) {
@@ -94,11 +95,13 @@ export function GoogleAccess({ source, verification, disabled, clearError }: Pro
   const blocked = busy || !confirmation.ready || !password;
   return (
     <>
-      <View style={{ flexDirection: 'row', alignItems: 'center', gap: 12 }}>
-        <View style={{ flex: 1, height: 1, backgroundColor: colors.border }} />
-        <Text style={{ color: colors.muted }}>{t('authOr')}</Text>
-        <View style={{ flex: 1, height: 1, backgroundColor: colors.border }} />
-      </View>
+      {passwordEnabled && (
+        <View style={{ flexDirection: 'row', alignItems: 'center', gap: 12 }}>
+          <View style={{ flex: 1, height: 1, backgroundColor: colors.border }} />
+          <Text style={{ color: colors.muted }}>{t('authOr')}</Text>
+          <View style={{ flex: 1, height: 1, backgroundColor: colors.border }} />
+        </View>
+      )}
       {clientId ? (
         <GoogleButton clientId={clientId} disabled={disabled || busy || !!link || !!restore}
           onToken={submit} onFailure={() => setError('googleFailed')} />
@@ -135,10 +138,12 @@ export function GoogleAccess({ source, verification, disabled, clearError }: Pro
                   {busy ? <ActivityIndicator color={colors.surface} /> :
                     <Text style={[styles.buttonText, { color: colors.surface }]}>{t('googleLinkAction')}</Text>}
                 </Pressable>
-                <Pressable accessibilityRole="link" disabled={busy}
-                  onPress={() => { clearLink(); router.push('/forgot-password'); }}>
-                  <Text style={[styles.subtitle, { color: colors.accent }]}>{t('forgotPassword')}</Text>
-                </Pressable>
+                {recoveryEnabled && AUTH_FEATURES.emailLogin && (
+                  <Pressable accessibilityRole="link" disabled={busy}
+                    onPress={() => { clearLink(); router.push('/forgot-password'); }}>
+                    <Text style={[styles.subtitle, { color: colors.accent }]}>{t('forgotPassword')}</Text>
+                  </Pressable>
+                )}
                 <Pressable accessibilityRole="button" disabled={busy} onPress={clearLink}>
                   <Text style={[styles.subtitle, { color: colors.muted }]}>{t('cancel')}</Text>
                 </Pressable>

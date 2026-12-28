@@ -1,3 +1,4 @@
+import { AUTH_FEATURES } from '@/constants/auth-features';
 import { useRef, useState, type ReactNode } from 'react';
 import {
   ActivityIndicator, Keyboard, KeyboardAvoidingView, Modal, Platform, Pressable, ScrollView, Text, View,
@@ -77,7 +78,7 @@ function AccountDialog({ title, hint, deadline, children, error, busy, disabled,
  * Request logical deletion using the credential required by the profile.
  * 1. Keep the selected credential in memory until explicit confirmation.
  * 2. Submit once, then clear local state only after server confirmation.
- * 3. Show the restoration deadline or allow a corrected credential.
+ * 3. Show a deadline only when restoration is available or allow a corrected credential.
  */
 export function DeleteAccountDialog({ profile, close }: { profile: Profile; close: () => void }) {
   // STEP 1: Selecting a Google identity never submits the deletion request.
@@ -127,7 +128,7 @@ export function DeleteAccountDialog({ profile, close }: { profile: Profile; clos
 
   // STEP 2: Only the dedicated confirmation button can submit the credential.
   if (deadline === undefined) return (
-    <AccountDialog title="deleteAccount" hint="deleteHint" confirm="deleteConfirm" busy={busy}
+    <AccountDialog title="deleteAccount" hint={AUTH_FEATURES.accountRestoration ? 'deleteHint' : 'deleteWithoutRestore'} confirm="deleteConfirm" busy={busy}
       disabled={missing} submit={submit} close={close} error={error}>
       <Text style={[styles.subtitle, { color: colors.muted }]}>{t('deleteRetention')}</Text>
       {profile.has_password ? (
@@ -155,7 +156,7 @@ export function DeleteAccountDialog({ profile, close }: { profile: Profile; clos
   );
 
   // STEP 3: Closing the receipt always leaves the protected navigation stack.
-  return <AccountDialog title="deletedTitle" hint="deletedHint" deadline={deadline} error={error}
+  return <AccountDialog title="deletedTitle" hint={AUTH_FEATURES.accountRestoration && deadline ? 'deletedHint' : 'restorationUnavailable'} deadline={AUTH_FEATURES.accountRestoration ? deadline : null} error={error}
     confirm="signIn" busy={busy} submit={signedOut} close={signedOut} />;
 }
 

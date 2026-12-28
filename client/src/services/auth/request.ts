@@ -5,6 +5,7 @@ import { Platform } from 'react-native';
 import type { TranslationKey } from '@/constants/en';
 
 const messages: Record<number, TranslationKey> = {
+  1022: 'featureDisabled',
   1021: 'accountDisabled',
   1016: 'googleLinkPrompt',
   1017: 'googleFailed',

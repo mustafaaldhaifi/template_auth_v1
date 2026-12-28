@@ -1,3 +1,4 @@
+import { AUTH_FEATURES, passwordEnabled, recoveryEnabled } from '@/constants/auth-features';
 import { Link, router } from 'expo-router';
 import { SymbolView } from 'expo-symbols';
 import { useEffect, useState } from 'react';
@@ -92,7 +93,7 @@ export default function RegisterScreen() {
             {!!error && (
               <Text accessibilityRole="alert" style={[styles.subtitle, { color: colors.error }]}>{t(error)}</Text>
             )}
-            {error === 'emailAlreadyRegistered' && (
+            {recoveryEnabled && AUTH_FEATURES.emailLogin && error === 'emailAlreadyRegistered' && (
               <Link href="/forgot-password" style={[styles.subtitle, { color: colors.accent }]}>
                 {t('addPasswordViaRecovery')}
               </Link>
@@ -110,7 +111,7 @@ type Registration = ReturnType<typeof useRegister>;
  * Present the registration form on the register screen.
  * 1. Keep the draft and visibility settings in memory.
  * 2. Show field errors after blur or a local submission attempt.
- * 3. Allow only valid contact details to be submitted.
+ * 3. Show only enabled signup methods and require valid contact details.
  */
 function SignupForm({ byPhone, setByPhone, loading, run, reset, verification }: Registration) {
   // STEP 1: Keep all form state local to this screen.
@@ -203,43 +204,51 @@ function SignupForm({ byPhone, setByPhone, loading, run, reset, verification }: 
             tintColor={colors.accent} size={32} />
         </View>
         <Text accessibilityRole="header" style={[styles.title, { color: colors.ink }]}>{t('createAccountTitle')}</Text>
-        <Text style={[styles.subtitle, { color: colors.muted }]}>{t(byPhone ? 'phoneDeliveryNotice' : 'createAccountPrompt')}</Text>
-      </View>
-      <View style={width >= 360 ? styles.names : styles.stacked}>
-        {renderField('first')}
-        {renderField('last')}
-      </View>
-      {renderField('email')}
-      {byPhone && visited.email && !draft.number && !draft.phone && (
-        <Text accessibilityRole="alert" style={[styles.error, { color: colors.error }]}>{t('invalidPhone')}</Text>
-      )}
-      {renderField('password')}
-      {renderField('confirmation')}
-      {verification.inline}
-      <Pressable
-        accessibilityRole="button"
-        disabled={disabled}
-        accessibilityState={{ busy: loading, disabled }}
-        onPress={() => {
-          Keyboard.dismiss();
-          setVisited({ first: true, last: true, email: true, password: true, confirmation: true });
-          if (valid) void run({ type: 'register', input: {
-            first: values.first, last: values.last, password: values.password,
-            identifier: byPhone ? draft.number : values.email.trim().toLowerCase(),
-          } });
-        }}
-        style={({ pressed }) => [styles.button, { marginTop: 0, backgroundColor: colors.accent, opacity: disabled ? 0.55 : pressed ? 0.8 : 1 }]}>
-        <Text style={[styles.buttonText, { color: colors.surface }]}>
-          {loading ? t('sending') : t('createAccount')}
-        </Text>
-        {loading ? <ActivityIndicator color={colors.surface} /> : (
-          <SymbolView name={rtl
-            ? { ios: 'arrow.left', android: 'arrow_back', web: 'arrow_back' }
-            : { ios: 'arrow.right', android: 'arrow_forward', web: 'arrow_forward' }}
-            tintColor={colors.surface} size={21} />
+        {passwordEnabled && (
+          <Text style={[styles.subtitle, { color: colors.muted }]}>{t(byPhone ? 'phoneDeliveryNotice' : 'createAccountPrompt')}</Text>
         )}
-      </Pressable>
-      <GoogleAccess source="register" verification={verification} disabled={disabled} clearError={reset} />
+      </View>
+      {passwordEnabled && <>
+        <View style={width >= 360 ? styles.names : styles.stacked}>
+          {renderField('first')}
+          {renderField('last')}
+        </View>
+        {renderField('email')}
+        {byPhone && visited.email && !draft.number && !draft.phone && (
+          <Text accessibilityRole="alert" style={[styles.error, { color: colors.error }]}>{t('invalidPhone')}</Text>
+        )}
+        {renderField('password')}
+        {renderField('confirmation')}
+      </>}
+      {verification.inline}
+      {passwordEnabled && (
+        <Pressable
+          accessibilityRole="button"
+          disabled={disabled}
+          accessibilityState={{ busy: loading, disabled }}
+          onPress={() => {
+            Keyboard.dismiss();
+            setVisited({ first: true, last: true, email: true, password: true, confirmation: true });
+            if (valid) void run({ type: 'register', input: {
+              first: values.first, last: values.last, password: values.password,
+              identifier: byPhone ? draft.number : values.email.trim().toLowerCase(),
+            } });
+          }}
+          style={({ pressed }) => [styles.button, { marginTop: 0, backgroundColor: colors.accent, opacity: disabled ? 0.55 : pressed ? 0.8 : 1 }]}>
+          <Text style={[styles.buttonText, { color: colors.surface }]}>
+            {loading ? t('sending') : t('createAccount')}
+          </Text>
+          {loading ? <ActivityIndicator color={colors.surface} /> : (
+            <SymbolView name={rtl
+              ? { ios: 'arrow.left', android: 'arrow_back', web: 'arrow_back' }
+              : { ios: 'arrow.right', android: 'arrow_forward', web: 'arrow_forward' }}
+              tintColor={colors.surface} size={21} />
+          )}
+        </Pressable>
+      )}
+      {AUTH_FEATURES.googleLogin && (
+        <GoogleAccess source="register" verification={verification} disabled={disabled} clearError={reset} />
+      )}
       <Link replace href="/login" style={[styles.subtitle, { color: colors.accent }]}>{t('signInLink')}</Link>
     </>
   );

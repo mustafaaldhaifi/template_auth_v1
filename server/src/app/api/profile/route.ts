@@ -1,3 +1,4 @@
+import { AUTH_FEATURES } from "../../../../../shared/auth-features";
 import { SERVER_CONFIG } from "../../../../lib/config/constants";
 import type { NextRequest } from "next/server";
 import { z } from "zod";
@@ -32,15 +33,20 @@ const profileSchema = z.discriminatedUnion("action", [
 
 /**
  * Read or update a profile, or request logical deletion.
- * 1. Validate the installation and browser origin.
+ * 1. Validate the installation, browser origin and requested profile action.
  * 2. Authenticate the session before handling additions or reauthenticated deletion.
  * 3. Return only the owner's profile for explicit and legacy reads.
  */
 export async function POST(request: NextRequest): Promise<Response> {
   try {
-    // STEP 1: Validate the device and browser origin before authentication.
+    // STEP 1: Reject disabled profile actions before authenticating the session.
     const context = await readRequestContext(request, profileSchema);
     if (context instanceof Response) return context;
+    if ((context.body.action === "delete_account" && (!AUTH_FEATURES.accountDeletion || (context.body.id_token && !AUTH_FEATURES.googleLogin))) ||
+        ((context.body.action === "add_phone" || context.body.action === "verify_phone") && !AUTH_FEATURES.phoneLogin) ||
+        (context.body.action === "link_google" && !AUTH_FEATURES.googleLogin)) {
+      return errorResponse(ERRORS.FEATURE_DISABLED);
+    }
 
     // STEP 2: Only the signed token determines which account to read.
     const session = await validateSession(request, context.body.platform_id, context.installationId);

@@ -1,3 +1,4 @@
+import { AUTH_FEATURES, passwordEnabled, recoveryEnabled } from '@/constants/auth-features';
 import { SymbolView } from 'expo-symbols';
 import { useRef, useState } from 'react';
 import {
@@ -18,7 +19,7 @@ import type { Profile } from '@/services/auth/profile';
 /**
  * Present contacts and offer additions for the signed-in account.
  * 1. Distinguish missing contacts and inactive methods from unavailable data.
- * 2. Show actions only for confirmed missing values and display the linked Google email separately.
+ * 2. Show enabled methods and offer additions only for confirmed missing values.
  */
 function AccountDetails({ profile, open }: { profile: Profile; open: (action: ProfileAction) => void }) {
   // STEP 1: Provider membership is independent of the current sign-in method.
@@ -31,7 +32,7 @@ function AccountDetails({ profile, open }: { profile: Profile; open: (action: Pr
   ] as const;
   const methods = [
     { label: 'password', active: profile.has_password, status: profile.has_password ? 'passwordEnabled' : 'passwordDisabled',
-      action: profile.has_password === false && profile.email ? 'password' : null },
+      action: recoveryEnabled && AUTH_FEATURES.emailLogin && profile.has_password === false && profile.email ? 'password' : null },
     { label: 'googleAccount', active: google, status: google ? 'linked' : 'notLinked',
       action: google === false ? 'google' : null },
   ] as const;
@@ -49,7 +50,7 @@ function AccountDetails({ profile, open }: { profile: Profile; open: (action: Pr
       <View style={local.section}>
         <Text accessibilityRole="header" style={[styles.label, { color: colors.muted }]}>{t('accountDetails')}</Text>
         <View style={[local.group, { borderColor: colors.border }]}>
-          {contacts.map(({ label, value, icon }, index) => (
+          {contacts.filter(item => item.label !== 'phoneNumber' || AUTH_FEATURES.phoneLogin || item.value).map(({ label, value, icon }, index) => (
             <View key={label} style={[local.row, styles.row, { borderColor: colors.border }, index > 0 && local.divider]}>
               <View style={[local.icon, { backgroundColor: colors.soft }]}>
                 <SymbolView name={icon} size={21} tintColor={colors.accent} />
@@ -61,45 +62,47 @@ function AccountDetails({ profile, open }: { profile: Profile; open: (action: Pr
                   {value === undefined ? t('unavailable') : value || t('notAdded')}
                 </Text>
               </View>
-              {label === 'phoneNumber' && value === null && actionButton('phone')}
+              {AUTH_FEATURES.phoneLogin && label === 'phoneNumber' && value === null && actionButton('phone')}
             </View>
           ))}
         </View>
       </View>
-      <View style={local.section}>
-        <Text accessibilityRole="header" style={[styles.label, { color: colors.muted }]}>{t('signInMethods')}</Text>
-        <View style={[local.group, { borderColor: colors.border }]}>
-          {methods.map(({ label, active, status, action }, index) => (
-            <View key={label} style={[local.row, styles.row, local.method, { borderColor: colors.border }, index > 0 && local.divider]}>
-              <View style={[styles.row, local.methodLabel]}>
-                <View style={[local.icon, { backgroundColor: colors.soft }]}>
-                  {label === 'password' ? (
-                    <SymbolView name={{ ios: 'key', android: 'key', web: 'key' }} size={21} tintColor={colors.accent} />
-                  ) : (
-                    <Image source={require('../../assets/images/google-g.png')} style={local.google} accessible={false} />
-                  )}
+      {(passwordEnabled || AUTH_FEATURES.googleLogin) && (
+        <View style={local.section}>
+          <Text accessibilityRole="header" style={[styles.label, { color: colors.muted }]}>{t('signInMethods')}</Text>
+          <View style={[local.group, { borderColor: colors.border }]}>
+            {methods.filter(item => item.label === 'password' ? passwordEnabled : AUTH_FEATURES.googleLogin).map(({ label, active, status, action }, index) => (
+              <View key={label} style={[local.row, styles.row, local.method, { borderColor: colors.border }, index > 0 && local.divider]}>
+                <View style={[styles.row, local.methodLabel]}>
+                  <View style={[local.icon, { backgroundColor: colors.soft }]}>
+                    {label === 'password' ? (
+                      <SymbolView name={{ ios: 'key', android: 'key', web: 'key' }} size={21} tintColor={colors.accent} />
+                    ) : (
+                      <Image source={require('../../assets/images/google-g.png')} style={local.google} accessible={false} />
+                    )}
+                  </View>
+                  <View style={{ flexShrink: 1 }}>
+                    <Text style={[styles.label, { color: colors.ink }]}>{t(label)}</Text>
+                    {action && <Text style={[local.caption, styles.align, { color: colors.muted }]}>{t(status)}</Text>}
+                  </View>
                 </View>
-                <View style={{ flexShrink: 1 }}>
-                  <Text style={[styles.label, { color: colors.ink }]}>{t(label)}</Text>
-                  {action && <Text style={[local.caption, styles.align, { color: colors.muted }]}>{t(status)}</Text>}
-                </View>
+                {action ? actionButton(action) : <View style={[local.badge, { backgroundColor: active ? colors.soft : colors.canvas }]}>
+                  <View style={[local.dot, { backgroundColor: active ? colors.accent : colors.muted }]} />
+                  <Text style={[local.status, { color: active ? colors.accent : colors.muted }]}>
+                    {active === undefined ? t('unavailable') : t(status)}
+                  </Text>
+                </View>}
+                {label === 'googleAccount' && active && (
+                  <Text selectable={!!profile.google_email} style={[local.providerEmail, styles.align,
+                    !!profile.google_email && local.ltr, { color: colors.muted }]}>
+                    {profile.google_email || t(profile.google_email === null ? 'googleEmailPending' : 'unavailable')}
+                  </Text>
+                )}
               </View>
-              {action ? actionButton(action) : <View style={[local.badge, { backgroundColor: active ? colors.soft : colors.canvas }]}>
-                <View style={[local.dot, { backgroundColor: active ? colors.accent : colors.muted }]} />
-                <Text style={[local.status, { color: active ? colors.accent : colors.muted }]}>
-                  {active === undefined ? t('unavailable') : t(status)}
-                </Text>
-              </View>}
-              {label === 'googleAccount' && active && (
-                <Text selectable={!!profile.google_email} style={[local.providerEmail, styles.align,
-                  !!profile.google_email && local.ltr, { color: colors.muted }]}>
-                  {profile.google_email || t(profile.google_email === null ? 'googleEmailPending' : 'unavailable')}
-                </Text>
-              )}
-            </View>
-          ))}
+            ))}
+          </View>
         </View>
-      </View>
+      )}
     </>
   );
 }
@@ -175,7 +178,7 @@ export default function ProfileScreen() {
               </Text>
             </Pressable>
           )}
-          {profile && (profile.has_password || (profile.has_password === false && profile.providers?.includes('google'))) && (
+          {AUTH_FEATURES.accountDeletion && profile && (profile.has_password || (AUTH_FEATURES.googleLogin && profile.has_password === false && profile.providers?.includes('google'))) && (
             <Pressable accessibilityRole="button" disabled={leaving}
               onPress={() => { setSaved(false); setError(''); setDeleting(true); }}
               style={({ pressed }) => [styles.button, styles.row, {

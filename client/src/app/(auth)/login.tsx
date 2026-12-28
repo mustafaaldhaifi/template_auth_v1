@@ -1,3 +1,4 @@
+import { AUTH_FEATURES, passwordEnabled, registrationEnabled, recoveryEnabled } from '@/constants/auth-features';
 import { Link, useFocusEffect } from 'expo-router';
 import { SymbolView } from 'expo-symbols';
 import { useCallback, useEffect, useRef, useState } from 'react';
@@ -20,10 +21,10 @@ import { useAuth } from '@/hooks/use-auth';
 import { useTurnstile } from '@/hooks/use-turnstile';
 
 /**
- * Present email and phone sign-in.
+ * Present the enabled sign-in methods.
  * 1. Keep credentials and validation feedback in this screen.
  * 2. Respect the retry deadline for the affected identifier or all sign-ins.
- * 3. Offer restoration only after verified login, alongside recovery and registration.
+ * 3. Offer enabled recovery and registration options and confirm eligible restorations.
  */
 export default function LoginScreen() {
   // STEP 1: Never persist the password.
@@ -32,7 +33,7 @@ export default function LoginScreen() {
   const { styles, t, rtl } = useLanguage();
   const { width } = useWindowDimensions();
   const [email, setEmail] = useState('');
-  const [byPhone, setByPhone] = useState(false);
+  const [byPhone, setByPhone] = useState(!AUTH_FEATURES.emailLogin);
   const draft = usePhoneDraft();
   const identifier = byPhone ? draft.number : email.trim().toLowerCase();
   const [password, setPassword] = useState('');
@@ -57,7 +58,7 @@ export default function LoginScreen() {
     return () => clearInterval(timer);
   }, [retryAt]);
   const waiting = remaining > 0 && (!limitedIdentifier || limitedIdentifier === identifier);
-  const verification = useTurnstile(loading || waiting || restore ? null : 'login');
+  const verification = useTurnstile((!passwordEnabled && !AUTH_FEATURES.googleLogin) || loading || waiting || restore ? null : 'login');
   const disabled = !!restore || loading || waiting || !verification.ready;
 
   /**
@@ -86,7 +87,7 @@ export default function LoginScreen() {
       signedIn(firstName);
     } catch (cause) {
       // STEP 3: Keep only the exact verified attempt until confirmation or cancellation.
-      if (cause instanceof ApiError && cause.restoreBefore) {
+      if (AUTH_FEATURES.accountRestoration && cause instanceof ApiError && cause.restoreBefore) {
         setRestore({ identifier, password, restore_before: cause.restoreBefore });
         setPassword('');
         setVisible(false);
@@ -102,7 +103,7 @@ export default function LoginScreen() {
     }
   }
 
-  // STEP 3: Keep the submit button reachable when the keyboard is open.
+  // STEP 3: Show only enabled methods and explain when none are available.
   return (
     <SafeAreaView style={[styles.page, { backgroundColor: colors.canvas }]}>
       <KeyboardAvoidingView style={styles.page} behavior={Platform.OS === 'ios' ? 'padding' : undefined}>
@@ -114,56 +115,69 @@ export default function LoginScreen() {
                   tintColor={colors.accent} size={34} />
               </View>
               <Text accessibilityRole="header" style={[styles.title, { color: colors.ink }]}>{t('signIn')}</Text>
-              <Text style={[styles.subtitle, { color: colors.muted }]}>{t(byPhone ? 'phonePrompt' : 'signInPrompt')}</Text>
+              {passwordEnabled && (
+                <Text style={[styles.subtitle, { color: colors.muted }]}>{t(byPhone ? 'phonePrompt' : 'signInPrompt')}</Text>
+              )}
             </View>
-            <ContactField draft={draft} clearError={() => setError('')} purpose="login" byPhone={byPhone} disabled={loading}
-              onToggle={() => { setByPhone(!byPhone); setError(''); setVisible(false); }}>
-              <View style={[styles.control, { borderColor: colors.border }]}>
-                <AuthInput accessibilityLabel={t('email')} placeholder={t('emailPlaceholder')}
-                  autoComplete="email" keyboardType="email-address" autoCorrect={false} autoCapitalize="none"
-                  editable={!loading} value={email} maxLength={254}
-                  onChangeText={text => { setEmail(text); setError(''); }} />
+            {!passwordEnabled && !AUTH_FEATURES.googleLogin && <Text style={[styles.subtitle, { color: colors.muted }]}>{t('signInUnavailable')}</Text>}
+            {passwordEnabled && <>
+              <ContactField draft={draft} clearError={() => setError('')} purpose="login" byPhone={byPhone} disabled={loading}
+                onToggle={() => { setByPhone(!byPhone); setError(''); setVisible(false); }}>
+                <View style={[styles.control, { borderColor: colors.border }]}>
+                  <AuthInput accessibilityLabel={t('email')} placeholder={t('emailPlaceholder')}
+                    autoComplete="email" keyboardType="email-address" autoCorrect={false} autoCapitalize="none"
+                    editable={!loading} value={email} maxLength={254}
+                    onChangeText={text => { setEmail(text); setError(''); }} />
+                </View>
+              </ContactField>
+              <View style={styles.field}>
+                <Text style={[styles.label, { color: colors.ink }]}>{t('password')}</Text>
+                <View style={[styles.control, { borderColor: colors.border }]}>
+                  <Pressable accessibilityRole="button" style={styles.toggle}
+                    accessibilityLabel={visible ? t('hidePassword') : t('showPassword')}
+                    onPress={() => setVisible(!visible)}>
+                    <SymbolView name={visible
+                      ? { ios: 'eye.slash', android: 'visibility_off', web: 'visibility_off' }
+                      : { ios: 'eye', android: 'visibility', web: 'visibility' }}
+                      size={21} tintColor={colors.muted} />
+                  </Pressable>
+                  <AuthInput accessibilityLabel={t('password')} placeholder={t('passwordPlaceholder')}
+                    autoComplete="current-password" autoCorrect={false} autoCapitalize="none"
+                    editable={!loading} value={password} maxLength={128}
+                    secureTextEntry={!visible} returnKeyType="go" onSubmitEditing={submit}
+                    onChangeText={text => { setPassword(text); setError(''); }} />
+                </View>
               </View>
-            </ContactField>
-            <View style={styles.field}>
-              <Text style={[styles.label, { color: colors.ink }]}>{t('password')}</Text>
-              <View style={[styles.control, { borderColor: colors.border }]}>
-                <Pressable accessibilityRole="button" style={styles.toggle}
-                  accessibilityLabel={visible ? t('hidePassword') : t('showPassword')}
-                  onPress={() => setVisible(!visible)}>
-                  <SymbolView name={visible
-                    ? { ios: 'eye.slash', android: 'visibility_off', web: 'visibility_off' }
-                    : { ios: 'eye', android: 'visibility', web: 'visibility' }}
-                    size={21} tintColor={colors.muted} />
-                </Pressable>
-                <AuthInput accessibilityLabel={t('password')} placeholder={t('passwordPlaceholder')}
-                  autoComplete="current-password" autoCorrect={false} autoCapitalize="none"
-                  editable={!loading} value={password} maxLength={128}
-                  secureTextEntry={!visible} returnKeyType="go" onSubmitEditing={submit}
-                  onChangeText={text => { setPassword(text); setError(''); }} />
-              </View>
-            </View>
-            <Link href="/forgot-password" onPress={() => { setPassword(''); setVisible(false); setError(''); }}
-              style={[styles.resendLink, { color: colors.accent, alignSelf: rtl ? 'flex-end' : 'flex-start' }]}>
-              {t('forgotPassword')}
-            </Link>
+            </>}
+            {recoveryEnabled && (
+              <Link href="/forgot-password" onPress={() => { setPassword(''); setVisible(false); setError(''); }}
+                style={[styles.resendLink, { color: colors.accent, alignSelf: rtl ? 'flex-end' : 'flex-start' }]}>
+                {t('forgotPassword')}
+              </Link>
+            )}
             {waiting ? (
               <Text style={[styles.subtitle, { color: colors.error }]}>
                 {t(limitedIdentifier ? 'loginIdentifierRetryIn' : 'loginRetryIn', remaining)}
               </Text>
-            ) : verification.inline}
+            ) : (passwordEnabled || AUTH_FEATURES.googleLogin) && verification.inline}
             {!!error && <Text accessibilityRole="alert" style={[styles.error, { color: colors.error }]}>{t(error)}</Text>}
-            <Pressable accessibilityRole="button" accessibilityLabel={t('signIn')} disabled={disabled}
-              onPress={submit} style={({ pressed }) => [styles.button, { marginTop: 0, backgroundColor: colors.accent, opacity: disabled ? 0.55 : pressed ? 0.8 : 1 }]}>
-              {loading ? <ActivityIndicator color={colors.surface} /> :
-                <Text style={[styles.buttonText, { color: colors.surface }]}>{t('signIn')}</Text>}
-            </Pressable>
+            {passwordEnabled && (
+              <Pressable accessibilityRole="button" accessibilityLabel={t('signIn')} disabled={disabled}
+                onPress={submit} style={({ pressed }) => [styles.button, { marginTop: 0, backgroundColor: colors.accent, opacity: disabled ? 0.55 : pressed ? 0.8 : 1 }]}>
+                {loading ? <ActivityIndicator color={colors.surface} /> :
+                  <Text style={[styles.buttonText, { color: colors.surface }]}>{t('signIn')}</Text>}
+              </Pressable>
+            )}
             {restore && <RestoreAccountDialog confirmation={restore} close={failure => {
               setRestore(undefined);
               setError(failure ?? '');
             }} />}
-            <GoogleAccess source="login" verification={verification} disabled={disabled} clearError={() => setError('')} />
-            <Link replace href="/register" style={[styles.subtitle, { color: colors.accent }]}>{t('signUpLink')}</Link>
+            {AUTH_FEATURES.googleLogin && (
+              <GoogleAccess source="login" verification={verification} disabled={disabled} clearError={() => setError('')} />
+            )}
+            {registrationEnabled && (
+              <Link replace href="/register" style={[styles.subtitle, { color: colors.accent }]}>{t('signUpLink')}</Link>
+            )}
           </View>
         </ScrollView>
       </KeyboardAvoidingView>

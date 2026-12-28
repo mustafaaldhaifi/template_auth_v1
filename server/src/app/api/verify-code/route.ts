@@ -1,3 +1,4 @@
+import { AUTH_FEATURES, contactEnabled } from "../../../../../shared/auth-features";
 import type { NextRequest } from "next/server";
 import { readRequestContext } from "../../../../lib/auth/request/read-request-context";
 import { verifySignupCode } from "../../../../lib/auth/registration/verify-code";
@@ -14,15 +15,18 @@ const VERIFICATION_ERRORS = {
 
 /**
  * Completes registration without returning account details or issuing a session.
- * 1. Validate the request and resolve the required installation ID.
+ * 1. Require a valid installation and an enabled registration method.
  * 2. Translate the verification outcome into an HTTP response.
  * 3. Handle unexpected failures without exposing credentials.
  */
 export async function POST(request: NextRequest): Promise<Response> {
   try {
-    // STEP 1: Require an installation before validating the attempt.
+    // STEP 1: Reject disabled methods before verifying a pending signup.
     const context = await readRequestContext(request, verifyCodeSchema);
     if (context instanceof Response) return context;
+    if (!AUTH_FEATURES.registration || !contactEnabled(context.body.identifier.type)) {
+      return errorResponse(ERRORS.FEATURE_DISABLED);
+    }
     const { body, installationId } = context;
 
     // STEP 2: A successful signup leaves login to the client.

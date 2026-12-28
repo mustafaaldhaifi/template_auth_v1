@@ -1,3 +1,4 @@
+import { AUTH_FEATURES, contactEnabled } from '@/constants/auth-features';
 import { usePhoneDraft } from '@/components/auth/ContactField';
 import { router, useFocusEffect } from 'expo-router';
 import { useCallback, useEffect, useRef, useState } from 'react';
@@ -13,7 +14,7 @@ type Operation = 'send' | 'reset' | 'change';
 
 /**
  * Manage recovery without persisting the code or password.
- * 1. Restore this server's recovery record and clear secrets on blur.
+ * 1. Restore an enabled recovery record and clear secrets on blur.
  * 2. Track resend and expiration independently of the challenge.
  * 3. Serialize recovery actions for the selected contact.
  */
@@ -21,7 +22,7 @@ export function useRecovery() {
   const [attempt, setAttempt] = useState<Attempt | null>(null);
   const [ready, setReady] = useState(false);
   const draft = usePhoneDraft();
-  const [byPhone, setByPhone] = useState(false);
+  const [byPhone, setByPhone] = useState(!AUTH_FEATURES.emailLogin);
   const [email, setEmail] = useState('');
   const [code, setCode] = useState('');
   const [password, setPassword] = useState('');
@@ -52,7 +53,7 @@ export function useRecovery() {
   useEffect(() => {
     let active = true;
     restoreAttempt('recovery').then(saved => {
-      if (active && saved) {
+      if (active && saved && contactEnabled(saved.identifier.startsWith('+') ? 'phone' : 'email')) {
         setAttempt(saved);
         if (/^\+\d+$/.test(saved.identifier)) setByPhone(true);
         else setEmail(saved.identifier);

@@ -1,3 +1,4 @@
+import { AUTH_FEATURES, contactEnabled } from "../../../../../shared/auth-features";
 import type { NextRequest } from "next/server";
 import { verifyTurnstile } from "../../../../lib/auth/security/turnstile";
 import { resendSignupCode } from "../../../../lib/auth/registration/resend-code";
@@ -17,15 +18,18 @@ const RESEND_ERRORS = {
 
 /**
  * Requests a replacement code for an existing signup.
- * 1. Validate the request and resolve the required installation ID.
+ * 1. Require a valid installation and an enabled registration method.
  * 2. Verify Turnstile before requesting a replacement code.
  * 3. Handle unexpected failures without exposing private data.
  */
 export async function POST(request: NextRequest): Promise<Response> {
   try {
-    // STEP 1: Require an installation before validating the attempt.
+    // STEP 1: Reject disabled methods before resending a signup code.
     const context = await readRequestContext(request, resendCodeSchema);
     if (context instanceof Response) return context;
+    if (!AUTH_FEATURES.registration || !contactEnabled(context.body.identifier.type)) {
+      return errorResponse(ERRORS.FEATURE_DISABLED);
+    }
     const { body, installationId } = context;
 
     // STEP 2: Never send a replacement code without a new challenge.

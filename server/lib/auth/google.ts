@@ -1,3 +1,4 @@
+import { AUTH_FEATURES } from "../../../shared/auth-features";
 import { SERVER_CONFIG } from "../config/constants";
 import { randomUUID } from "node:crypto";
 import { OAuth2Client } from "google-auth-library";
@@ -36,7 +37,7 @@ export async function verifyGoogle(token: string) {
  * 1. Verify the signature, issuer, lifetime, audience and verified email.
  * 2. Match by subject, preserving disabled identities and rejecting unlinked restores.
  * 3. Require the existing password and recheck its hash before linking.
- * 4. Create a new profile, email and provider together, without a password.
+ * 4. Only when registration is enabled, create a new profile, email and provider together, without a password.
  * 5. Reject concurrent ownership conflicts without merging accounts.
  */
 export async function authenticateGoogle(token: string, password?: string, restoring = false) {
@@ -103,6 +104,7 @@ export async function authenticateGoogle(token: string, password?: string, resto
 
     // STEP 4: A stale linking submission cannot silently become a new account.
     if (password) return errorResponse(ERRORS.GOOGLE_CONFLICT);
+    if (!AUTH_FEATURES.registration) return errorResponse(ERRORS.FEATURE_DISABLED);
     const id = randomUUID();
     const first = (claims.given_name?.trim() || claims.name?.trim() || email.split("@")[0]).slice(0, SERVER_CONFIG.validation.nameMaxLength);
     const last = claims.family_name?.trim().slice(0, SERVER_CONFIG.validation.nameMaxLength) || "";

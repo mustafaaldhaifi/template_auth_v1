@@ -1,3 +1,4 @@
+import { AUTH_FEATURES } from '@/constants/auth-features';
 import { DarkTheme, DefaultTheme, Stack, ThemeProvider } from 'expo-router';
 import * as SplashScreen from 'expo-splash-screen';
 import { StatusBar } from 'expo-status-bar';
@@ -29,7 +30,7 @@ export default function RootLayout() {
  * Resolve the session before exposing either navigation tree.
  * 1. Read local display state without contacting the server or rotating credentials.
  * 2. Keep temporary failures retryable without exposing private content.
- * 3. Remove inaccessible screens from history on authentication changes.
+ * 3. Remove inaccessible screens from history when access changes.
  */
 function Navigation() {
   const { scheme, colors } = useAppearance();
@@ -83,7 +84,9 @@ function Navigation() {
             <Stack.Protected guard={member} redirectTo="(auth)">
               <Stack.Screen name="(tabs)" />
               <Stack.Screen name="profile" options={detailOptions} />
-              <Stack.Screen name="sessions" options={detailOptions} />
+              <Stack.Protected guard={AUTH_FEATURES.sessionManagement}>
+                <Stack.Screen name="sessions" options={detailOptions} />
+              </Stack.Protected>
             </Stack.Protected>
             <Stack.Protected guard={!member} redirectTo="(tabs)">
               <Stack.Screen name="(auth)" />

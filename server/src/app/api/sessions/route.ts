@@ -1,3 +1,4 @@
+import { AUTH_FEATURES } from "../../../../../shared/auth-features";
 import type { NextRequest } from "next/server";
 import { z } from "zod";
 import { AuthSessions_T_MS } from "../../../../lib/auth/database/auth_sessions";
@@ -15,15 +16,18 @@ const schema = z.discriminatedUnion("action", [
 
 /**
  * Manage sessions for the authenticated account.
- * 1. Verify the request, installation, browser origin and current session.
+ * 1. Validate the request, management access and current session.
  * 2. Apply an explicit revocation, protecting the caller's session.
  * 3. Return the remaining sessions without caching personal data.
  */
 export async function POST(request: NextRequest): Promise<Response> {
   try {
-    // STEP 1: Derive both identities from the verified credential.
+    // STEP 1: Check management access before resolving the session.
     const context = await readRequestContext(request, schema);
     if (context instanceof Response) return context;
+    if (!AUTH_FEATURES.sessionManagement) {
+      return errorResponse(ERRORS.FEATURE_DISABLED);
+    }
     const { body, installationId } = context;
     const session = await validateSession(request, body.platform_id, installationId);
     if (session instanceof Response) return session;

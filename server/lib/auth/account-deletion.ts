@@ -1,3 +1,4 @@
+import { AUTH_FEATURES } from "../../../shared/auth-features";
 import { SERVER_CONFIG } from "../config/constants";
 import { NextResponse } from "next/server";
 import { getDb } from "../db/neon/db";
@@ -36,7 +37,7 @@ export async function restorationPrompt(userId: string) {
  * 1. Require the current password or the linked Google subject for passwordless users.
  * 2. Lock the account and recheck the credential snapshot and live session.
  * 3. Set the timestamp once, revoke all sessions and invalidate pending codes atomically.
- * 4. Clear browser credentials while retaining the installation.
+ * 4. Report a deadline only when restoration is enabled and clear browser credentials.
  */
 export async function deleteAccount(
   owner: { userId: string; sessionId: string },
@@ -96,8 +97,8 @@ export async function deleteAccount(
   ]);
   if (!rows.length) return errorResponse(ERRORS.AUTH_SESSION_INVALID);
 
-  // STEP 4: Expire cookies using their original paths.
-  const response = NextResponse.json({ success: true, restore_before: rows[0].restore_before },
+  // STEP 4: Return the applicable deadline and expire cookies on their original paths.
+  const response = NextResponse.json({ success: true, restore_before: AUTH_FEATURES.accountRestoration ? rows[0].restore_before : null },
     { headers: { "Cache-Control": "no-store" } });
   if (browser) {
     const options = { httpOnly: true, secure: true, sameSite: "strict", maxAge: 0 } as const;

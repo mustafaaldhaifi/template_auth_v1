@@ -1,5 +1,6 @@
 // Public numeric codes are stable across message and HTTP status changes.
 export const ERRORS = {
+  FEATURE_DISABLED: { code: 1022, status: 403, message: "This feature is disabled", hideDetails: false },
   ACCOUNT_RESTORE_REQUIRED: { code: 1020, status: 409, message: "Account restoration requires confirmation", hideDetails: false },
   ACCOUNT_DISABLED: { code: 1021, status: 403, message: "Account restoration is unavailable", hideDetails: false },
   GOOGLE_LINK_REQUIRED: { code: 1016, status: 409, message: "Confirm the existing password to link Google", hideDetails: false },
