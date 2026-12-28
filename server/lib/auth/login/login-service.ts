@@ -1,4 +1,4 @@
-import type { LoginInput } from "../../../src/app/api/login/schema";
+import type { LoginInput } from "./schemas";
 import { restorationPrompt } from "../account-deletion";
 import { ERRORS } from "../errors/codes";
 import { errorResponse } from "../errors/requests";

@@ -1,4 +1,4 @@
-import type { LoginInput } from "../../../../src/app/api/login/schema";
+import type { LoginInput } from "../schemas";
 
 export type PasswordInput = Extract<LoginInput, { provider?: undefined }>;
 export type GoogleInput = Extract<LoginInput, { provider: "google" }>;

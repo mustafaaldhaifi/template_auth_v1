@@ -1,5 +1,5 @@
 import { getDb } from "../../db/neon/db";
-import type { LoginInput } from "../../../src/app/api/login/schema";
+import type { DeviceDetail } from "../validate/request";
 
 export class AuthSessions_T_MS {
   /**
@@ -12,7 +12,7 @@ export class AuthSessions_T_MS {
     userId: string,
     installationId: string,
     platform: number,
-    detail: LoginInput["device_detail"],
+    detail: DeviceDetail | undefined,
     tokenHash: string,
     lifetimeSeconds: number,
     restoreBefore?: string,

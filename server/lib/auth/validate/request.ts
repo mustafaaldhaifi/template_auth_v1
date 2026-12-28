@@ -14,6 +14,7 @@ export const nonBlank = (maxLength: number) =>
     .refine((value) => value.trim().length > 0);
 
 export const deviceDetailSchema = z.object({ name: nonBlank(100), os_version: nonBlank(50) });
+export type DeviceDetail = z.infer<typeof deviceDetailSchema>;
 export const signupNameSchema = nonBlank(80);
 export const phoneSchema = z.string().regex(/^\+[1-9]\d{1,14}$/);
 export const identifierSchema = z.string().trim().pipe(

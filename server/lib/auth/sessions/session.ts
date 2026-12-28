@@ -1,5 +1,5 @@
 import { createHash, randomBytes } from "node:crypto";
-import type { LoginInput } from "../../../src/app/api/login/schema";
+import type { DeviceDetail } from "../validate/request";
 import { ACCESS_SECONDS, createJWT } from "../jwt/jwtms";
 import { AuthSessions_T_MS } from "../database/auth_sessions";
 import type { readRefreshToken } from "./read-refresh-token";
@@ -26,7 +26,7 @@ export async function issueSession(
   userId: string,
   installationId: string,
   platform: number,
-  detail?: LoginInput["device_detail"],
+  detail?: DeviceDetail,
   restoreBefore?: string,
 ) {
   // STEP 1: Only the client receives the original refresh token.

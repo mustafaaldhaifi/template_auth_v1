@@ -1,4 +1,4 @@
-import type { LoginInput } from "../../../../src/app/api/login/schema";
+import type { LoginInput } from "../schemas";
 import { googleStrategy } from "./google";
 import { passwordStrategy } from "./password";
 import type { AuthenticationResult } from "./types";
