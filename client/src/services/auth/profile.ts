@@ -1,3 +1,4 @@
+import { restoreTime } from './request';
 import { protectedRequest } from './session';
 import { readAttempt, type Attempt } from './attempt';
 
@@ -25,6 +26,13 @@ export async function getProfile(): Promise<Profile> {
     throw new Error('invalidProfileData');
   }
   return profile;
+}
+
+export async function deleteAccount(credential: { password: string } | { id_token: string }) {
+  const data = await protectedRequest('profile', { action: 'delete_account', ...credential });
+  if (data?.success !== true) throw new Error('requestFailed');
+  return Number.isFinite(restoreTime(data.restore_before))
+    ? data.restore_before : null;
 }
 
 export async function requestProfilePhone(phone: string) {

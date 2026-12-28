@@ -5,6 +5,7 @@ import { Platform } from 'react-native';
 import type { TranslationKey } from '@/constants/en';
 
 const messages: Record<number, TranslationKey> = {
+  1021: 'accountDisabled',
   1016: 'googleLinkPrompt',
   1017: 'googleFailed',
   1018: 'googleConflict',
@@ -39,8 +40,14 @@ const unavailable = 'connectionFailed';
 export const origin = process.env.EXPO_PUBLIC_API_URL?.trim().replace(/\/+$/, '');
 export const web = Platform.OS === 'web';
 
+/** Normalize fractional seconds for display only. Restoration requires the original string. */
+export function restoreTime(value: unknown) {
+  return typeof value === 'string' ? Date.parse(value.replace(/(\.\d{3})\d+Z$/, '$1Z')) : NaN;
+}
+
 export class ApiError extends Error {
-  constructor(readonly code: number, readonly retryAfter?: number, readonly linkEmail?: string) {
+  constructor(readonly code: number, readonly retryAfter?: number, readonly linkEmail?: string,
+    readonly restoreBefore?: string) {
     super(messages[code] || 'requestRetry');
   }
 }
@@ -49,7 +56,7 @@ export class ApiError extends Error {
  * Send authentication requests with their device context.
  * 1. Resolve the backend, platform and installation.
  * 2. Send the action fields with a timeout.
- * 3. Map failures and persist the native ID for login, registration or recovery.
+ * 3. Preserve verified restoration deadlines, map failures and persist the native ID for login, registration or recovery.
  */
 export async function request(
   action: 'forgot-password' | 'reset-password' | 'register' | 'verify-code' | 'resend-code' | 'login' | 'logout' | 'profile' | 'sessions' | 'refresh-token',
@@ -106,7 +113,9 @@ export async function request(
   if (!response.ok) {
     const wait = Number(response.headers.get('Retry-After') ?? data?.retry_after);
     throw new ApiError(data?.code, Number.isSafeInteger(wait) && wait > 0 ? wait : undefined,
-      data?.code === 1016 && typeof data.email === 'string' ? data.email : undefined);
+      data?.code === 1016 && typeof data.email === 'string' ? data.email : undefined,
+      data?.code === 1020 && Number.isFinite(restoreTime(data.restore_before))
+        ? data.restore_before : undefined);
   }
   if (!web && establishesDevice && installation !== data?.installation_id) {
     if (!uuid.test(data?.installation_id)) throw new Error('invalidDeviceId');

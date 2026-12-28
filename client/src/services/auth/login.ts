@@ -9,6 +9,15 @@ export function loginWithGoogle(id_token: string, source: 'login' | 'register', 
   return submitLogin({ provider: 'google', id_token, source, turnstile_token, link_password });
 }
 
+export type Restoration = { restore_before: string } & (
+  { identifier: string; password: string } | { provider: 'google'; id_token: string }
+);
+
+export function restoreAccount(confirmation: Restoration, turnstile_token: string) {
+  // NOTE: Preserve the original deadline including PostgreSQL microseconds.
+  return submitLogin({ ...confirmation, action: 'restore_account', turnstile_token });
+}
+
 /**
  * Sign in on the current installation.
  * 1. Wait for pending rotation and submit credentials with the challenge token.

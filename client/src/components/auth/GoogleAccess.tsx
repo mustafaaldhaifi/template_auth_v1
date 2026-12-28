@@ -6,8 +6,9 @@ import { useAppearance } from '@/hooks/use-appearance';
 import { useAuth } from '@/hooks/use-auth';
 import { errorKey, useLanguage } from '@/hooks/use-language';
 import { useTurnstile } from '@/hooks/use-turnstile';
-import { loginWithGoogle } from '@/services/auth/login';
+import { loginWithGoogle, type Restoration } from '@/services/auth/login';
 import { ApiError } from '@/services/auth/request';
+import { RestoreAccountDialog } from './AccountDialogs';
 import { AuthInput } from './AuthInput';
 import { GoogleButton } from './GoogleButton';
 
@@ -22,7 +23,7 @@ type Props = {
 /**
  * Use the same Google flow from either form.
  * 1. Keep the credential in memory only while confirmation is pending.
- * 2. Exchange a selected identity or confirm a matching password account.
+ * 2. Exchange the identity or request explicit confirmation for linking or restoration.
  * 3. Offer password recovery only through the existing recovery screen.
  */
 export function GoogleAccess({ source, verification, disabled, clearError }: Props) {
@@ -30,6 +31,7 @@ export function GoogleAccess({ source, verification, disabled, clearError }: Pro
   const { colors } = useAppearance();
   const { styles, t } = useLanguage();
   const { signedIn } = useAuth();
+  const [restore, setRestore] = useState<Restoration>();
   const [link, setLink] = useState<{ token: string; email: string }>();
   const [password, setPassword] = useState('');
   const [error, setError] = useState<TranslationKey | ''>('');
@@ -44,14 +46,14 @@ export function GoogleAccess({ source, verification, disabled, clearError }: Pro
   }, []);
   useFocusEffect(useCallback(() => {
     focused.current = true;
-    return () => { focused.current = false; clearLink(); };
+    return () => { focused.current = false; setRestore(undefined); clearLink(); };
   }, [clearLink]));
 
   // STEP 2: Only a verified Google credential may trigger the link prompt.
   /**
    * Exchange one credential at a time.
    * 1. Consume the appropriate form challenge and submit.
-   * 2. Open the authenticated session or handle a verified collision.
+   * 2. Open the session or handle a verified restoration or collision.
    * 3. Refresh the consumed challenge after an unsuccessful exchange.
    */
   async function submit(token: string) {
@@ -70,7 +72,10 @@ export function GoogleAccess({ source, verification, disabled, clearError }: Pro
       signedIn(firstName);
     } catch (cause) {
       if (!focused.current) return;
-      if (!link && cause instanceof ApiError && cause.code === 1016 && cause.linkEmail) {
+      if (cause instanceof ApiError && cause.restoreBefore) {
+        clearLink();
+        setRestore({ provider: 'google', id_token: token, restore_before: cause.restoreBefore });
+      } else if (!link && cause instanceof ApiError && cause.code === 1016 && cause.linkEmail) {
         setLink({ token, email: cause.linkEmail });
       } else {
         if (link && cause instanceof ApiError && [1017, 1018].includes(cause.code)) clearLink();
@@ -95,7 +100,7 @@ export function GoogleAccess({ source, verification, disabled, clearError }: Pro
         <View style={{ flex: 1, height: 1, backgroundColor: colors.border }} />
       </View>
       {clientId ? (
-        <GoogleButton clientId={clientId} disabled={disabled || busy || !!link}
+        <GoogleButton clientId={clientId} disabled={disabled || busy || !!link || !!restore}
           onToken={submit} onFailure={() => setError('googleFailed')} />
       ) : (
         <View accessibilityRole="button" accessibilityState={{ disabled: true }}
@@ -104,6 +109,10 @@ export function GoogleAccess({ source, verification, disabled, clearError }: Pro
         </View>
       )}
       {!link && (busy ? <ActivityIndicator color={colors.accent} /> : feedback)}
+      {restore && <RestoreAccountDialog confirmation={restore} close={failure => {
+        setRestore(undefined);
+        setError(failure ?? '');
+      }} />}
       {link && (
         <Modal transparent animationType="fade" onRequestClose={() => { if (!busy) clearLink(); }}>
           <KeyboardAvoidingView style={[styles.page, { backgroundColor: 'rgba(0,0,0,0.55)' }]}

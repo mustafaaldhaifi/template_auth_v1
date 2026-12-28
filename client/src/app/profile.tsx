@@ -7,6 +7,7 @@ import { SafeAreaView } from 'react-native-safe-area-context';
 
 import { useAppearance } from '@/hooks/use-appearance';
 import { errorKey, useLanguage } from '@/hooks/use-language';
+import { DeleteAccountDialog } from '@/components/auth/AccountDialogs';
 import { SettingsHeader } from '@/components/settings-header';
 import { ProfileActionDialog, type ProfileAction } from '@/components/profile-action-dialog';
 import { useAuth } from '@/hooks/use-auth';
@@ -110,6 +111,7 @@ export default function ProfileScreen() {
   const { profile, error, setError, retry } = useAccountProfile();
   const [leaving, setLeaving] = useState(false);
   const [action, setAction] = useState<ProfileAction>();
+  const [deleting, setDeleting] = useState(false);
   const [saved, setSaved] = useState(false);
   const pending = useRef(false);
 
@@ -173,6 +175,17 @@ export default function ProfileScreen() {
               </Text>
             </Pressable>
           )}
+          {profile && (profile.has_password || (profile.has_password === false && profile.providers?.includes('google'))) && (
+            <Pressable accessibilityRole="button" disabled={leaving}
+              onPress={() => { setSaved(false); setError(''); setDeleting(true); }}
+              style={({ pressed }) => [styles.button, styles.row, {
+                borderWidth: 1, borderColor: colors.error, gap: 8, opacity: leaving ? 0.5 : pressed ? 0.75 : 1,
+              }]}>
+              <SymbolView name={{ ios: 'trash', android: 'delete', web: 'delete' }} size={20} tintColor={colors.error} />
+              <Text style={[styles.buttonText, { color: colors.error }]}>{t('deleteAccount')}</Text>
+            </Pressable>
+          )}
+          {profile && deleting && <DeleteAccountDialog profile={profile} close={() => setDeleting(false)} />}
         </View>
       </ScrollView>
     </SafeAreaView>
