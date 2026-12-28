@@ -8,7 +8,7 @@ import { issueSession } from "../../../../lib/auth/sessions/session";
 import { ERRORS } from "../../../../lib/auth/errors/codes";
 import { errorResponse } from "../../../../lib/auth/errors/requests";
 import { logLoginError, type LoginStage } from "../../../../lib/auth/errors/login-log";
-import { checkRateLimit, requestIp } from "../../../../lib/security/rate-limiter";
+import { checkIpRateLimit, checkRateLimit } from "../../../../lib/security/rate-limiter";
 
 /**
  * Start a password or Google session, returning early on each failed check.
@@ -22,8 +22,7 @@ export async function POST(request: NextRequest): Promise<Response> {
   let stage: LoginStage = "login_ip_limit";
   try {
     // STEP 1: Count malformed submissions against the IP limit too.
-    const ip = requestIp(request.headers);
-    const ipLimit = await checkRateLimit("login", { ip });
+    const ipLimit = await checkIpRateLimit("login", request.headers);
     if (ipLimit) return ipLimit;
 
     // STEP 2: New installations have no retained ID until login succeeds.

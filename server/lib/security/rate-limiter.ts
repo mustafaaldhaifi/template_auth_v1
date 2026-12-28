@@ -35,6 +35,10 @@ export function requestIp(headers: Headers) {
   return new URL(`http://[${ip}]`).hostname.slice(1, -1);
 }
 
+export function checkIpRateLimit(route: Route, headers: Headers) {
+  return checkRateLimit(route, { ip: requestIp(headers) });
+}
+
 // Each transition runs atomically. Pending checks expire separately from confirmed failures.
 const failureWindow = `
   local history, pending, blocked = KEYS[1], KEYS[2], KEYS[3]
