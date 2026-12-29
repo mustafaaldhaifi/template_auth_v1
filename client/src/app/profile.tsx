@@ -1,1 +1,1 @@
-export { ProfileScreen as default } from '@musta/auth-ui';
+export { ProfileScreen as default } from '@mustafaaldhaifi/auth-ui';

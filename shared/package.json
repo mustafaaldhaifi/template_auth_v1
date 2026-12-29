@@ -1,5 +1,5 @@
 {
-  "name": "@musta/auth-config",
+  "name": "@mustafaaldhaifi/auth-config",
   "version": "1.0.0",
   "private": true,
   "main": "./auth-features.ts",

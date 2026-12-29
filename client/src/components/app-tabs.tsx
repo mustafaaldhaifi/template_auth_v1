@@ -1,4 +1,4 @@
-import { useLanguage, useAppearance } from '@musta/auth-ui';
+import { useLanguage, useAppearance } from '@mustafaaldhaifi/auth-ui';
 import { Tabs } from 'expo-router';
 import { SymbolView } from 'expo-symbols';
 import { Platform, useWindowDimensions } from 'react-native';

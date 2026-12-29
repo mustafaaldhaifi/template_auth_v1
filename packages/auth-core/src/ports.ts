@@ -1,7 +1,7 @@
-import type { DeviceDetail } from "@musta/auth-types";
+import type { DeviceDetail } from "@mustafaaldhaifi/auth-types";
 
 export type Contact = { type: "email" | "phone"; value: string };
-export type SignupPayload = { first_name: string; last_name: string; password_hash: string };
+export type SignupPayload = { username?: string; first_name: string; last_name: string; password_hash: string };
 export type RecoveryAttempt = { id: string; user_id: string; identifier: string; device_id: number; hash_code: string };
 
 export interface CodeSender {

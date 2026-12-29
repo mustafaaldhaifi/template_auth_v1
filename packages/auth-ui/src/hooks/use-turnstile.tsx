@@ -1,3 +1,4 @@
+import { publicAuth } from '../public-auth';
 import { useFocusEffect } from 'expo-router';
 import { useCallback, useRef, useState } from 'react';
 import { ActivityIndicator, Pressable, Text, View } from 'react-native';
@@ -14,7 +15,7 @@ export type WidgetProps = {
   action: Action;
   finish: (token?: string, errorCode?: string) => void;
 };
-const sitekey = process.env.EXPO_PUBLIC_TURNSTILE_SITE_KEY?.trim();
+const sitekey = publicAuth.TURNSTILE_SITE_KEY?.trim();
 const validKey = sitekey && /^[a-zA-Z0-9_-]+$/.test(sitekey) ? sitekey : null;
 const tokenLifetime = 270_000;
 

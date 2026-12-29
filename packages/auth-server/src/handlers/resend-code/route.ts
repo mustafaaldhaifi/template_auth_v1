@@ -1,5 +1,5 @@
-import type { CodeResponse } from "@musta/auth-types";
-import { AUTH_FEATURES, contactEnabled } from "@musta/auth-config";
+import type { CodeResponse } from "@mustafaaldhaifi/auth-types";
+import { AUTH_FEATURES, contactEnabled } from "../../features";
 import type { NextRequest } from "next/server";
 import { verifyTurnstile } from "../../lib/auth/security/turnstile";
 import { resendSignupCode } from "../../lib/auth/registration/signup";

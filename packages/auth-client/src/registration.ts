@@ -1,13 +1,14 @@
 import { readAttempt, type Attempt } from './attempt';
 import type { AuthRequestSender } from './request';
 
-export type Signup = { first: string; last: string; identifier: string; password: string };
+export type Signup = { username?: string; first: string; last: string; identifier: string; password: string };
 
 export function createRegistration(request: AuthRequestSender) {
   async function register(input: Signup, turnstile_token: string): Promise<Attempt> {
     const { identifier } = input;
     const data = await request('register', {
       turnstile_token,
+      ...(input.username && { username: input.username }),
       first_name: input.first.trim(),
       last_name: input.last.trim(),
       identifier,

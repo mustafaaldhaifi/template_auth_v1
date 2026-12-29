@@ -1,1 +1,1 @@
-export { POST } from "@musta/auth-server/refresh-token";
+export { POST } from "@mustafaaldhaifi/auth-server/refresh-token";

@@ -1,4 +1,4 @@
-const { AUTH_ERRORS } = require('@musta/auth-types');
+const { AUTH_ERRORS } = require('@mustafaaldhaifi/auth-types');
 const { getDefaultConfig } = require('expo/metro-config');
 
 const config = getDefaultConfig(__dirname);

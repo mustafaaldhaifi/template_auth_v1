@@ -1,4 +1,4 @@
-import type { CodeResponse, SuccessResponse } from "@musta/auth-types";
+import type { CodeResponse, SuccessResponse } from "@mustafaaldhaifi/auth-types";
 import { SERVER_CONFIG } from "../config/constants";
 import { create_random as createRandom, verifyValue } from "./crypto/cryptoms";
 import { getDb } from "../db/neon/db";

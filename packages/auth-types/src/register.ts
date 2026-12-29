@@ -1,4 +1,5 @@
 export type RegisterFields = {
+  username?: string;
   first_name: string;
   last_name: string;
   identifier: string;

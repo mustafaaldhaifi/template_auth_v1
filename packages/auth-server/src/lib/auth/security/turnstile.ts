@@ -1,4 +1,4 @@
-import { verifyTurnstile as verifyChallenge, type ChallengeAction } from "@musta/auth-core";
+import { verifyTurnstile as verifyChallenge, type ChallengeAction } from "@mustafaaldhaifi/auth-core";
 import { SERVER_CONFIG } from "../../config/constants";
 import { z } from "zod";
 import { getWebOrigin } from "./browser-origin";

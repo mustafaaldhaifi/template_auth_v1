@@ -1,1 +1,1 @@
-export * from "@musta/auth-core/errors/codes";
+export * from "@mustafaaldhaifi/auth-core/errors/codes";

@@ -1,4 +1,4 @@
-import type { AccountSession } from "@musta/auth-types";
+import type { AccountSession } from "@mustafaaldhaifi/auth-types";
 import { SERVER_CONFIG } from "../../config/constants";
 import { getDb } from "../../db/neon/db";
 import type { DeviceDetail } from "../validate/request";

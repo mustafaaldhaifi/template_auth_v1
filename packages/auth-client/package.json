@@ -1,12 +1,12 @@
 {
-  "name": "@musta/auth-client",
+  "name": "@mustafaaldhaifi/auth-client",
   "version": "1.0.0",
   "private": true,
   "main": "./src/index.ts",
   "types": "./src/index.ts",
   "sideEffects": false,
   "dependencies": {
-    "@musta/auth-types": "1.0.0"
+    "@mustafaaldhaifi/auth-types": "1.0.0"
   },
   "scripts": {
     "typecheck": "tsc --noEmit"

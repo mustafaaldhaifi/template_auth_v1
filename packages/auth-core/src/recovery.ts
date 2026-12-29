@@ -1,5 +1,5 @@
 import { createHash, randomUUID } from "node:crypto";
-import type { DeviceDetail } from "@musta/auth-types";
+import type { DeviceDetail } from "@mustafaaldhaifi/auth-types";
 import { create_random as createRandom, hashValue, SCRYPT_HASH_PATTERN, verifyValue } from "./crypto/password";
 import type { CodeDependencies, Contact, RecoveryAttempt } from "./ports";
 

@@ -3,6 +3,8 @@ import type { SuccessResponse } from './session';
 
 export type Profile = {
   id: string;
+  username?: string | null;
+  username_change_after?: string | null;
   first_name: string;
   last_name: string;
   email: string | null;
@@ -16,6 +18,7 @@ export type Profile = {
 export type DeletionCredential = { password: string; id_token?: never } | { id_token: string; password?: never };
 export type ProfileAction =
   | { action?: 'get' }
+  | { action: 'set_username'; username: string }
   | ({ action: 'delete_account' } & DeletionCredential)
   | { action: 'add_phone'; phone: string }
   | { action: 'verify_phone'; phone: string; code_identifier: string; code: string }
@@ -25,6 +28,7 @@ export type ProfileAction =
 export type DeleteResponse = SuccessResponse & { restore_before: string | null };
 export type GooglePreview = { google_email: string; id?: never };
 export type ProfileResponse<T extends ProfileAction> =
+  T extends { action: 'set_username' } ? SuccessResponse :
   T extends { action: 'delete_account' } ? DeleteResponse :
   T extends { action: 'add_phone' } ? CodeResponse :
   T extends { action: 'verify_phone' } ? SuccessResponse :

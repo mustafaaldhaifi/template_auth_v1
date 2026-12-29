@@ -1,4 +1,5 @@
-import { AUTH_ERRORS } from '@musta/auth-types';
+import { publicAuth } from '../public-auth';
+import { AUTH_ERRORS } from '@mustafaaldhaifi/auth-types';
 import { parseDigits } from 'libphonenumber-js';
 import { useEffect, useRef, useState } from 'react';
 import {
@@ -29,7 +30,7 @@ type Props = {
   onClose: () => void;
   onSaved: () => void;
 };
-const clientId = process.env.EXPO_PUBLIC_GOOGLE_WEB_CLIENT_ID?.trim();
+const clientId = publicAuth.GOOGLE_WEB_CLIENT_ID?.trim();
 
 /**
  * Add a missing contact or sign-in method without leaving the protected screen.

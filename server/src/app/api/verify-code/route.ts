@@ -1,1 +1,1 @@
-export { POST } from "@musta/auth-server/verify-code";
+export { POST } from "@mustafaaldhaifi/auth-server/verify-code";

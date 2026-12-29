@@ -1,4 +1,4 @@
-import type { CodeResponse } from '@musta/auth-types';
+import type { CodeResponse } from '@mustafaaldhaifi/auth-types';
 import type { AuthClientOptions } from './options';
 
 import { uuid } from './request';

@@ -1,4 +1,4 @@
-import { createRecovery } from "@musta/auth-core";
+import { createRecovery } from "@mustafaaldhaifi/auth-core";
 import { SERVER_CONFIG } from "../../config/constants";
 import { getRedis } from "../../redis/redis-client";
 import { Devices_T_MS } from "../database/devices";

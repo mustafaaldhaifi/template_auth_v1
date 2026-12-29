@@ -1,4 +1,4 @@
-import type { CodeResponse, DeviceDetail } from "@musta/auth-types";
+import type { CodeResponse, DeviceDetail } from "@mustafaaldhaifi/auth-types";
 import { randomUUID } from "node:crypto";
 import { z } from "zod";
 import { create_random as createRandom, hashValue, SCRYPT_HASH_PATTERN, verifyValue } from "./crypto/password";
@@ -8,6 +8,7 @@ import type { CodeDependencies, CodeSender, Contact, SentCodeRow, SignupPayload 
 const SIGNUP_CODE_TYPE = "signup";
 
 const signupPayloadSchema = z.object({
+  username: z.string().optional(),
   first_name: signupNameSchema,
   last_name: signupNameSchema,
   password_hash: z.string().regex(SCRYPT_HASH_PATTERN),
@@ -18,6 +19,7 @@ export type RegistrationResult =
   | {
       success: false;
       error:
+        | "USERNAME_TAKEN"
         | "EMAIL_REGISTERED"
         | "PHONE_REGISTERED"
         | "CODE_NOT_FOUND"
@@ -27,6 +29,7 @@ export type RegistrationResult =
 
 type Input = { identifier: Contact };
 type RegisterInput = Input & {
+  username?: string;
   first_name: string;
   last_name: string;
   password: string;
@@ -38,13 +41,14 @@ type ResendCodeInput = Input & { code_identifier: string };
 type VerifyCodeInput = ResendCodeInput & { code: string };
 
 export function createRegistration({
-  devices, codes, phoneInbox, getCodeSender, expirationMinutes, isPhoneRegistered, isEmailReserved, completeSignup,
+  devices, codes, phoneInbox, getCodeSender, expirationMinutes, isPhoneRegistered, isEmailReserved, isUsernameTaken, completeSignup,
 }: CodeDependencies & {
   phoneInbox: string | null;
+  isUsernameTaken?(username: string): Promise<boolean>;
   isPhoneRegistered(phone: string): Promise<boolean>;
   isEmailReserved(email: string): Promise<boolean>;
   // Consume the verified code and create the account in the same transaction.
-  completeSignup(record: SentCodeRow, payload: SignupPayload): Promise<"CREATED" | "INVALID_CODE" | "PHONE_REGISTERED" | "EMAIL_REGISTERED">;
+  completeSignup(record: SentCodeRow, payload: SignupPayload): Promise<"CREATED" | "INVALID_CODE" | "PHONE_REGISTERED" | "EMAIL_REGISTERED" | "USERNAME_TAKEN" | "USERNAME_REQUIRED" | "USERNAME_INVALID">;
 }) {
   async function isIdentifierRegistered({ type, value }: RegisterInput["identifier"]) {
     if (type === "phone") return isPhoneRegistered(value);
@@ -52,7 +56,7 @@ export function createRegistration({
   }
 
   async function matchesSignupPayload(payload: SentCodeRow["payload"], values: RegisterInput) {
-    if (payload?.first_name !== values.first_name || payload.last_name !== values.last_name)
+    if (payload?.username !== values.username || payload?.first_name !== values.first_name || payload.last_name !== values.last_name)
       return false;
     return (
       typeof payload.password_hash === "string" && verifyValue(values.password, payload.password_hash)
@@ -77,6 +81,10 @@ export function createRegistration({
     if (type === "phone" && !phoneInbox) return { success: false, error: "PHONE_UNAVAILABLE" };
     if (await isIdentifierRegistered(identifier)) {
       return { success: false, error: type === "email" ? "EMAIL_REGISTERED" : "PHONE_REGISTERED" };
+    }
+
+    if (values.username && await isUsernameTaken?.(values.username)) {
+      return { success: false, error: "USERNAME_TAKEN" };
     }
 
     // STEP 2: An older ID may identify a retry, but only the latest code can be reused.
@@ -113,6 +121,7 @@ export function createRegistration({
     if (!sender) return { success: false, error: "PHONE_UNAVAILABLE" };
     const code = createRandom();
     const replacement = await saveSentCode(value, deviceId, SIGNUP_CODE_TYPE, code, {
+      ...(values.username && { username: values.username }),
       first_name: values.first_name,
       last_name: values.last_name,
       password_hash: await hashValue(values.password),
@@ -235,7 +244,7 @@ export function createRegistration({
       return "INVALID_CODE";
     }
 
-    // STEP 3: Only the stored signup can supply names and the existing password hash.
+    // STEP 3: Only the stored signup can supply the username, names and the existing password hash.
     const payload = signupPayloadSchema.safeParse(record.payload);
     if (!payload.success) throw new Error("Invalid stored signup payload");
     return completeSignup(record, payload.data);

@@ -1,6 +1,6 @@
 # Auth packages changelog
 
-`@musta/auth-types`, `@musta/auth-client`, and `@musta/auth-core` share one version.
+`@mustafaaldhaifi/auth-types`, `@mustafaaldhaifi/auth-client`, and `@mustafaaldhaifi/auth-core` share one version.
 
 ## [1.0.0]
 

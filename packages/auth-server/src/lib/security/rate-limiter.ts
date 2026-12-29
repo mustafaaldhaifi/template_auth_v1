@@ -1,4 +1,4 @@
-import type { AuthErrorResponse } from "@musta/auth-types";
+import type { AuthErrorResponse } from "@mustafaaldhaifi/auth-types";
 import { SERVER_CONFIG } from "../config/constants";
 import { createHash, randomUUID } from "node:crypto";
 import { isIP } from "node:net";

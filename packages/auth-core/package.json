@@ -1,5 +1,5 @@
 {
-  "name": "@musta/auth-core",
+  "name": "@mustafaaldhaifi/auth-core",
   "version": "1.0.0",
   "private": true,
   "exports": {
@@ -14,7 +14,7 @@
     "typecheck": "tsc --noEmit"
   },
   "dependencies": {
-    "@musta/auth-types": "1.0.0",
+    "@mustafaaldhaifi/auth-types": "1.0.0",
     "zod": "^4.6.7"
   },
   "devDependencies": {

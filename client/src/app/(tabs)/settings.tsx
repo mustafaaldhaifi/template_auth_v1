@@ -1,1 +1,1 @@
-export { SettingsScreen as default } from '@musta/auth-ui';
+export { SettingsScreen as default } from '@mustafaaldhaifi/auth-ui';

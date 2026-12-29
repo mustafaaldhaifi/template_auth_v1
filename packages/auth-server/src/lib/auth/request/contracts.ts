@@ -1,4 +1,4 @@
-import type { AuthAction, AuthRequest } from "@musta/auth-types";
+import type { AuthAction, AuthRequest } from "@mustafaaldhaifi/auth-types";
 import type { z } from "zod";
 import type { loginSchema } from "../login/schemas";
 import type { registerSchema } from "../../../handlers/register/schema";

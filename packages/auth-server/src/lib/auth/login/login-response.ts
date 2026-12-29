@@ -1,4 +1,4 @@
-import type { LoginResponse } from "@musta/auth-types";
+import type { LoginResponse } from "@mustafaaldhaifi/auth-types";
 import { SERVER_CONFIG } from "../../config/constants";
 import { NextResponse } from "next/server";
 import { ERRORS } from "../errors/codes";

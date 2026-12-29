@@ -1,4 +1,4 @@
-import { useAppearance, useLanguage, useAuth } from '@musta/auth-ui';
+import { useAppearance, useLanguage, useAuth } from '@mustafaaldhaifi/auth-ui';
 import { router } from 'expo-router';
 import { SymbolView } from 'expo-symbols';
 import { Pressable, ScrollView, Text, View } from 'react-native';

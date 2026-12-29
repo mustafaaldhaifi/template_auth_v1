@@ -1,3 +1,4 @@
+import { publicAuth } from '../../public-auth';
 import Constants from 'expo-constants';
 import { useRef } from 'react';
 import { Platform, Text } from 'react-native';
@@ -11,7 +12,7 @@ export type GoogleButtonProps = {
   onFailure: () => void;
 };
 
-const iosClientId = process.env.EXPO_PUBLIC_GOOGLE_IOS_CLIENT_ID?.trim();
+const iosClientId = publicAuth.GOOGLE_IOS_CLIENT_ID?.trim();
 
 export function GoogleButton({ clientId, disabled, onToken, onFailure }: GoogleButtonProps) {
   const { scheme, colors } = useAppearance();
@@ -21,7 +22,7 @@ export function GoogleButton({ clientId, disabled, onToken, onFailure }: GoogleB
     return <Text style={[styles.subtitle, { color: colors.muted }]}>{t('googleUnavailable')}</Text>;
   }
   // eslint-disable-next-line @typescript-eslint/no-require-imports -- Expo Go has no Google native module.
-  const sdk = require('@react-native-google-signin/google-signin') as typeof import('@react-native-google-signin/google-signin');
+  const sdk = require('@react-native-google-signin/google-signin') as typeof import('@react-native-google-signin/google-signin', { with: { 'resolution-mode': 'import' } });
   const { GoogleSignin, GoogleSigninButton } = sdk;
 
   /**

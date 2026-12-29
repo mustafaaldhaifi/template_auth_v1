@@ -1,4 +1,4 @@
-import { createSessions } from "@musta/auth-core";
+import { createSessions } from "@mustafaaldhaifi/auth-core";
 import { SERVER_CONFIG } from "../../config/constants";
 import { ACCESS_SECONDS, createJWT } from "../jwt/jwtms";
 import { AuthSessions_T_MS } from "../database/auth_sessions";

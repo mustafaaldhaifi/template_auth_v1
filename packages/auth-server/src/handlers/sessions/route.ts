@@ -1,5 +1,5 @@
-import type { SessionsResponse, SessionAction, RequestContext } from "@musta/auth-types";
-import { AUTH_FEATURES } from "@musta/auth-config";
+import type { SessionsResponse, SessionAction, RequestContext } from "@mustafaaldhaifi/auth-types";
+import { AUTH_FEATURES } from "../../features";
 import type { NextRequest } from "next/server";
 import { z } from "zod";
 import { AuthSessions_T_MS } from "../../lib/auth/database/auth_sessions";

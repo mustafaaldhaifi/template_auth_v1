@@ -1,4 +1,4 @@
-import { useLanguage } from '@musta/auth-ui';
+import { useLanguage } from '@mustafaaldhaifi/auth-ui';
 import { SymbolView } from 'expo-symbols';
 import { PropsWithChildren, useState } from 'react';
 import { Pressable, StyleSheet } from 'react-native';

@@ -1,16 +1,21 @@
-import { createAuthClient, type AuthStorage } from '@musta/auth-client';
-import { AUTH_ERRORS, type AuthErrorCode } from '@musta/auth-types';
+import { publicAuth } from '../../public-auth';
+import { createAuthClient, type AuthStorage } from '@mustafaaldhaifi/auth-client';
+import { AUTH_ERRORS, type AuthErrorCode } from '@mustafaaldhaifi/auth-types';
 import * as Device from 'expo-device';
 import * as SecureStore from 'expo-secure-store';
 import { Platform } from 'react-native';
 
 import type { TranslationKey } from '../../constants/en';
 
-export { ApiError, SessionEnded, codeLifetimeMinutes, restoreTime, verificationTimes } from '@musta/auth-client';
-export type { Attempt, Signup } from '@musta/auth-client';
-export type { AccountSession, Profile, Restoration, SessionAction } from '@musta/auth-types';
+export { ApiError, SessionEnded, codeLifetimeMinutes, restoreTime, verificationTimes } from '@mustafaaldhaifi/auth-client';
+export type { Attempt, Signup } from '@mustafaaldhaifi/auth-client';
+export type { AccountSession, Profile, Restoration, SessionAction } from '@mustafaaldhaifi/auth-types';
 
 const messages: Partial<Record<AuthErrorCode, TranslationKey>> = {
+  [AUTH_ERRORS.USERNAME_INVALID]: 'invalidUsername',
+  [AUTH_ERRORS.USERNAME_REQUIRED]: 'usernameRequired',
+  [AUTH_ERRORS.USERNAME_TAKEN]: 'usernameTaken',
+  [AUTH_ERRORS.USERNAME_COOLDOWN]: 'usernameCooldown',
   [AUTH_ERRORS.FEATURE_DISABLED]: 'featureDisabled',
   [AUTH_ERRORS.ACCOUNT_DISABLED]: 'accountDisabled',
   [AUTH_ERRORS.GOOGLE_LINK_REQUIRED]: 'googleLinkPrompt',
@@ -56,9 +61,9 @@ const storage: AuthStorage = web ? {
 export const {
   login, loginWithGoogle, restoreAccount, logout, readSession, clearSession, manageSessions,
   register, resendCode, verifyCode, saveAttempt, restoreAttempt, requestRecovery, resetPassword,
-  getProfile, deleteAccount, requestProfilePhone, verifyProfilePhone, previewGoogleLink, confirmGoogleLink,
+  getProfile, setUsername, deleteAccount, requestProfilePhone, verifyProfilePhone, previewGoogleLink, confirmGoogleLink,
 } = createAuthClient({
-  origin: process.env.EXPO_PUBLIC_API_URL,
+  origin: publicAuth.API_URL,
   platform: web ? 3 : Platform.OS === 'android' ? 1 : 2,
   allowHttpInDevelopment: __DEV__,
   storage,

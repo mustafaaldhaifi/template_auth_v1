@@ -1,4 +1,4 @@
-import { AUTH_ERRORS } from "@musta/auth-types";
+import { AUTH_ERRORS } from "@mustafaaldhaifi/auth-types";
 
 // Public numeric codes are stable across message and HTTP status changes.
 export const ERRORS = {
@@ -32,6 +32,10 @@ export const ERRORS = {
   DEVICE_INSTALLATION_INVALID: { code: AUTH_ERRORS.DEVICE_INSTALLATION_INVALID, status: 400, message: "Invalid installation ID", hideDetails: false },
   USER_EMAIL_REGISTERED: { code: AUTH_ERRORS.USER_EMAIL_REGISTERED, status: 409, message: "Email already registered", hideDetails: false },
   USER_PHONE_REGISTERED: { code: AUTH_ERRORS.USER_PHONE_REGISTERED, status: 409, message: "Phone already registered", hideDetails: false },
+  USERNAME_INVALID: { code: AUTH_ERRORS.USERNAME_INVALID, status: 400, message: "Invalid username", hideDetails: false },
+  USERNAME_REQUIRED: { code: AUTH_ERRORS.USERNAME_REQUIRED, status: 400, message: "Username required", hideDetails: false },
+  USERNAME_TAKEN: { code: AUTH_ERRORS.USERNAME_TAKEN, status: 409, message: "Username unavailable", hideDetails: false },
+  USERNAME_COOLDOWN: { code: AUTH_ERRORS.USERNAME_COOLDOWN, status: 409, message: "Username change not available yet", hideDetails: false },
   USER_ALREADY_REGISTERED: { code: AUTH_ERRORS.USER_ALREADY_REGISTERED, status: 409, message: "Account already registered", hideDetails: false },
   VERIFICATION_CODE_INVALID: { code: AUTH_ERRORS.VERIFICATION_CODE_INVALID, status: 400, message: "Invalid or expired verification code", hideDetails: false },
   VERIFICATION_ATTEMPT_INVALID: { code: AUTH_ERRORS.VERIFICATION_ATTEMPT_INVALID, status: 400, message: "Invalid registration attempt", hideDetails: false },

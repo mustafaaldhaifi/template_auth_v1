@@ -14,6 +14,7 @@ export const registerSchema = z.object({
   turnstile_token: turnstileToken,
   code_identifier: uuidSchema.optional(),
   platform_id: platformSchema,
+  username: z.string().optional(),
   first_name: signupNameSchema,
   last_name: signupNameSchema,
   password: nonBlank(SERVER_CONFIG.validation.passwordMaxLength).min(SERVER_CONFIG.validation.newPasswordMinLength),

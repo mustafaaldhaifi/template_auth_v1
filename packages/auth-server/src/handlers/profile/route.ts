@@ -1,4 +1,4 @@
-import { AUTH_FEATURES } from "@musta/auth-config";
+import { AUTH_FEATURES } from "../../features";
 import { SERVER_CONFIG } from "../../lib/config/constants";
 import type { NextRequest } from "next/server";
 import { z } from "zod";

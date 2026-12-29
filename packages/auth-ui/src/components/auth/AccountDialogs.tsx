@@ -1,4 +1,5 @@
-import { AUTH_ERRORS } from '@musta/auth-types';
+import { publicAuth } from '../../public-auth';
+import { AUTH_ERRORS } from '@mustafaaldhaifi/auth-types';
 import { useAuthFeatures } from '../../provider';
 import { useRef, useState, type ReactNode } from 'react';
 import {
@@ -17,7 +18,7 @@ import {
 import { AuthInput } from './AuthInput';
 import { GoogleButton } from './GoogleButton';
 
-const clientId = process.env.EXPO_PUBLIC_GOOGLE_WEB_CLIENT_ID?.trim();
+const clientId = publicAuth.GOOGLE_WEB_CLIENT_ID?.trim();
 
 type DialogProps = {
   title: TranslationKey;

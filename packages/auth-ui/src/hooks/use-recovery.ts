@@ -1,4 +1,4 @@
-import { AUTH_ERRORS } from '@musta/auth-types';
+import { AUTH_ERRORS } from '@mustafaaldhaifi/auth-types';
 import { useAuthFeatures } from '../provider';
 import { usePhoneDraft } from '../components/auth/ContactField';
 import { router, useFocusEffect } from 'expo-router';

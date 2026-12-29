@@ -1,4 +1,4 @@
-import { AUTH_ERRORS, type AuthAction, type AuthErrorCode, type AuthFields, type AuthResponse } from '@musta/auth-types';
+import { AUTH_ERRORS, type AuthAction, type AuthErrorCode, type AuthFields, type AuthResponse } from '@mustafaaldhaifi/auth-types';
 import type { AuthClientOptions } from './options';
 
 export const uuid = /^[0-9a-f]{8}(?:-[0-9a-f]{4}){3}-[0-9a-f]{12}$/i;

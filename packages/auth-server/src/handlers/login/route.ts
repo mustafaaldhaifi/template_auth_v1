@@ -1,4 +1,4 @@
-import { AUTH_FEATURES, contactEnabled } from "@musta/auth-config";
+import { AUTH_FEATURES, contactEnabled } from "../../features";
 import type { NextRequest } from "next/server";
 import { loginSchema } from "../../lib/auth/login/schemas";
 import { authenticateLogin } from "../../lib/auth/login/login-service";

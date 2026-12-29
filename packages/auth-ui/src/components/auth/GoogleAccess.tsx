@@ -1,4 +1,5 @@
-import { AUTH_ERRORS } from '@musta/auth-types';
+import { publicAuth } from '../../public-auth';
+import { AUTH_ERRORS } from '@mustafaaldhaifi/auth-types';
 import { useAuthFeatures } from '../../provider';
 import { router, useFocusEffect } from 'expo-router';
 import { useCallback, useRef, useState } from 'react';
@@ -13,7 +14,7 @@ import { RestoreAccountDialog } from './AccountDialogs';
 import { AuthInput } from './AuthInput';
 import { GoogleButton } from './GoogleButton';
 
-const clientId = process.env.EXPO_PUBLIC_GOOGLE_WEB_CLIENT_ID?.trim();
+const clientId = publicAuth.GOOGLE_WEB_CLIENT_ID?.trim();
 type Props = {
   source: 'login' | 'register';
   verification: ReturnType<typeof useTurnstile>;

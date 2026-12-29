@@ -3,7 +3,7 @@
  * https://docs.expo.dev/guides/color-schemes/
  */
 
-import { useAppearance } from '@musta/auth-ui';
+import { useAppearance } from '@mustafaaldhaifi/auth-ui';
 import { Colors } from '@/constants/theme';
 
 export function useTheme() {

@@ -1,4 +1,4 @@
-import type { RefreshResponse } from "@musta/auth-types";
+import type { RefreshResponse } from "@mustafaaldhaifi/auth-types";
 import { NextResponse, type NextRequest } from "next/server";
 import { readRefreshToken } from "../../lib/auth/sessions/read-refresh-token";
 import { rotateSession } from "../../lib/auth/sessions/session";

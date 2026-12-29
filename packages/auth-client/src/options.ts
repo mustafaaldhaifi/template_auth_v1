@@ -1,4 +1,4 @@
-import type { AuthErrorCode, DeviceDetail, PlatformId } from '@musta/auth-types';
+import type { AuthErrorCode, DeviceDetail, PlatformId } from '@mustafaaldhaifi/auth-types';
 
 // Native storage must protect the token pair. Web storage receives metadata only.
 export interface AuthStorage {

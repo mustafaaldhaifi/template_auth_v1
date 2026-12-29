@@ -1,1 +1,1 @@
-export { RegisterScreen as default } from '@musta/auth-ui';
+export { RegisterScreen as default } from '@mustafaaldhaifi/auth-ui';

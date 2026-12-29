@@ -1,5 +1,6 @@
-import type { IssuedCode } from "@musta/auth-types";
-import { AUTH_FEATURES, contactEnabled } from "@musta/auth-config";
+import { normalizeUsername } from "@mustafaaldhaifi/auth-config";
+import type { IssuedCode } from "@mustafaaldhaifi/auth-types";
+import { AUTH_FEATURES, contactEnabled } from "../../features";
 import { SERVER_CONFIG } from "../../lib/config/constants";
 import type { NextRequest } from "next/server";
 import { verifyTurnstile } from "../../lib/auth/security/turnstile";
@@ -10,6 +11,7 @@ import { ERRORS } from "../../lib/auth/errors/codes";
 import { errorResponse } from "../../lib/auth/errors/requests";
 
 const REGISTRATION_ERRORS = {
+  USERNAME_TAKEN: ERRORS.USERNAME_TAKEN,
   EMAIL_REGISTERED: ERRORS.USER_EMAIL_REGISTERED,
   PHONE_REGISTERED: ERRORS.USER_PHONE_REGISTERED,
   CODE_NOT_FOUND: ERRORS.VERIFICATION_CODE_NOT_FOUND,
@@ -28,7 +30,7 @@ function registrationResponse(result: RegistrationResult, installationId: string
 
 /**
  * Starts registration and translates the outcome into an HTTP response.
- * 1. Validate the installation, signup fields and enabled registration method.
+ * 1. Validate the installation, signup fields, username policy and enabled contact.
  * 2. Verify Turnstile before processing the signup.
  * 3. Map the result to HTTP and set a new browser installation cookie when needed.
  * 4. Report unexpected failures without exposing request or database details.
@@ -42,6 +44,13 @@ export async function POST(request: NextRequest): Promise<Response> {
       return errorResponse(ERRORS.FEATURE_DISABLED);
     }
     const { body, installationId, generated } = context;
+    if (body.username !== undefined && !AUTH_FEATURES.usernameLogin) return errorResponse(ERRORS.FEATURE_DISABLED);
+    if (!body.username && AUTH_FEATURES.usernameRequired) return errorResponse(ERRORS.USERNAME_REQUIRED);
+    if (body.username !== undefined) {
+      const username = normalizeUsername(body.username);
+      if (!username) return errorResponse(ERRORS.USERNAME_INVALID);
+      body.username = username;
+    }
 
     // STEP 2: Keep the challenge token out of signup storage.
     const { turnstile_token, ...signup } = body;

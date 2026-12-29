@@ -1,4 +1,4 @@
-import { useAppearance, useLanguage, AuthContext, readSession, SessionEnded, AuthUIProvider } from '@musta/auth-ui';
+import { useAppearance, useLanguage, AuthContext, readSession, SessionEnded, AuthUIProvider } from '@mustafaaldhaifi/auth-ui';
 import { AUTH_FEATURES } from '@/constants/auth-features';
 import { DarkTheme, DefaultTheme, Stack, ThemeProvider } from 'expo-router';
 import * as SplashScreen from 'expo-splash-screen';

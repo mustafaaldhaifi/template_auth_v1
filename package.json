@@ -16,14 +16,22 @@
     "ios": "npm run ios --workspace=client --",
     "build:web": "npm run build:web --workspace=client --",
     "build:server": "npm run build --workspace=server --",
-    "lint": "npm run lint --workspace=client --workspace=server --workspace=@musta/auth-ui --workspace=@musta/auth-server",
+    "lint": "npm run lint --workspace=client --workspace=server --workspace=@mustafaaldhaifi/auth-ui --workspace=@mustafaaldhaifi/auth-server",
     "typecheck": "npm run typecheck --workspaces",
     "db:migrate": "npm run db:migrate --workspace=server",
     "release:check": "node scripts/version-auth.mjs --check",
-    "release:version": "node scripts/version-auth.mjs"
+    "release:version": "node scripts/version-auth.mjs",
+    "build:packages": "node scripts/packages.mjs build",
+    "pack:packages": "node scripts/packages.mjs pack",
+    "test:packages": "node scripts/packages.mjs test",
+    "publish:check": "node scripts/packages.mjs check",
+    "publish:packages": "node scripts/packages.mjs publish"
   },
   "dependencies": {
-    "@musta/auth-client": "^1.0.0",
-    "@musta/auth-types": "^1.0.0"
+    "@mustafaaldhaifi/auth-client": "^1.0.0",
+    "@mustafaaldhaifi/auth-types": "^1.0.0"
+  },
+  "devDependencies": {
+    "typescript": "~6.0.3"
   }
 }

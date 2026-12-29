@@ -1,4 +1,4 @@
-import { AUTH_VALIDATION, VERIFICATION_CODE_LENGTH } from "@musta/auth-core";
+import { AUTH_VALIDATION, VERIFICATION_CODE_LENGTH } from "@mustafaaldhaifi/auth-core";
 /** Server policy defaults. Credentials and deployment overrides stay in the environment. */
 export const SERVER_CONFIG = {
   jwt: {

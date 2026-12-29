@@ -1,4 +1,4 @@
-import type { DeviceDetail, PlatformId } from "@musta/auth-types";
+import type { DeviceDetail, PlatformId } from "@mustafaaldhaifi/auth-types";
 import { AUTH_VALIDATION, VERIFICATION_CODE_LENGTH } from "../policy";
 import { ERRORS } from "../errors/codes";
 import { errorResponse } from "../errors/requests";
@@ -19,7 +19,7 @@ export const deviceDetailSchema = z.object({
   name: nonBlank(AUTH_VALIDATION.deviceNameMaxLength),
   os_version: nonBlank(AUTH_VALIDATION.osVersionMaxLength),
 }) satisfies z.ZodType<DeviceDetail>;
-export type { DeviceDetail } from "@musta/auth-types";
+export type { DeviceDetail } from "@mustafaaldhaifi/auth-types";
 export const signupNameSchema = nonBlank(AUTH_VALIDATION.nameMaxLength);
 export const verificationCodeSchema = z.string().regex(new RegExp(`^[0-9]{${VERIFICATION_CODE_LENGTH}}$`));
 export const phoneSchema = z.string().regex(/^\+[1-9]\d{1,14}$/);

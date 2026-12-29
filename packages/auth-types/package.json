@@ -1,5 +1,5 @@
 {
-  "name": "@musta/auth-types",
+  "name": "@mustafaaldhaifi/auth-types",
   "version": "1.0.0",
   "private": true,
   "main": "./src/errors.ts",

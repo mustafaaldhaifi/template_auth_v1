@@ -1,4 +1,4 @@
-import type { DeviceDetail, SessionMetadata } from "@musta/auth-types";
+import type { DeviceDetail, SessionMetadata } from "@mustafaaldhaifi/auth-types";
 import { createHash, randomBytes } from "node:crypto";
 import type { RefreshCredentials, SessionDependencies } from "./ports";
 

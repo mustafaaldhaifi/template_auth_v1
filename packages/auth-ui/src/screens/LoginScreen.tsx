@@ -1,4 +1,4 @@
-import { AUTH_ERRORS } from '@musta/auth-types';
+import { AUTH_ERRORS } from '@mustafaaldhaifi/auth-types';
 import { AuthLogo, useAuthFeatures } from '../provider';
 import { Link, useFocusEffect } from 'expo-router';
 import { SymbolView } from 'expo-symbols';

@@ -1,5 +1,5 @@
-import type { SuccessResponse } from "@musta/auth-types";
-import { AUTH_FEATURES, contactEnabled } from "@musta/auth-config";
+import type { SuccessResponse } from "@mustafaaldhaifi/auth-types";
+import { AUTH_FEATURES, contactEnabled } from "../../features";
 import type { NextRequest } from "next/server";
 import { ERRORS } from "../../lib/auth/errors/codes";
 import { errorResponse } from "../../lib/auth/errors/requests";

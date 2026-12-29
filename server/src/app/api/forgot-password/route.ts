@@ -1,1 +1,1 @@
-export { POST } from "@musta/auth-server/forgot-password";
+export { POST } from "@mustafaaldhaifi/auth-server/forgot-password";

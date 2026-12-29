@@ -1,4 +1,4 @@
-import type { RefreshCredentials } from "@musta/auth-core";
+import type { RefreshCredentials } from "@mustafaaldhaifi/auth-core";
 import type { NextRequest } from "next/server";
 import { createHash } from "node:crypto";
 import { AuthSessions_T_MS } from "../database/auth_sessions";

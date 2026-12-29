@@ -1,4 +1,4 @@
-import type { SuccessResponse } from "@musta/auth-types";
+import type { SuccessResponse } from "@mustafaaldhaifi/auth-types";
 import { NextResponse, type NextRequest } from "next/server";
 import { z } from "zod";
 import { AuthSessions_T_MS } from "../../lib/auth/database/auth_sessions";

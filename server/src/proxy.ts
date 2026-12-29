@@ -1,4 +1,4 @@
-export { proxy } from "@musta/auth-server/proxy";
+export { proxy } from "@mustafaaldhaifi/auth-server/proxy";
 
 export const config = {
   matcher: [

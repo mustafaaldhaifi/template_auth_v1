@@ -1,5 +1,5 @@
-import type { SuccessResponse } from "@musta/auth-types";
-import { AUTH_FEATURES, contactEnabled } from "@musta/auth-config";
+import type { SuccessResponse } from "@mustafaaldhaifi/auth-types";
+import { AUTH_FEATURES, contactEnabled } from "../../features";
 import type { NextRequest } from "next/server";
 import { readRequestContext } from "../../lib/auth/request/read-request-context";
 import { verifySignupCode } from "../../lib/auth/registration/signup";
@@ -8,6 +8,9 @@ import { ERRORS } from "../../lib/auth/errors/codes";
 import { errorResponse } from "../../lib/auth/errors/requests";
 
 const VERIFICATION_ERRORS = {
+  USERNAME_TAKEN: ERRORS.USERNAME_TAKEN,
+  USERNAME_REQUIRED: ERRORS.USERNAME_REQUIRED,
+  USERNAME_INVALID: ERRORS.USERNAME_INVALID,
   DEVICE_REQUIRED: ERRORS.DEVICE_NOT_REGISTERED,
   INVALID_CODE: ERRORS.VERIFICATION_CODE_INVALID,
   PHONE_REGISTERED: ERRORS.USER_PHONE_REGISTERED,

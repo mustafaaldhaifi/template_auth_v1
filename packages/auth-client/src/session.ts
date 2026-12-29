@@ -1,4 +1,4 @@
-import { AUTH_ERRORS, type AuthFields, type AuthResponse, type RefreshResponse, type SessionMetadata, type Tokens } from '@musta/auth-types';
+import { AUTH_ERRORS, type AuthFields, type AuthResponse, type RefreshResponse, type SessionMetadata, type Tokens } from '@mustafaaldhaifi/auth-types';
 import type { AuthClientOptions } from './options';
 
 import { ApiError, type AuthRequestSender } from './request';

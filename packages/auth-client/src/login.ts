@@ -1,4 +1,4 @@
-import type { LoginFields, Restoration } from '@musta/auth-types';
+import type { LoginFields, Restoration } from '@mustafaaldhaifi/auth-types';
 import type { AuthRequestSender } from './request';
 import { SessionEnded, type SessionManager } from './session';
 

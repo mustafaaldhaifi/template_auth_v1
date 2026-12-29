@@ -1,1 +1,1 @@
-export type { CodeSender } from "@musta/auth-core";
+export type { CodeSender } from "@mustafaaldhaifi/auth-core";

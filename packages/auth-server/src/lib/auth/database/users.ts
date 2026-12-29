@@ -1,4 +1,4 @@
-import type { Profile } from "@musta/auth-types";
+import type { Profile } from "@mustafaaldhaifi/auth-types";
 import { phoneInbox } from "../delivery/phone-code-sender";
 import { randomUUID } from "node:crypto";
 import { getDb } from "../../db/neon/db";

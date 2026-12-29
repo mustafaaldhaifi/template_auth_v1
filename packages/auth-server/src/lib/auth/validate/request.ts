@@ -1,1 +1,1 @@
-export * from "@musta/auth-core/validation/request";
+export * from "@mustafaaldhaifi/auth-core/validation/request";

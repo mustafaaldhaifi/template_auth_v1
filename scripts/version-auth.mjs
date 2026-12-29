@@ -2,7 +2,7 @@ import { readFileSync, writeFileSync } from 'node:fs';
 
 const packages = ['auth-types', 'auth-client', 'auth-core', 'auth-ui', 'auth-server'].map(name => `packages/${name}`);
 packages.push('shared');
-const packageName = path => path === 'shared' ? '@musta/auth-config' : `@musta/${path.split('/').at(-1)}`;
+const packageName = path => path === 'shared' ? '@mustafaaldhaifi/auth-config' : `@mustafaaldhaifi/${path.split('/').at(-1)}`;
 const consumers = ['client', 'server', ...packages];
 const lockPath = 'package-lock.json';
 const changelogPath = 'packages/CHANGELOG.md';

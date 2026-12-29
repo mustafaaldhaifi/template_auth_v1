@@ -1,7 +1,7 @@
-import { decrypt as decryptWithKey, encrypt as encryptWithKey } from "@musta/auth-core/crypto/encryption";
+import { decrypt as decryptWithKey, encrypt as encryptWithKey } from "@mustafaaldhaifi/auth-core/crypto/encryption";
 import { loadEnvConfig } from "@next/env";
 
-export { create_random, hashValue, SCRYPT_HASH_PATTERN, verifyValue } from "@musta/auth-core/crypto/password";
+export { create_random, hashValue, SCRYPT_HASH_PATTERN, verifyValue } from "@mustafaaldhaifi/auth-core/crypto/password";
 
 let encryptionKey: Buffer | undefined;
 

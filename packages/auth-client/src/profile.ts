@@ -1,4 +1,4 @@
-import type { AccountSession, DeletionCredential, Profile, SessionAction } from '@musta/auth-types';
+import type { AccountSession, DeletionCredential, Profile, SessionAction } from '@mustafaaldhaifi/auth-types';
 import { readAttempt, type Attempt } from './attempt';
 import { restoreTime } from './request';
 import type { SessionManager } from './session';
@@ -16,6 +16,8 @@ export function createProfile({ protectedRequest }: SessionManager) {
     const profile = await protectedRequest('profile', {});
     if (typeof profile?.id !== 'string' || typeof profile.first_name !== 'string' ||
         typeof profile.last_name !== 'string' || (profile.email !== null && typeof profile.email !== 'string') ||
+        (profile.username != null && typeof profile.username !== 'string') ||
+        (profile.username_change_after != null && !Number.isFinite(Date.parse(profile.username_change_after))) ||
         (profile.phone != null && typeof profile.phone !== 'string') ||
         (profile.google_email != null && typeof profile.google_email !== 'string') ||
         (profile.has_password !== undefined && typeof profile.has_password !== 'boolean') ||
@@ -24,6 +26,11 @@ export function createProfile({ protectedRequest }: SessionManager) {
       throw new Error('invalidProfileData');
     }
     return profile;
+  }
+
+  async function setUsername(username: string) {
+    const data = await protectedRequest('profile', { action: 'set_username', username });
+    if (data?.success !== true) throw new Error('requestFailed');
   }
 
   async function deleteAccount(credential: DeletionCredential) {
@@ -66,7 +73,7 @@ export function createProfile({ protectedRequest }: SessionManager) {
   }
 
   return {
-    getProfile, deleteAccount, requestProfilePhone, verifyProfilePhone,
+    getProfile, setUsername, deleteAccount, requestProfilePhone, verifyProfilePhone,
     previewGoogleLink, confirmGoogleLink, manageSessions,
   };
 }

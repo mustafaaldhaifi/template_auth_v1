@@ -1,24 +1,39 @@
-# @musta/auth-ui
+# @mustafaaldhaifi/auth-ui
 
-Optional Expo SDK 58 UI for the Musta auth client. This is a private TypeScript
-workspace package. Run npm install from the repository root to link the packages.
-Apps with custom screens can depend directly on @musta/auth-client and
-@musta/auth-types without importing this package or its Expo dependencies.
+Optional Expo SDK 58 UI for the Musta auth client. Install @mustafaaldhaifi/auth-ui in
+an Expo Router project with compatible peers. For custom forms without Expo,
+use @mustafaaldhaifi/auth-client directly.
 
 ## Integration
 
-Use the peer dependencies in package.json and configure the public environment
-variables shown in ../../client/.env.example. Keep the host app's Google native
-configuration, web API proxy and Expo Router session guards. The UI does not
-register routes or enforce server permissions.
+Use the peer dependencies listed in package.json. Configure the host's Google
+native plugin, web API proxy and Expo Router session guards. This package
+does not register routes or enforce permissions.
 
-The working integration is in ../../client/src/app/_layout.tsx. Mount
+For installed packages, pass the public settings via the Expo app config.
+Expo does not inline EXPO_PUBLIC values in node_modules. Merge this example
+into your app.config.js and keep any existing extra values.
+
+~~~js
+extra: {
+  ...config.extra,
+  auth: {
+    API_URL: process.env.EXPO_PUBLIC_API_URL,
+    WEB_ORIGIN: process.env.EXPO_PUBLIC_WEB_ORIGIN,
+    GOOGLE_WEB_CLIENT_ID: process.env.EXPO_PUBLIC_GOOGLE_WEB_CLIENT_ID,
+    GOOGLE_IOS_CLIENT_ID: process.env.EXPO_PUBLIC_GOOGLE_IOS_CLIENT_ID,
+    TURNSTILE_SITE_KEY: process.env.EXPO_PUBLIC_TURNSTILE_SITE_KEY,
+  },
+},
+~~~
+
+Only public values belong here. Mount
 AuthUIProvider once above navigation. Supply the same feature flags as the
 server. AuthContext.Provider receives the current first name and the host's
 signedIn(firstName) and signedOut() callbacks after session restoration.
 
 ~~~tsx
-import { AuthContext, AuthUIProvider } from '@musta/auth-ui';
+import { AuthContext, AuthUIProvider } from '@mustafaaldhaifi/auth-ui';
 
 <AuthUIProvider
   features={AUTH_FEATURES}
@@ -42,7 +57,7 @@ messages that format a number.
 Re-export only the screens wanted in the host's existing route files, e.g.
 
 ~~~tsx
-export { LoginScreen as default } from '@musta/auth-ui';
+export { LoginScreen as default } from '@mustafaaldhaifi/auth-ui';
 ~~~
 
 The built-in Expo Router links expect /login, /register, /forgot-password,

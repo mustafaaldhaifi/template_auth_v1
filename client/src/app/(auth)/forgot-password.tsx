@@ -1,1 +1,1 @@
-export { ForgotPasswordScreen as default } from '@musta/auth-ui';
+export { ForgotPasswordScreen as default } from '@mustafaaldhaifi/auth-ui';

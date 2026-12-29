@@ -1,5 +1,5 @@
-import { createLogin } from "@musta/auth-core";
-import { AUTH_FEATURES } from "@musta/auth-config";
+import { createLogin } from "@mustafaaldhaifi/auth-core";
+import { AUTH_FEATURES } from "../../../features";
 import { restorationPrompt } from "../account-deletion";
 import { authenticateWithStrategy } from "./strategies/resolver";
 
