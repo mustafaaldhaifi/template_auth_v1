@@ -26,6 +26,7 @@ export interface CodeDependencies {
     read(input: CodeLookup): Promise<SentCodeRow | null>;
     readLatest(identifier: string, deviceId: number, type: string): Promise<SentCodeRow | null>;
     replaceActive(input: ActiveCode & CodeLookup & { payload?: SentCodeRow["payload"] }): Promise<ActiveCode | null>;
+    // Compare against the supplied snapshot so a concurrent resend cannot be overwritten.
     renewSignup(record: SentCodeRow, hashCode: string): Promise<ActiveCode | null>;
     expire(id: string, hashCode: string): Promise<void>;
   };
@@ -50,6 +51,7 @@ export interface SessionDependencies {
       tokenHash: string, lifetimeSeconds: number, restoreBefore?: string,
     ): Promise<{ id: string; expiresAt: number; firstName: string } | null>;
     revoke(id: string): Promise<unknown>;
+    // Replace the digest only if the supplied session and previous digest are still active.
     rotateRefresh(
       oldHash: string, newHash: string, id: string, userId: string, installationId: string, platform: number,
     ): Promise<boolean>;

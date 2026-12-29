@@ -2,7 +2,7 @@ import type { CodeResponse } from "@musta/auth-types";
 import { AUTH_FEATURES, contactEnabled } from "../../../../../shared/auth-features";
 import type { NextRequest } from "next/server";
 import { verifyTurnstile } from "../../../../lib/auth/security/turnstile";
-import { resendSignupCode } from "../../../../lib/auth/registration/resend-code";
+import { resendSignupCode } from "../../../../lib/auth/registration/signup";
 import { readRequestContext } from "../../../../lib/auth/request/read-request-context";
 import { resendCodeSchema } from "./schema";
 import { ERRORS } from "../../../../lib/auth/errors/codes";

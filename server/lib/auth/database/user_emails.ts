@@ -38,7 +38,7 @@ export class UserEmails_T_MS {
       SELECT e.user_id FROM user_emails e JOIN users u ON u.id = e.user_id
       WHERE e.email = ${email} AND u.deletion_requested_at IS NULL
     `;
-    return account;
+    return account as { user_id: string } | undefined;
   }
 
   /** Reads the first user email matching the address. */

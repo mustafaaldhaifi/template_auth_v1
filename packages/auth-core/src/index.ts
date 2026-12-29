@@ -4,3 +4,4 @@ export { createRegistration, type RegistrationResult } from "./registration";
 export { createRecovery } from "./recovery";
 export { createSessions } from "./sessions";
 export type { CodeDependencies, CodeSender, RefreshCredentials, SessionDependencies } from "./ports";
+export { verifyTurnstile, type ChallengeAction } from "./security/turnstile";

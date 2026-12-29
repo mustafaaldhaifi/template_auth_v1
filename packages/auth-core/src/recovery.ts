@@ -13,7 +13,7 @@ export function createRecovery({
   codes: Pick<CodeDependencies["codes"], "replaceActive" | "expire">;
   recoveryCooldown: number;
   reserve(key: string, seconds: number): Promise<boolean>;
-  readAccount(contact: Contact): Promise<{ user_id: string } | null>;
+  readAccount(contact: Contact): Promise<{ user_id: string } | undefined>;
   readRecovery(id: string, identifier: string, installationId: string, platform: number): Promise<RecoveryAttempt | null>;
   completeRecovery(attempt: RecoveryAttempt, passwordHash: string): Promise<boolean>;
 }) {

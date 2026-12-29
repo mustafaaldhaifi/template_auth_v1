@@ -3,7 +3,7 @@ import { AUTH_FEATURES, contactEnabled } from "../../../../../shared/auth-featur
 import type { NextRequest } from "next/server";
 import { ERRORS } from "../../../../lib/auth/errors/codes";
 import { errorResponse } from "../../../../lib/auth/errors/requests";
-import { resetPassword } from "../../../../lib/auth/recovery/reset-password";
+import { resetPassword } from "../../../../lib/auth/recovery/request-code";
 import { readRequestContext } from "../../../../lib/auth/request/read-request-context";
 import { resetPasswordSchema } from "./schema";
 

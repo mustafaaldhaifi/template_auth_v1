@@ -1,3 +1,1 @@
-export interface CodeSender {
-  send(identifier: string, code: string, purpose?: "signup" | "recovery"): Promise<void>;
-}
+export type { CodeSender } from "@musta/auth-core";

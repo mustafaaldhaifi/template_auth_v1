@@ -39,7 +39,7 @@ export class UserPhones_T_MS {
         AND signup.payload->>'phone_inbox' = ${phoneInbox}
         AND signup.payload->>'user_id' = p.user_id::text
     `;
-    return account;
+    return account as { user_id: string } | undefined;
   }
 
   /** Updates a phone number by row ID and reports whether it exists. */

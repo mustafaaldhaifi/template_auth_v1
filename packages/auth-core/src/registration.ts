@@ -3,11 +3,11 @@ import { randomUUID } from "node:crypto";
 import { z } from "zod";
 import { create_random as createRandom, hashValue, SCRYPT_HASH_PATTERN, verifyValue } from "./crypto/password";
 import { signupNameSchema } from "./validation/request";
-import type { CodeDependencies, Contact, SentCodeRow, SignupPayload } from "./ports";
+import type { CodeDependencies, CodeSender, Contact, SentCodeRow, SignupPayload } from "./ports";
 
-export const SIGNUP_CODE_TYPE = "signup";
+const SIGNUP_CODE_TYPE = "signup";
 
-export const signupPayloadSchema = z.object({
+const signupPayloadSchema = z.object({
   first_name: signupNameSchema,
   last_name: signupNameSchema,
   password_hash: z.string().regex(SCRYPT_HASH_PATTERN),
@@ -26,7 +26,14 @@ export type RegistrationResult =
     };
 
 type Input = { identifier: Contact };
-type RegisterInput = Input & { first_name: string; last_name: string; password: string; code_identifier?: string; platform_id: number; device_detail: DeviceDetail };
+type RegisterInput = Input & {
+  first_name: string;
+  last_name: string;
+  password: string;
+  code_identifier?: string;
+  platform_id: number;
+  device_detail: DeviceDetail;
+};
 type ResendCodeInput = Input & { code_identifier: string };
 type VerifyCodeInput = ResendCodeInput & { code: string };
 
@@ -36,6 +43,7 @@ export function createRegistration({
   phoneInbox: string | null;
   isPhoneRegistered(phone: string): Promise<boolean>;
   isEmailReserved(email: string): Promise<boolean>;
+  // Consume the verified code and create the account in the same transaction.
   completeSignup(record: SentCodeRow, payload: SignupPayload): Promise<"CREATED" | "INVALID_CODE" | "PHONE_REGISTERED" | "EMAIL_REGISTERED">;
 }) {
   async function isIdentifierRegistered({ type, value }: RegisterInput["identifier"]) {

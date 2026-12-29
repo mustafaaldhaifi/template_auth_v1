@@ -1,3 +1,4 @@
+import type { RefreshCredentials } from "@musta/auth-core";
 import type { NextRequest } from "next/server";
 import { createHash } from "node:crypto";
 import { AuthSessions_T_MS } from "../database/auth_sessions";
@@ -16,7 +17,7 @@ import { checkJWT } from "../jwt/jwtms";
  * 4. Preserve the session on key outages and require a signed, matching, expired access JWT.
  * 5. Match the refresh digest to a live session and the signed access-token identity.
  */
-export async function readRefreshToken(request: NextRequest) {
+export async function readRefreshToken(request: NextRequest): Promise<RefreshCredentials | Response> {
   // STEP 1: Refresh requests must never generate a new installation.
   const context = await readRequestContext(request, refreshRequestSchema);
   if (context instanceof Response) return context;
