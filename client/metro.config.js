@@ -1,7 +1,6 @@
 const { getDefaultConfig } = require('expo/metro-config');
 
 const config = getDefaultConfig(__dirname);
-config.watchFolders = [...(config.watchFolders ?? []), require('node:path').resolve(__dirname, '../shared')];
 const server = process.env.EXPO_PUBLIC_API_URL?.trim().replace(/\/+$/, '');
 const enhance = config.server.enhanceMiddleware;
 

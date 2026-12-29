@@ -1,0 +1,21 @@
+{
+  "name": "template-auth",
+  "version": "1.0.0",
+  "private": true,
+  "workspaces": [
+    "client",
+    "server"
+  ],
+  "scripts": {
+    "dev:client": "npm run start --workspace=client --",
+    "dev:server": "npm run dev --workspace=server --",
+    "web": "npm run web --workspace=client --",
+    "android": "npm run android --workspace=client --",
+    "ios": "npm run ios --workspace=client --",
+    "build:web": "npm run build:web --workspace=client --",
+    "build:server": "npm run build --workspace=server --",
+    "lint": "npm run lint --workspaces",
+    "typecheck": "npm run typecheck --workspaces",
+    "db:migrate": "npm run db:migrate --workspace=server"
+  }
+}

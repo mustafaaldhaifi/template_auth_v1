@@ -3,9 +3,9 @@
 ## Set up a new project
 
 1. Create an empty Neon database and choose a role that can create tables in `public`.
-2. From `server/`, install dependencies with `npm ci` using Node.js 22.4+ or 24.
-3. Set `NEON_DATABASE_URL` in `.env.local` to the **new project's database**. Check that your shell does not override it. The command converts a standard Neon pooled hostname to its direct endpoint.
-4. Run `npm run db:migrate` from `server/`. Run it again to check that it reports `Database is up to date.`
+2. From the repository root, install both workspaces with `npm ci` using Node.js 24.
+3. Set `NEON_DATABASE_URL` in `server/.env.local` to the **new project's database**. Check that your shell does not override it. The command converts a standard Neon pooled hostname to its direct endpoint.
+4. Run `npm run db:migrate` from the repository root. Run it again to check that it reports `Database is up to date.`
 
 The command creates ten application tables, their constraints and indexes, and
 `public.auth_schema_migrations`. The only initial rows outside the migration
