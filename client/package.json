@@ -3,6 +3,8 @@
   "version": "1.0.0",
   "main": "expo-router/entry",
   "dependencies": {
+    "@musta/auth-client": "1.0.0",
+    "@musta/auth-types": "1.0.0",
     "@expo/ui": "~58.2.0",
     "@react-native-google-signin/google-signin": "^17.0.0",
     "expo": "~58.1.4",

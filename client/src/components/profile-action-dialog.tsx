@@ -1,3 +1,4 @@
+import { AUTH_ERRORS } from '@musta/auth-types';
 import { parseDigits } from 'libphonenumber-js';
 import { useEffect, useRef, useState } from 'react';
 import {
@@ -9,11 +10,11 @@ import { useAppearance } from '@/hooks/use-appearance';
 import { useAuth } from '@/hooks/use-auth';
 import { errorKey, useLanguage } from '@/hooks/use-language';
 import { useTurnstile } from '@/hooks/use-turnstile';
-import type { Attempt } from '@/services/auth/attempt';
-import { confirmGoogleLink, previewGoogleLink, requestProfilePhone, verifyProfilePhone } from '@/services/auth/profile';
-import { requestRecovery, resetPassword } from '@/services/auth/recovery';
-import { ApiError } from '@/services/auth/request';
-import { clearSession, SessionEnded } from '@/services/auth/session';
+import {
+  type Attempt, confirmGoogleLink, previewGoogleLink, requestProfilePhone,
+  verifyProfilePhone, requestRecovery, resetPassword, ApiError, clearSession,
+  SessionEnded,
+} from '@/services/auth';
 import { AuthInput } from './auth/AuthInput';
 import { usePhoneDraft } from './auth/ContactField';
 import { GoogleButton } from './auth/GoogleButton';
@@ -124,10 +125,10 @@ export function ProfileActionDialog({ action, email, hasPassword, onClose, onSav
       // STEP 4: Allow a fresh credential if the selected Google token expired.
       if (cause instanceof SessionEnded) return signedOut();
       if (cause instanceof ApiError) {
-        if (cause.code === 5006) { setNow(Date.now()); setRetryAt(Date.now() + 30000); }
-        if (cause.code === 4002) return setError('profilePhoneTaken');
-        if (cause.code === 1017 || cause.code === 1018) { setGoogle(undefined); setPassword(''); }
-        if (cause.code === 1018) return setError('profileGoogleTaken');
+        if (cause.code === AUTH_ERRORS.RECOVERY_COOLDOWN) { setNow(Date.now()); setRetryAt(Date.now() + 30000); }
+        if (cause.code === AUTH_ERRORS.USER_PHONE_REGISTERED) return setError('profilePhoneTaken');
+        if (cause.code === AUTH_ERRORS.GOOGLE_INVALID || cause.code === AUTH_ERRORS.GOOGLE_CONFLICT) { setGoogle(undefined); setPassword(''); }
+        if (cause.code === AUTH_ERRORS.GOOGLE_CONFLICT) return setError('profileGoogleTaken');
       }
       setError(errorKey(cause, 'requestFailed'));
     } finally {

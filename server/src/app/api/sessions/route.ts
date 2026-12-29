@@ -1,3 +1,4 @@
+import type { SessionsResponse, SessionAction, RequestContext } from "@musta/auth-types";
 import { AUTH_FEATURES } from "../../../../../shared/auth-features";
 import type { NextRequest } from "next/server";
 import { z } from "zod";
@@ -12,7 +13,9 @@ const schema = z.discriminatedUnion("action", [
   z.object({ platform_id: platformSchema, action: z.literal("list") }),
   z.object({ platform_id: platformSchema, action: z.literal("revoke"), session_id: z.string().regex(/^[1-9]\d{0,18}$/) }),
   z.object({ platform_id: platformSchema, action: z.literal("revoke_others") }),
-]);
+]) satisfies z.ZodType<SessionAction & RequestContext>;
+
+export type RequestBody = z.input<typeof schema>;
 
 /**
  * Manage sessions for the authenticated account.
@@ -44,7 +47,7 @@ export async function POST(request: NextRequest): Promise<Response> {
     // STEP 3: Reject a session that ended while the request was in flight.
     const sessions = await AuthSessions_T_MS.listActive(userId, sessionId);
     if (!sessions.some(row => row.is_current)) return errorResponse(ERRORS.AUTH_SESSION_INVALID);
-    return Response.json({ sessions }, { headers: { "Cache-Control": "private, no-store" } });
+    return Response.json({ sessions } satisfies SessionsResponse, { headers: { "Cache-Control": "private, no-store" } });
   } catch {
     return errorResponse(ERRORS.SYSTEM_INTERNAL_ERROR);
   }

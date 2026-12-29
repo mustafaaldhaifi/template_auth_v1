@@ -1,3 +1,4 @@
+import type { RefreshResponse } from "@musta/auth-types";
 import { NextResponse, type NextRequest } from "next/server";
 import { readRefreshToken } from "../../../../lib/auth/sessions/read-refresh-token";
 import { rotateSession } from "../../../../lib/auth/sessions/session";
@@ -28,14 +29,14 @@ export async function POST(request: NextRequest): Promise<Response> {
     // STEP 3: Preserve the login transport policy for each platform.
     const headers = { "Cache-Control": "no-store" };
     if (credentials.platform !== 3) {
-      return NextResponse.json({
+      return NextResponse.json<RefreshResponse>({
         access_token: tokens.accessToken,
         ...tokens.metadata,
         installation_id: credentials.installationId,
         refresh_token: tokens.refreshToken,
       }, { headers });
     }
-    const response = NextResponse.json({ success: true, ...tokens.metadata }, { headers });
+    const response = NextResponse.json<RefreshResponse>({ success: true, ...tokens.metadata }, { headers });
     const cookie = {
       httpOnly: true, secure: true, sameSite: "strict",
       expires: new Date(tokens.sessionExpiresAt * 1000),

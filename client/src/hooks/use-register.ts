@@ -5,8 +5,9 @@ import { useTurnstile } from './use-turnstile';
 import type { TranslationKey } from '@/constants/en';
 import { errorKey } from '@/hooks/use-language';
 import {
-  register, resendCode, restoreAttempt, saveAttempt, verificationTimes, verifyCode, type Attempt, type Signup,
-} from '@/services/auth/register';
+  register, resendCode, restoreAttempt, saveAttempt, verificationTimes, verifyCode,
+  type Attempt, type Signup,
+} from '@/services/auth';
 
 type Action = { type: 'register'; input: Signup } | { type: 'verify'; code: string }
   | { type: 'resend' } | { type: 'cancel' };

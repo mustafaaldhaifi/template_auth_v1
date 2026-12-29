@@ -1,3 +1,4 @@
+import { AUTH_ERRORS } from '@musta/auth-types';
 import { AUTH_FEATURES, contactEnabled } from '@/constants/auth-features';
 import { usePhoneDraft } from '@/components/auth/ContactField';
 import { router, useFocusEffect } from 'expo-router';
@@ -5,9 +6,10 @@ import { useCallback, useEffect, useRef, useState } from 'react';
 
 import type { TranslationKey } from '@/constants/en';
 import { errorKey } from '@/hooks/use-language';
-import { restoreAttempt, saveAttempt, verificationTimes, type Attempt } from '@/services/auth/attempt';
-import { requestRecovery, resetPassword } from '@/services/auth/recovery';
-import { ApiError } from '@/services/auth/request';
+import {
+  restoreAttempt, saveAttempt, verificationTimes, type Attempt, requestRecovery,
+  resetPassword, ApiError,
+} from '@/services/auth';
 import { useTurnstile } from './use-turnstile';
 
 type Operation = 'send' | 'reset' | 'change';
@@ -140,7 +142,7 @@ export function useRecovery() {
       if (operation === 'reset') setComplete(true);
     } catch (cause) {
       // STEP 4: A server cooldown can also originate on another device.
-      if (cause instanceof ApiError && cause.code === 5006) {
+      if (cause instanceof ApiError && cause.code === AUTH_ERRORS.RECOVERY_COOLDOWN) {
         setNow(Date.now());
         setRetryAt(Date.now() + 30000);
       }

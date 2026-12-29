@@ -1,3 +1,4 @@
+import type { SuccessResponse } from "@musta/auth-types";
 import { AUTH_FEATURES, contactEnabled } from "../../../../../shared/auth-features";
 import type { NextRequest } from "next/server";
 import { ERRORS } from "../../../../lib/auth/errors/codes";
@@ -24,7 +25,7 @@ export async function POST(request: NextRequest): Promise<Response> {
     // STEP 2: Signal success only after the transaction commits.
     const changed = await resetPassword(context.body, context.installationId);
     if (!changed) return errorResponse(ERRORS.VERIFICATION_CODE_INVALID);
-    return Response.json({ success: true }, { headers: { "Cache-Control": "no-store" } });
+    return Response.json({ success: true } satisfies SuccessResponse, { headers: { "Cache-Control": "no-store" } });
   } catch {
     // STEP 3: Never log the reset body or SQL parameters.
     return errorResponse(ERRORS.SYSTEM_INTERNAL_ERROR);

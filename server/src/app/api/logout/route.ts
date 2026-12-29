@@ -1,3 +1,4 @@
+import type { SuccessResponse } from "@musta/auth-types";
 import { NextResponse, type NextRequest } from "next/server";
 import { z } from "zod";
 import { AuthSessions_T_MS } from "../../../../lib/auth/database/auth_sessions";
@@ -8,6 +9,8 @@ import { readRequestContext } from "../../../../lib/auth/request/read-request-co
 import { platformSchema } from "../../../../lib/auth/validate/request";
 
 const logoutSchema = z.object({ platform_id: platformSchema });
+
+export type RequestBody = z.input<typeof logoutSchema>;
 
 /**
  * End only the session identified by the signed access token.
@@ -39,7 +42,7 @@ export async function POST(request: NextRequest): Promise<Response> {
     }
 
     // STEP 3: The refresh cookie can be cleared even though its path excludes this route.
-    const response = NextResponse.json({ success: true }, { headers: { "Cache-Control": "no-store" } });
+    const response = NextResponse.json({ success: true } satisfies SuccessResponse, { headers: { "Cache-Control": "no-store" } });
     if (browser) {
       const options = { httpOnly: true, secure: true, sameSite: "strict", maxAge: 0 } as const;
       response.cookies.set("access_token", "", { ...options, path: "/api" });

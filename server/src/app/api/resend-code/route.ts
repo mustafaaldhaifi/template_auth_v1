@@ -1,3 +1,4 @@
+import type { CodeResponse } from "@musta/auth-types";
 import { AUTH_FEATURES, contactEnabled } from "../../../../../shared/auth-features";
 import type { NextRequest } from "next/server";
 import { verifyTurnstile } from "../../../../lib/auth/security/turnstile";
@@ -40,7 +41,7 @@ export async function POST(request: NextRequest): Promise<Response> {
     if (!result.success) {
       return errorResponse(RESEND_ERRORS[result.error]);
     }
-    return Response.json({ code_identifier: result.code_identifier, expire_at: result.expire_at });
+    return Response.json({ code_identifier: result.code_identifier, expire_at: result.expire_at } satisfies CodeResponse<Date>);
   } catch (error) {
     // STEP 3: Omit provider and database messages that may contain private data.
     console.error("Signup resend failed", error instanceof Error ? error.name : "UnknownError");

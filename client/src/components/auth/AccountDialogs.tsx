@@ -1,3 +1,4 @@
+import { AUTH_ERRORS } from '@musta/auth-types';
 import { AUTH_FEATURES } from '@/constants/auth-features';
 import { useRef, useState, type ReactNode } from 'react';
 import {
@@ -9,10 +10,10 @@ import { useAppearance } from '@/hooks/use-appearance';
 import { useAuth } from '@/hooks/use-auth';
 import { errorKey, useLanguage } from '@/hooks/use-language';
 import { useTurnstile } from '@/hooks/use-turnstile';
-import { restoreAccount, type Restoration } from '@/services/auth/login';
-import { deleteAccount, type Profile } from '@/services/auth/profile';
-import { ApiError, restoreTime } from '@/services/auth/request';
-import { clearSession, SessionEnded } from '@/services/auth/session';
+import {
+  restoreAccount, type Restoration, deleteAccount, type Profile, ApiError, restoreTime,
+  clearSession, SessionEnded,
+} from '@/services/auth';
 import { AuthInput } from './AuthInput';
 import { GoogleButton } from './GoogleButton';
 
@@ -116,7 +117,7 @@ export function DeleteAccountDialog({ profile, close }: { profile: Profile; clos
     } catch (cause) {
       // STEP 3: A rejected Google token must be selected again.
       if (cause instanceof SessionEnded) return signedOut();
-      if (cause instanceof ApiError && cause.code === 1017) {
+      if (cause instanceof ApiError && cause.code === AUTH_ERRORS.GOOGLE_INVALID) {
         setToken('');
         setError('deleteGoogleMismatch');
       } else setError(errorKey(cause, 'requestFailed'));

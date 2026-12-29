@@ -1,3 +1,4 @@
+import { AUTH_VALIDATION, VERIFICATION_CODE_LENGTH } from "@musta/auth-core";
 /** Server policy defaults. Credentials and deployment overrides stay in the environment. */
 export const SERVER_CONFIG = {
   jwt: {
@@ -27,7 +28,7 @@ export const SERVER_CONFIG = {
     maxCauseDepth: 2,
   },
   verification: {
-    codeLength: 6,
+    codeLength: VERIFICATION_CODE_LENGTH,
     expirationMinutes: 5,
     signupLifetimeHours: 24,
     recoveryCooldownSeconds: 30,
@@ -41,16 +42,7 @@ export const SERVER_CONFIG = {
   account: {
     restorationHours: 720,
   },
-  validation: {
-    newPasswordMinLength: 8,
-    passwordMaxLength: 128,
-    emailMaxLength: 254,
-    nameMaxLength: 80,
-    deviceNameMaxLength: 100,
-    osVersionMaxLength: 50,
-    googleTokenMaxLength: 8192,
-    googleSubjectMaxLength: 255,
-  },
+  validation: AUTH_VALIDATION,
   rateLimits: {
     // Redis rate-limit rules express both duration and block in seconds.
     login: {

@@ -5,7 +5,7 @@ import { ActivityIndicator, Keyboard, Pressable, Text, View } from 'react-native
 import { AuthInput } from '@/components/auth/AuthInput';
 import { useAppearance } from '@/hooks/use-appearance';
 import type { useRegister } from '@/hooks/use-register';
-import { codeLifetimeMinutes, verificationTimes, type Attempt } from '@/services/auth/register';
+import { codeLifetimeMinutes, verificationTimes, type Attempt } from '@/services/auth';
 
 import { useLanguage } from '@/hooks/use-language';
 

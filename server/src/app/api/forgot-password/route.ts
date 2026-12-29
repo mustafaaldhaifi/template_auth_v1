@@ -1,3 +1,4 @@
+import type { IssuedCode } from "@musta/auth-types";
 import { AUTH_FEATURES, contactEnabled } from "../../../../../shared/auth-features";
 import { SERVER_CONFIG } from "../../../../lib/config/constants";
 import { after, NextResponse, type NextRequest } from "next/server";
@@ -43,7 +44,7 @@ export async function POST(request: NextRequest): Promise<Response> {
         console.error("Password recovery processing failed");
       }
     });
-    const response = NextResponse.json(browser ? attempt : { ...attempt, installation_id: installationId }, {
+    const response = NextResponse.json<IssuedCode<Date>>(browser ? attempt : { ...attempt, installation_id: installationId }, {
       status: 202, headers: { "Cache-Control": "no-store" },
     });
     if (browser && generated) {

@@ -10,7 +10,7 @@ import { AppearanceProvider, useAppearance } from '@/hooks/use-appearance';
 import { AnimatedSplashOverlay } from '@/components/animated-icon';
 import { LanguageProvider, useLanguage } from '@/hooks/use-language';
 import { AuthContext } from '@/hooks/use-auth';
-import { readSession, SessionEnded } from '@/services/auth/session';
+import { readSession, SessionEnded } from '@/services/auth';
 
 SplashScreen.preventAutoHideAsync();
 

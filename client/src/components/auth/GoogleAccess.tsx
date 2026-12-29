@@ -1,3 +1,4 @@
+import { AUTH_ERRORS } from '@musta/auth-types';
 import { AUTH_FEATURES, passwordEnabled, recoveryEnabled } from '@/constants/auth-features';
 import { router, useFocusEffect } from 'expo-router';
 import { useCallback, useRef, useState } from 'react';
@@ -7,8 +8,7 @@ import { useAppearance } from '@/hooks/use-appearance';
 import { useAuth } from '@/hooks/use-auth';
 import { errorKey, useLanguage } from '@/hooks/use-language';
 import { useTurnstile } from '@/hooks/use-turnstile';
-import { loginWithGoogle, type Restoration } from '@/services/auth/login';
-import { ApiError } from '@/services/auth/request';
+import { loginWithGoogle, type Restoration, ApiError } from '@/services/auth';
 import { RestoreAccountDialog } from './AccountDialogs';
 import { AuthInput } from './AuthInput';
 import { GoogleButton } from './GoogleButton';
@@ -76,10 +76,10 @@ export function GoogleAccess({ source, verification, disabled, clearError }: Pro
       if (AUTH_FEATURES.accountRestoration && cause instanceof ApiError && cause.restoreBefore) {
         clearLink();
         setRestore({ provider: 'google', id_token: token, restore_before: cause.restoreBefore });
-      } else if (!link && cause instanceof ApiError && cause.code === 1016 && cause.linkEmail) {
+      } else if (!link && cause instanceof ApiError && cause.code === AUTH_ERRORS.GOOGLE_LINK_REQUIRED && cause.linkEmail) {
         setLink({ token, email: cause.linkEmail });
       } else {
-        if (link && cause instanceof ApiError && [1017, 1018].includes(cause.code)) clearLink();
+        if (link && cause instanceof ApiError && (cause.code === AUTH_ERRORS.GOOGLE_INVALID || cause.code === AUTH_ERRORS.GOOGLE_CONFLICT)) clearLink();
         setError(errorKey(cause, 'googleFailed'));
       }
       // STEP 3: A failed link remounts its own challenge when busy clears.

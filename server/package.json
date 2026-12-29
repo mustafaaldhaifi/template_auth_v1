@@ -11,6 +11,8 @@
     "lint": "eslint"
   },
   "dependencies": {
+    "@musta/auth-core": "1.0.0",
+    "@musta/auth-types": "1.0.0",
     "@neondatabase/serverless": "^1.2.2",
     "drizzle-orm": "^0.45.4",
     "google-auth-library": "^11.4.1",

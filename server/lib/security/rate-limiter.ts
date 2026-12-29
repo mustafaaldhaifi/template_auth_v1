@@ -1,3 +1,4 @@
+import type { AuthErrorResponse } from "@musta/auth-types";
 import { SERVER_CONFIG } from "../config/constants";
 import { createHash, randomUUID } from "node:crypto";
 import { isIP } from "node:net";
@@ -11,7 +12,7 @@ type Identifiers = Partial<Record<(typeof rateLimits)[Route]["rules"][number]["f
 
 function limitedResponse({ code, status, message }: ErrorDefinition, ms: number) {
   const retryAfter = Math.max(1, Math.ceil(ms / 1000));
-  return Response.json({ code, message, retry_after: retryAfter }, {
+  return Response.json({ code, message, retry_after: retryAfter } satisfies AuthErrorResponse, {
     status, headers: { "Retry-After": String(retryAfter), "Cache-Control": "no-store" },
   });
 }

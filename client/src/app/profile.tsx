@@ -12,9 +12,8 @@ import { DeleteAccountDialog } from '@/components/auth/AccountDialogs';
 import { SettingsHeader } from '@/components/settings-header';
 import { ProfileActionDialog, type ProfileAction } from '@/components/profile-action-dialog';
 import { useAuth } from '@/hooks/use-auth';
-import { logout } from '@/services/auth/logout';
+import { logout, type Profile } from '@/services/auth';
 import { useAccountProfile } from '@/hooks/use-account-profile';
-import type { Profile } from '@/services/auth/profile';
 
 /**
  * Present contacts and offer additions for the signed-in account.

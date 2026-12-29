@@ -1,3 +1,4 @@
+import type { CodeResponse, SuccessResponse } from "@musta/auth-types";
 import { SERVER_CONFIG } from "../config/constants";
 import { create_random as createRandom, verifyValue } from "./crypto/cryptoms";
 import { getDb } from "../db/neon/db";
@@ -41,7 +42,7 @@ export async function requestPhone(owner: Owner, installationId: string, phone: 
   // STEP 3: The delivery address is configured exclusively on the server.
   try {
     await new PhoneCodeSender().send(phone, code, purpose);
-    return Response.json({ code_identifier: saved.id, expire_at: saved.expire_after },
+    return Response.json({ code_identifier: saved.id, expire_at: saved.expire_after } satisfies CodeResponse<Date>,
       { headers: { "Cache-Control": "no-store" } });
   } catch {
     await SentCodes_T_MS.expire(saved.id, saved.hash_code);
@@ -92,7 +93,7 @@ export async function verifyPhone(owner: Owner, installationId: string, phone: s
       SELECT id, ${owner.userId}, identifier, clock_timestamp() AT TIME ZONE 'UTC' FROM claimed
       RETURNING id`,
     ]);
-    return rows.length === 1 ? Response.json({ success: true }) : invalid();
+    return rows.length === 1 ? Response.json({ success: true } satisfies SuccessResponse) : invalid();
   } catch (error) {
     if (error instanceof Error && "code" in error && error.code === "23505") {
       return errorResponse(ERRORS.USER_PHONE_REGISTERED);

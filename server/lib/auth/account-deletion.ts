@@ -1,3 +1,4 @@
+import type { DeleteResponse, AuthErrorResponse } from "@musta/auth-types";
 import { AUTH_FEATURES } from "../../../shared/auth-features";
 import { SERVER_CONFIG } from "../config/constants";
 import { NextResponse } from "next/server";
@@ -28,7 +29,7 @@ export async function restorationPrompt(userId: string) {
 
   // STEP 2: Login must be repeated with explicit confirmation.
   const { code, status } = ERRORS.ACCOUNT_RESTORE_REQUIRED;
-  return Response.json({ code, restore_before: row.restore_before },
+  return Response.json({ code, restore_before: row.restore_before } satisfies AuthErrorResponse,
     { status, headers: { "Cache-Control": "no-store" } });
 }
 
@@ -98,7 +99,7 @@ export async function deleteAccount(
   if (!rows.length) return errorResponse(ERRORS.AUTH_SESSION_INVALID);
 
   // STEP 4: Return the applicable deadline and expire cookies on their original paths.
-  const response = NextResponse.json({ success: true, restore_before: AUTH_FEATURES.accountRestoration ? rows[0].restore_before : null },
+  const response = NextResponse.json<DeleteResponse>({ success: true, restore_before: AUTH_FEATURES.accountRestoration ? rows[0].restore_before : null },
     { headers: { "Cache-Control": "no-store" } });
   if (browser) {
     const options = { httpOnly: true, secure: true, sameSite: "strict", maxAge: 0 } as const;

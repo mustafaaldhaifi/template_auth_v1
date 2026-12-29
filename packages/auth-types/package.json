@@ -1,0 +1,11 @@
+{
+  "name": "@musta/auth-types",
+  "version": "1.0.0",
+  "private": true,
+  "main": "./src/errors.ts",
+  "types": "./src/index.ts",
+  "sideEffects": false,
+  "scripts": {
+    "typecheck": "tsc --noEmit"
+  }
+}

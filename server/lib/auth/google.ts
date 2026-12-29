@@ -1,3 +1,4 @@
+import type { GooglePreview, SuccessResponse, AuthErrorResponse } from "@musta/auth-types";
 import { AUTH_FEATURES } from "../../../shared/auth-features";
 import { SERVER_CONFIG } from "../config/constants";
 import { randomUUID } from "node:crypto";
@@ -84,7 +85,7 @@ export async function authenticateGoogle(token: string, password?: string, resto
       if (account.disabled || account.provider_id || !account.password_hash) return errorResponse(ERRORS.GOOGLE_CONFLICT);
       if (!password) return Response.json({
         code: ERRORS.GOOGLE_LINK_REQUIRED.code, email,
-      }, { status: 409, headers: { "Cache-Control": "no-store" } });
+      } satisfies AuthErrorResponse, { status: 409, headers: { "Cache-Control": "no-store" } });
       const result = await checkRateLimit("login", { value: email }, async () => {
         if (!await verifyValue(password, account.password_hash)) return null;
         const [row] = await sql`
@@ -162,7 +163,7 @@ export async function linkGoogle(userId: string, sessionId: string, token: strin
     FROM user_passwords p WHERE p.user_id = ${userId} AND ${available}
   `;
   if (!account) return errorResponse(ERRORS.GOOGLE_CONFLICT);
-  if (!password) return Response.json({ google_email: email }, { headers: { "Cache-Control": "no-store" } });
+  if (!password) return Response.json({ google_email: email } satisfies GooglePreview, { headers: { "Cache-Control": "no-store" } });
 
   // STEP 3: Recheck the password snapshot and live session after acquiring the email lock.
   try {
@@ -182,7 +183,7 @@ export async function linkGoogle(userId: string, sessionId: string, token: strin
     });
     // STEP 4: A failed confirmation never changes the primary email or issues a new session.
     if (result instanceof Response) return result;
-    return result ? Response.json({ success: true }) : errorResponse(ERRORS.AUTH_INVALID_CREDENTIALS);
+    return result ? Response.json({ success: true } satisfies SuccessResponse) : errorResponse(ERRORS.AUTH_INVALID_CREDENTIALS);
   } catch (error) {
     if (error instanceof Error && "code" in error && error.code === "23505") {
       return errorResponse(ERRORS.GOOGLE_CONFLICT);

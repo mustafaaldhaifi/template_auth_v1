@@ -31,6 +31,8 @@ const profileSchema = z.discriminatedUnion("action", [
   }),
 ]);
 
+export type RequestBody = z.input<typeof profileSchema>;
+
 /**
  * Read or update a profile, or request logical deletion.
  * 1. Validate the installation, browser origin and requested profile action.

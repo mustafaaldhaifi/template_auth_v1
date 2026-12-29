@@ -1,3 +1,4 @@
+import type { SuccessResponse } from "@musta/auth-types";
 import { AUTH_FEATURES, contactEnabled } from "../../../../../shared/auth-features";
 import type { NextRequest } from "next/server";
 import { readRequestContext } from "../../../../lib/auth/request/read-request-context";
@@ -31,7 +32,7 @@ export async function POST(request: NextRequest): Promise<Response> {
 
     // STEP 2: A successful signup leaves login to the client.
     const result = await verifySignupCode(body, installationId);
-    if (result === "CREATED") return Response.json({ success: true }, { status: 201 });
+    if (result === "CREATED") return Response.json({ success: true } satisfies SuccessResponse, { status: 201 });
     return errorResponse(VERIFICATION_ERRORS[result]);
   } catch (error) {
     // STEP 3: Database errors may contain private query parameters.

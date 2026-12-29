@@ -1,3 +1,4 @@
+import type { AccountSession } from "@musta/auth-types";
 import { SERVER_CONFIG } from "../../config/constants";
 import { getDb } from "../../db/neon/db";
 import type { DeviceDetail } from "../validate/request";
@@ -112,13 +113,14 @@ export class AuthSessions_T_MS {
   /** Return only display fields for live sessions owned by the signed-in user. */
   static async listActive(userId: string, currentId: string) {
     const sql = getDb();
-    return sql`
+    const rows = await sql`
       SELECT s.id::text AS id, s.id = ${currentId} AS is_current, s.created_at,
              d.platform_id, d.detail->>'name' AS device_name, d.detail->>'os_version' AS os_version
       FROM auth_sessions s JOIN devices d ON d.id = s.device_id
       WHERE s.user_id = ${userId} AND s.revoked_at IS NULL AND s.expires_at > now()
       ORDER BY is_current DESC, s.created_at DESC, s.id DESC
     `;
+    return rows as AccountSession[];
   }
 
   /** Only the explicit "others" target may revoke multiple sessions. */

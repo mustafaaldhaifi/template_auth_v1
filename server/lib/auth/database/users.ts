@@ -1,3 +1,4 @@
+import type { Profile } from "@musta/auth-types";
 import { phoneInbox } from "../delivery/phone-code-sender";
 import { randomUUID } from "node:crypto";
 import { getDb } from "../../db/neon/db";
@@ -95,7 +96,7 @@ export class Users_T_MS {
       FROM users u
       WHERE u.id = ${userId} AND u.deletion_requested_at IS NULL
     `;
-    return profile ?? null;
+    return (profile as Profile | undefined) ?? null;
   }
 
   /**

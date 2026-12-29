@@ -1,3 +1,4 @@
+import type { LoginResponse } from "@musta/auth-types";
 import { SERVER_CONFIG } from "../../config/constants";
 import { NextResponse } from "next/server";
 import { ERRORS } from "../errors/codes";
@@ -20,7 +21,7 @@ export function buildLoginResponse(tokens: LoginTokens, { installationId, browse
   // STEP 1: Prevent caching on both platforms.
   const headers = { "Cache-Control": "no-store" };
   if (!browser) {
-    return NextResponse.json({
+    return NextResponse.json<LoginResponse>({
       access_token: tokens.accessToken,
       ...tokens.metadata,
       installation_id: installationId,
@@ -29,7 +30,7 @@ export function buildLoginResponse(tokens: LoginTokens, { installationId, browse
   }
 
   // STEP 2: Only session metadata and the installation ID belong in the browser payload.
-  const response = NextResponse.json({ installationId, success: true, ...tokens.metadata }, { headers });
+  const response = NextResponse.json<LoginResponse>({ installationId, success: true, ...tokens.metadata }, { headers });
   const cookie = { httpOnly: true, secure: true, sameSite: "strict" } as const;
   if (generated) {
     response.cookies.set("installation_id", installationId, {

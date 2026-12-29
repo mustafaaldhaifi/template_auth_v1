@@ -1,3 +1,4 @@
+import { AUTH_ERRORS } from '@musta/auth-types';
 import { AUTH_FEATURES, passwordEnabled, registrationEnabled, recoveryEnabled } from '@/constants/auth-features';
 import { Link, useFocusEffect } from 'expo-router';
 import { SymbolView } from 'expo-symbols';
@@ -15,8 +16,7 @@ import { AuthInput } from '@/components/auth/AuthInput';
 import { ContactField, usePhoneDraft } from '@/components/auth/ContactField';
 import { useAppearance } from '@/hooks/use-appearance';
 import { errorKey, useLanguage } from '@/hooks/use-language';
-import { login, type Restoration } from '@/services/auth/login';
-import { ApiError } from '@/services/auth/request';
+import { login, type Restoration, ApiError } from '@/services/auth';
 import { useAuth } from '@/hooks/use-auth';
 import { useTurnstile } from '@/hooks/use-turnstile';
 
@@ -91,8 +91,8 @@ export default function LoginScreen() {
         setRestore({ identifier, password, restore_before: cause.restoreBefore });
         setPassword('');
         setVisible(false);
-      } else if (cause instanceof ApiError && (cause.code === 1014 || cause.code === 1015) && cause.retryAfter) {
-        setLimitedIdentifier(cause.code === 1015 ? identifier : '');
+      } else if (cause instanceof ApiError && (cause.code === AUTH_ERRORS.LOGIN_RATE_LIMITED || cause.code === AUTH_ERRORS.LOGIN_VALUE_LIMITED) && cause.retryAfter) {
+        setLimitedIdentifier(cause.code === AUTH_ERRORS.LOGIN_VALUE_LIMITED ? identifier : '');
         setRemaining(cause.retryAfter);
         setRetryAt(Date.now() + cause.retryAfter * 1000);
       } else {

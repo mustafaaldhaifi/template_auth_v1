@@ -1,3 +1,4 @@
+const { AUTH_ERRORS } = require('@musta/auth-types');
 const { getDefaultConfig } = require('expo/metro-config');
 
 const config = getDefaultConfig(__dirname);
@@ -22,7 +23,7 @@ config.server.enhanceMiddleware = (middleware, metro) => {
     const localOrigin = (req.socket.encrypted ? 'https://' : 'http://') + req.headers.host;
     if (req.headers.origin !== localOrigin ||
         (req.headers['sec-fetch-site'] && req.headers['sec-fetch-site'] !== 'same-origin')) {
-      res.writeHead(403, { 'Content-Type': 'application/json' }).end('{"code":1008}');
+      res.writeHead(403, { 'Content-Type': 'application/json' }).end(JSON.stringify({ code: AUTH_ERRORS.AUTH_ORIGIN_REJECTED }));
       return;
     }
 

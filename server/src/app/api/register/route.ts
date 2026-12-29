@@ -1,3 +1,4 @@
+import type { IssuedCode } from "@musta/auth-types";
 import { AUTH_FEATURES, contactEnabled } from "../../../../../shared/auth-features";
 import { SERVER_CONFIG } from "../../../../lib/config/constants";
 import type { NextRequest } from "next/server";
@@ -21,7 +22,8 @@ function registrationResponse(result: RegistrationResult, installationId: string
     return errorResponse(REGISTRATION_ERRORS[result.error]);
   }
   const code = { code_identifier: result.code_identifier, expire_at: result.expire_at };
-  return Response.json(isBrowser ? code : { installation_id: installationId, ...code });
+  const payload: IssuedCode<Date> = isBrowser ? code : { installation_id: installationId, ...code };
+  return Response.json(payload);
 }
 
 /**

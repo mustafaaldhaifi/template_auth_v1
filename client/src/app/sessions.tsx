@@ -11,8 +11,7 @@ import { useAppearance } from '@/hooks/use-appearance';
 import { errorKey, useLanguage } from '@/hooks/use-language';
 import { SettingsHeader } from '@/components/settings-header';
 import { useAuth } from '@/hooks/use-auth';
-import { SessionEnded } from '@/services/auth/session';
-import { manageSessions, type AccountSession, type SessionAction } from '@/services/auth/sessions';
+import { SessionEnded, manageSessions, type AccountSession, type SessionAction } from '@/services/auth';
 
 const platforms = { 1: 'android', 2: 'ios', 3: 'webBrowser' } as const;
 
