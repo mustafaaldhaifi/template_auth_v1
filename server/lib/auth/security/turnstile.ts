@@ -3,7 +3,12 @@ import { SERVER_CONFIG } from "../../config/constants";
 import { z } from "zod";
 import { getWebOrigin } from "./browser-origin";
 
-export const turnstileToken = z.string().trim().min(1).max(SERVER_CONFIG.turnstile.tokenMaxLength).optional();
+export const turnstileToken = z
+  .string()
+  .trim()
+  .min(1)
+  .max(SERVER_CONFIG.turnstile.tokenMaxLength)
+  .optional();
 
 export function verifyTurnstile(token: string | undefined, action: ChallengeAction) {
   return verifyChallenge(token, action, {

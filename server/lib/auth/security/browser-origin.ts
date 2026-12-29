@@ -23,7 +23,8 @@ export function hasTrustedOrigin(request: NextRequest): boolean {
   const trustedSite = site === null || site === "same-origin";
   if (!trustedOrigin || !trustedSite) {
     // NOTE: Never log cookies, authorization headers or request bodies.
-    const receivedOrigin = origin && URL.canParse(origin) && new URL(origin).origin === origin ? origin : null;
+    const receivedOrigin =
+      origin && URL.canParse(origin) && new URL(origin).origin === origin ? origin : null;
     console.warn("auth_origin_rejected", {
       receivedOrigin,
       backendOrigin: request.nextUrl.origin,
