@@ -5,16 +5,16 @@ import {
   ActivityIndicator, Keyboard, KeyboardAvoidingView, Modal, Platform, Pressable, ScrollView, Text, View,
 } from 'react-native';
 
-import type { TranslationKey } from '@/constants/en';
-import { useAppearance } from '@/hooks/use-appearance';
-import { useAuth } from '@/hooks/use-auth';
-import { errorKey, useLanguage } from '@/hooks/use-language';
-import { useTurnstile } from '@/hooks/use-turnstile';
+import type { TranslationKey } from '../constants/en';
+import { useAppearance } from '../hooks/use-appearance';
+import { useAuth } from '../hooks/use-auth';
+import { errorKey, useLanguage } from '../hooks/use-language';
+import { useTurnstile } from '../hooks/use-turnstile';
 import {
   type Attempt, confirmGoogleLink, previewGoogleLink, requestProfilePhone,
   verifyProfilePhone, requestRecovery, resetPassword, ApiError, clearSession,
   SessionEnded,
-} from '@/services/auth';
+} from '../services/auth';
 import { AuthInput } from './auth/AuthInput';
 import { usePhoneDraft } from './auth/ContactField';
 import { GoogleButton } from './auth/GoogleButton';

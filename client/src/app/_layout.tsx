@@ -1,3 +1,4 @@
+import { useAppearance, useLanguage, AuthContext, readSession, SessionEnded, AuthUIProvider } from '@musta/auth-ui';
 import { AUTH_FEATURES } from '@/constants/auth-features';
 import { DarkTheme, DefaultTheme, Stack, ThemeProvider } from 'expo-router';
 import * as SplashScreen from 'expo-splash-screen';
@@ -5,12 +6,7 @@ import { StatusBar } from 'expo-status-bar';
 import { useCallback, useEffect, useState } from 'react';
 import { ActivityIndicator, Platform, Pressable, Text, View } from 'react-native';
 
-import { AppearanceProvider, useAppearance } from '@/hooks/use-appearance';
-
 import { AnimatedSplashOverlay } from '@/components/animated-icon';
-import { LanguageProvider, useLanguage } from '@/hooks/use-language';
-import { AuthContext } from '@/hooks/use-auth';
-import { readSession, SessionEnded } from '@/services/auth';
 
 SplashScreen.preventAutoHideAsync();
 
@@ -23,7 +19,7 @@ const detailOptions = Platform.OS === 'web' ? {} : {
 type Session = { status: 'checking' | 'guest' | 'storageError' } | { status: 'member'; firstName: string };
 
 export default function RootLayout() {
-  return <LanguageProvider><AppearanceProvider><Navigation /></AppearanceProvider></LanguageProvider>;
+  return <AuthUIProvider features={AUTH_FEATURES}><Navigation /></AuthUIProvider>;
 }
 
 /**

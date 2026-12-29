@@ -1,10 +1,9 @@
+import { useLanguage, useAppearance } from '@musta/auth-ui';
 import { Tabs } from 'expo-router';
 import { SymbolView } from 'expo-symbols';
 import { Platform, useWindowDimensions } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
-import { useLanguage } from '@/hooks/use-language';
-import { useAppearance } from '@/hooks/use-appearance';
 
 export default function AppTabs() {
   const { colors } = useAppearance();

@@ -1,11 +1,9 @@
+import { useAppearance, useLanguage, useAuth } from '@musta/auth-ui';
 import { router } from 'expo-router';
 import { SymbolView } from 'expo-symbols';
 import { Pressable, ScrollView, Text, View } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 
-import { useAppearance } from '@/hooks/use-appearance';
-import { useLanguage } from '@/hooks/use-language';
-import { useAuth } from '@/hooks/use-auth';
 
 export default function HomeScreen() {
   const { colors } = useAppearance();

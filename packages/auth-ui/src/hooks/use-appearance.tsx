@@ -1,9 +1,10 @@
+import type { AuthUIProps } from '../provider';
 import * as SecureStore from 'expo-secure-store';
-import { createContext, useContext, useEffect, useState, type ReactNode } from 'react';
+import { createContext, useContext, useEffect, useState } from 'react';
 import { Platform } from 'react-native';
 
-import { dark, light } from '@/components/auth/registration-styles';
-import { useColorScheme } from '@/hooks/use-color-scheme';
+import { dark, light } from '../components/auth/registration-styles';
+import { useColorScheme } from '../hooks/use-color-scheme';
 
 const key = 'app.appearance';
 const web = Platform.OS === 'web';
@@ -35,7 +36,7 @@ function readPreference(): Preference {
  * 2. Follow the device only in system mode and match browser controls.
  * 3. Apply choices immediately even if storage is unavailable.
  */
-export function AppearanceProvider({ children }: { children: ReactNode }) {
+export function AppearanceProvider({ children, theme }: Pick<AuthUIProps, 'children' | 'theme'>) {
   // STEP 1: Keep the first web render consistent with static HTML.
   const [preference, setPreference] = useState<Preference>(() => web ? 'system' : readPreference());
   const [saveFailed, setSaveFailed] = useState(false);
@@ -46,7 +47,8 @@ export function AppearanceProvider({ children }: { children: ReactNode }) {
   // STEP 2: A manual preference overrides subsequent system changes.
   const system = useColorScheme();
   const scheme = preference === 'system' ? (system === 'dark' ? 'dark' : 'light') : preference;
-  const colors = scheme === 'dark' ? dark : light;
+  const palette = scheme === 'dark' ? dark : light;
+  const colors = theme?.[scheme] ? { ...palette, ...theme[scheme] } : palette;
   useEffect(() => {
     if (web) document.documentElement.style.colorScheme = scheme;
   }, [scheme]);

@@ -1,10 +1,10 @@
 import { useFocusEffect } from 'expo-router';
 import { useCallback, useState } from 'react';
 
-import type { TranslationKey } from '@/constants/en';
-import { errorKey } from '@/hooks/use-language';
-import { useAuth } from '@/hooks/use-auth';
-import { getProfile, type Profile, SessionEnded } from '@/services/auth';
+import type { TranslationKey } from '../constants/en';
+import { errorKey } from '../hooks/use-language';
+import { useAuth } from '../hooks/use-auth';
+import { getProfile, type Profile, SessionEnded } from '../services/auth';
 
 /**
  * Load account details for a focused screen.

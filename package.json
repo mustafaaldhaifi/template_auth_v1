@@ -15,7 +15,7 @@
     "ios": "npm run ios --workspace=client --",
     "build:web": "npm run build:web --workspace=client --",
     "build:server": "npm run build --workspace=server --",
-    "lint": "npm run lint --workspace=client --workspace=server",
+    "lint": "npm run lint --workspace=client --workspace=server --workspace=@musta/auth-ui",
     "typecheck": "npm run typecheck --workspaces",
     "db:migrate": "npm run db:migrate --workspace=server",
     "release:check": "node scripts/version-auth.mjs --check",

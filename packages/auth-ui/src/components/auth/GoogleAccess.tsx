@@ -1,14 +1,14 @@
 import { AUTH_ERRORS } from '@musta/auth-types';
-import { AUTH_FEATURES, passwordEnabled, recoveryEnabled } from '@/constants/auth-features';
+import { useAuthFeatures } from '../../provider';
 import { router, useFocusEffect } from 'expo-router';
 import { useCallback, useRef, useState } from 'react';
 import { ActivityIndicator, Keyboard, KeyboardAvoidingView, Modal, Platform, Pressable, ScrollView, Text, View } from 'react-native';
-import type { TranslationKey } from '@/constants/en';
-import { useAppearance } from '@/hooks/use-appearance';
-import { useAuth } from '@/hooks/use-auth';
-import { errorKey, useLanguage } from '@/hooks/use-language';
-import { useTurnstile } from '@/hooks/use-turnstile';
-import { loginWithGoogle, type Restoration, ApiError } from '@/services/auth';
+import type { TranslationKey } from '../../constants/en';
+import { useAppearance } from '../../hooks/use-appearance';
+import { useAuth } from '../../hooks/use-auth';
+import { errorKey, useLanguage } from '../../hooks/use-language';
+import { useTurnstile } from '../../hooks/use-turnstile';
+import { loginWithGoogle, type Restoration, ApiError } from '../../services/auth';
 import { RestoreAccountDialog } from './AccountDialogs';
 import { AuthInput } from './AuthInput';
 import { GoogleButton } from './GoogleButton';
@@ -28,6 +28,7 @@ type Props = {
  * 3. Offer recovery only when email recovery is enabled.
  */
 export function GoogleAccess({ source, verification, disabled, clearError }: Props) {
+  const { AUTH_FEATURES, passwordEnabled, recoveryEnabled } = useAuthFeatures();
   // STEP 1: Discard the pending link on cancellation or loss of focus.
   const { colors } = useAppearance();
   const { styles, t } = useLanguage();

@@ -4,10 +4,10 @@ import {
   FlatList, Keyboard, KeyboardAvoidingView, Modal, Platform, Pressable, StyleSheet, Text, View,
 } from 'react-native';
 
-import { AuthInput } from '@/components/auth/AuthInput';
-import { countries } from '@/constants/countries';
-import { useAppearance } from '@/hooks/use-appearance';
-import { useLanguage } from '@/hooks/use-language';
+import { AuthInput } from '../../components/auth/AuthInput';
+import { countries } from '../../constants/countries';
+import { useAppearance } from '../../hooks/use-appearance';
+import { useLanguage } from '../../hooks/use-language';
 
 type Props = {
   disabled: boolean;

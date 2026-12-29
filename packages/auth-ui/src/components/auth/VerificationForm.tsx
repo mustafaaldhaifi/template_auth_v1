@@ -1,13 +1,14 @@
+import { AuthLogo } from '../../provider';
 import { SymbolView } from 'expo-symbols';
 import { useEffect, useState } from 'react';
 import { ActivityIndicator, Keyboard, Pressable, Text, View } from 'react-native';
 
-import { AuthInput } from '@/components/auth/AuthInput';
-import { useAppearance } from '@/hooks/use-appearance';
-import type { useRegister } from '@/hooks/use-register';
-import { codeLifetimeMinutes, verificationTimes, type Attempt } from '@/services/auth';
+import { AuthInput } from '../../components/auth/AuthInput';
+import { useAppearance } from '../../hooks/use-appearance';
+import type { useRegister } from '../../hooks/use-register';
+import { codeLifetimeMinutes, verificationTimes, type Attempt } from '../../services/auth';
 
-import { useLanguage } from '@/hooks/use-language';
+import { useLanguage } from '../../hooks/use-language';
 
 type Props = ReturnType<typeof useRegister> & { attempt: Attempt };
 
@@ -44,7 +45,7 @@ export function VerificationForm({ attempt, run, loading, reset, verification }:
     <>
       <View style={styles.header}>
         <View style={[styles.badge, { backgroundColor: colors.soft }]}>
-          <SymbolView name={{ ios: 'envelope', android: 'mail', web: 'mail' }} size={32} tintColor={colors.accent} />
+          <AuthLogo><SymbolView name={{ ios: 'envelope', android: 'mail', web: 'mail' }} size={32} tintColor={colors.accent} /></AuthLogo>
         </View>
         <Text accessibilityRole="header" style={[styles.title, { color: colors.ink }]}>{t(/^\+\d+$/.test(attempt.identifier) ? 'verifyPhone' : 'verifyEmail')}</Text>
         <Text style={[styles.subtitle, { color: colors.muted }]}>

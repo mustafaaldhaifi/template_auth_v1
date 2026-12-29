@@ -166,8 +166,8 @@ flowchart TD
 
 | المرحلة | الملفات |
 |---|---|
-| الواجهة | [شاشة الدخول](client/src/app/%28auth%29/login.tsx) · [Google](client/src/components/auth/GoogleAccess.tsx) |
-| إرسال الطلب وتخزين الرد | [login.ts](client/src/services/auth/login.ts) · [request.ts](client/src/services/auth/request.ts) · [session.ts](client/src/services/auth/session.ts) |
+| الواجهة | [شاشة الدخول](packages/auth-ui/src/screens/LoginScreen.tsx) · [Google](packages/auth-ui/src/components/auth/GoogleAccess.tsx) |
+| إرسال الطلب وتخزين الرد | [login.ts](packages/auth-client/src/login.ts) · [request.ts](packages/auth-client/src/request.ts) · [session.ts](packages/auth-client/src/session.ts) |
 | معالج الدخول والتحقق | [route.ts](server/src/app/api/login/route.ts) · [schema.ts](server/src/app/api/login/schema.ts) · [سياق الطلب](server/lib/auth/request/read-request-context.ts) |
 | إثبات الهوية | [كلمة المرور](server/lib/db/neon/db.ts) · [Google](server/lib/auth/google.ts) · [Turnstile](server/lib/auth/security/turnstile.ts) |
 | الجلسات | [إصدار وتجديد الرموز](server/lib/auth/sessions/session.ts) · [قاعدة البيانات](server/lib/auth/database/auth_sessions.ts) · [مدة JWT](server/lib/auth/jwt/jwtms.ts) · [الاستعادة](server/lib/auth/account-deletion.ts) |

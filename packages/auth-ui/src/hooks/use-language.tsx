@@ -1,10 +1,11 @@
+import type { AuthUIProps } from '../provider';
 import * as SecureStore from 'expo-secure-store';
-import { createContext, useContext, useEffect, useState, type ReactNode } from 'react';
+import { createContext, useContext, useEffect, useState } from 'react';
 import { AppState, Platform } from 'react-native';
 
-import { localizedStyles } from '@/components/auth/registration-styles';
-import { ar } from '@/constants/ar';
-import { en, type TranslationKey } from '@/constants/en';
+import { localizedStyles } from '../components/auth/registration-styles';
+import { ar } from '../constants/ar';
+import { en, type TranslationKey } from '../constants/en';
 
 const translations = { ar, en };
 
@@ -51,7 +52,7 @@ const LanguageContext = createContext<LanguageState | null>(null);
  * 2. Resolve a supported language and update document metadata.
  * 3. Apply the selection even when local storage is unavailable.
  */
-export function LanguageProvider({ children }: { children: ReactNode }) {
+export function LanguageProvider({ children, messages }: Pick<AuthUIProps, 'children' | 'messages'>) {
   const [system, setSystem] = useState<Language>(() => web ? 'en' : systemLanguage());
   const [preference, setPreference] = useState<Preference>(() => web ? 'system' : readLanguage());
   const [saveFailed, setSaveFailed] = useState(false);
@@ -81,7 +82,7 @@ export function LanguageProvider({ children }: { children: ReactNode }) {
   }, [language, rtl]);
 
   function t(key: TranslationKey, count?: number) {
-    const text = translations[language][key];
+    const text = messages?.[language]?.[key] ?? translations[language][key];
     return count === undefined ? text : text.replace('{count}', String(count));
   }
 

@@ -2,8 +2,8 @@ import { router } from 'expo-router';
 import { SymbolView } from 'expo-symbols';
 import { Platform, Pressable, StyleSheet, Text, View } from 'react-native';
 
-import { useAppearance } from '@/hooks/use-appearance';
-import { useLanguage } from '@/hooks/use-language';
+import { useAppearance } from '../hooks/use-appearance';
+import { useLanguage } from '../hooks/use-language';
 
 export function SettingsHeader({ title }: { title: string }) {
   const { colors } = useAppearance();

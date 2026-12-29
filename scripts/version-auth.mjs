@@ -1,6 +1,6 @@
 import { readFileSync, writeFileSync } from 'node:fs';
 
-const packages = ['auth-types', 'auth-client', 'auth-core'].map(name => `packages/${name}`);
+const packages = ['auth-types', 'auth-client', 'auth-core', 'auth-ui'].map(name => `packages/${name}`);
 const consumers = ['client', 'server', ...packages];
 const lockPath = 'package-lock.json';
 const changelogPath = 'packages/CHANGELOG.md';

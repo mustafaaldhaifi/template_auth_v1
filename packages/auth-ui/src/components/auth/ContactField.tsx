@@ -1,11 +1,11 @@
-import { AUTH_FEATURES } from '@/constants/auth-features';
+import { useAuthFeatures } from '../../provider';
 import { parsePhoneNumberFromString, type CountryCode } from 'libphonenumber-js';
 import { useState, type ReactNode } from 'react';
 import { Keyboard, Pressable, Text, View } from 'react-native';
 
-import { PhoneField } from '@/components/auth/PhoneField';
-import { useAppearance } from '@/hooks/use-appearance';
-import { useLanguage } from '@/hooks/use-language';
+import { PhoneField } from '../../components/auth/PhoneField';
+import { useAppearance } from '../../hooks/use-appearance';
+import { useLanguage } from '../../hooks/use-language';
 
 const labels = {
   login: ['signInWithPhone', 'signInWithEmail'],
@@ -32,6 +32,7 @@ type Props = {
 };
 
 export function ContactField({ draft, clearError, purpose, byPhone, disabled, onToggle, children }: Props) {
+  const { AUTH_FEATURES } = useAuthFeatures();
   const { colors } = useAppearance();
   const { styles, t } = useLanguage();
   const { country, setCountry, phone, setPhone } = draft;

@@ -1,6 +1,6 @@
 import { useEffect, useMemo } from 'react';
 import { WebView } from 'react-native-webview';
-import type { WidgetProps } from '@/hooks/use-turnstile';
+import type { WidgetProps } from '../../hooks/use-turnstile';
 
 const origin = process.env.EXPO_PUBLIC_WEB_ORIGIN?.trim().replace(/\/+$/, '');
 const baseUrl = origin && /^https?:\/\/[^/?#@\s]+$/i.test(origin) ? origin + '/' : undefined;

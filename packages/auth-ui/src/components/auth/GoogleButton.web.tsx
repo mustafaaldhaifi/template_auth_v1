@@ -1,7 +1,7 @@
 import { useFocusEffect } from 'expo-router';
 import { useCallback, useEffect, useRef, useState } from 'react';
-import { useAppearance } from '@/hooks/use-appearance';
-import { useLanguage } from '@/hooks/use-language';
+import { useAppearance } from '../../hooks/use-appearance';
+import { useLanguage } from '../../hooks/use-language';
 import type { GoogleButtonProps } from './GoogleButton';
 
 type Identity = {

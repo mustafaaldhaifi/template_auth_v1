@@ -4,7 +4,7 @@ import * as Device from 'expo-device';
 import * as SecureStore from 'expo-secure-store';
 import { Platform } from 'react-native';
 
-import type { TranslationKey } from '@/constants/en';
+import type { TranslationKey } from '../../constants/en';
 
 export { ApiError, SessionEnded, codeLifetimeMinutes, restoreTime, verificationTimes } from '@musta/auth-client';
 export type { Attempt, Signup } from '@musta/auth-client';

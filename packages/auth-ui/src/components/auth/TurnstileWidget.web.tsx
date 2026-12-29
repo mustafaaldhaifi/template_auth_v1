@@ -1,5 +1,5 @@
 import { useEffect, useRef } from 'react';
-import type { WidgetProps } from '@/hooks/use-turnstile';
+import type { WidgetProps } from '../../hooks/use-turnstile';
 
 type Turnstile = {
   render: (container: HTMLElement, options: Record<string, unknown>) => string;

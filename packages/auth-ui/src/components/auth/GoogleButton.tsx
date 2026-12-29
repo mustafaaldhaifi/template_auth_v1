@@ -1,8 +1,8 @@
 import Constants from 'expo-constants';
 import { useRef } from 'react';
 import { Platform, Text } from 'react-native';
-import { useAppearance } from '@/hooks/use-appearance';
-import { useLanguage } from '@/hooks/use-language';
+import { useAppearance } from '../../hooks/use-appearance';
+import { useLanguage } from '../../hooks/use-language';
 
 export type GoogleButtonProps = {
   clientId: string;

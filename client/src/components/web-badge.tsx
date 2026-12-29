@@ -1,8 +1,8 @@
+import { useAppearance } from '@musta/auth-ui';
 import { version } from 'expo/package.json';
 import { Image } from 'expo-image';
 import { StyleSheet } from 'react-native';
 
-import { useAppearance } from '@/hooks/use-appearance';
 import { ThemedText } from './themed-text';
 import { ThemedView } from './themed-view';
 

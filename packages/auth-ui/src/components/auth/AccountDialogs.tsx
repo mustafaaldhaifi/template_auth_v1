@@ -1,19 +1,19 @@
 import { AUTH_ERRORS } from '@musta/auth-types';
-import { AUTH_FEATURES } from '@/constants/auth-features';
+import { useAuthFeatures } from '../../provider';
 import { useRef, useState, type ReactNode } from 'react';
 import {
   ActivityIndicator, Keyboard, KeyboardAvoidingView, Modal, Platform, Pressable, ScrollView, Text, View,
 } from 'react-native';
 
-import type { TranslationKey } from '@/constants/en';
-import { useAppearance } from '@/hooks/use-appearance';
-import { useAuth } from '@/hooks/use-auth';
-import { errorKey, useLanguage } from '@/hooks/use-language';
-import { useTurnstile } from '@/hooks/use-turnstile';
+import type { TranslationKey } from '../../constants/en';
+import { useAppearance } from '../../hooks/use-appearance';
+import { useAuth } from '../../hooks/use-auth';
+import { errorKey, useLanguage } from '../../hooks/use-language';
+import { useTurnstile } from '../../hooks/use-turnstile';
 import {
   restoreAccount, type Restoration, deleteAccount, type Profile, ApiError, restoreTime,
   clearSession, SessionEnded,
-} from '@/services/auth';
+} from '../../services/auth';
 import { AuthInput } from './AuthInput';
 import { GoogleButton } from './GoogleButton';
 
@@ -82,6 +82,7 @@ function AccountDialog({ title, hint, deadline, children, error, busy, disabled,
  * 3. Show a deadline only when restoration is available or allow a corrected credential.
  */
 export function DeleteAccountDialog({ profile, close }: { profile: Profile; close: () => void }) {
+  const { AUTH_FEATURES } = useAuthFeatures();
   // STEP 1: Selecting a Google identity never submits the deletion request.
   const { colors } = useAppearance();
   const { styles, t } = useLanguage();

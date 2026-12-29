@@ -1,15 +1,15 @@
 import { AUTH_ERRORS } from '@musta/auth-types';
-import { AUTH_FEATURES, contactEnabled } from '@/constants/auth-features';
-import { usePhoneDraft } from '@/components/auth/ContactField';
+import { useAuthFeatures } from '../provider';
+import { usePhoneDraft } from '../components/auth/ContactField';
 import { router, useFocusEffect } from 'expo-router';
 import { useCallback, useEffect, useRef, useState } from 'react';
 
-import type { TranslationKey } from '@/constants/en';
-import { errorKey } from '@/hooks/use-language';
+import type { TranslationKey } from '../constants/en';
+import { errorKey } from '../hooks/use-language';
 import {
   restoreAttempt, saveAttempt, verificationTimes, type Attempt, requestRecovery,
   resetPassword, ApiError,
-} from '@/services/auth';
+} from '../services/auth';
 import { useTurnstile } from './use-turnstile';
 
 type Operation = 'send' | 'reset' | 'change';
@@ -21,6 +21,7 @@ type Operation = 'send' | 'reset' | 'change';
  * 3. Serialize recovery actions for the selected contact.
  */
 export function useRecovery() {
+  const { AUTH_FEATURES, contactEnabled } = useAuthFeatures();
   const [attempt, setAttempt] = useState<Attempt | null>(null);
   const [ready, setReady] = useState(false);
   const draft = usePhoneDraft();
@@ -64,7 +65,7 @@ export function useRecovery() {
       if (active) setError('recoveryRestoreFailed');
     }).finally(() => { if (active) setReady(true); });
     return () => { active = false; };
-  }, []);
+  }, [contactEnabled]);
 
   // STEP 2: Use absolute deadlines so a reload cannot restart the cooldown.
   const resendAt = Math.max(attempt?.resendAt ?? 0, retryAt);

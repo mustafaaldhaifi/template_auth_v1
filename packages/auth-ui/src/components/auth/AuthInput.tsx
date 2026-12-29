@@ -1,7 +1,7 @@
 import { StyleSheet, Text, TextInput, View, type TextInputProps } from 'react-native';
 
-import { useAppearance } from '@/hooks/use-appearance';
-import { useLanguage } from '@/hooks/use-language';
+import { useAppearance } from '../../hooks/use-appearance';
+import { useLanguage } from '../../hooks/use-language';
 
 type Props = Omit<TextInputProps, 'style' | 'placeholderTextColor'> & {
   kind?: 'name' | 'credential' | 'code';

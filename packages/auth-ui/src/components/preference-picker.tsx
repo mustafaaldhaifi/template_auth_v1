@@ -1,8 +1,8 @@
 import { SymbolView } from 'expo-symbols';
 import { Modal, Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
 
-import { languageLabels, useLanguage } from '@/hooks/use-language';
-import { appearanceLabels, useAppearance } from '@/hooks/use-appearance';
+import { languageLabels, useLanguage } from '../hooks/use-language';
+import { appearanceLabels, useAppearance } from '../hooks/use-appearance';
 
 const themes = [
   { id: 'light', icon: { ios: 'sun.max', android: 'light_mode', web: 'light_mode' } },

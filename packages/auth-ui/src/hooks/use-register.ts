@@ -1,13 +1,13 @@
-import { AUTH_FEATURES, contactEnabled } from '@/constants/auth-features';
+import { useAuthFeatures } from '../provider';
 import { useEffect, useRef, useState } from 'react';
 import { useTurnstile } from './use-turnstile';
 
-import type { TranslationKey } from '@/constants/en';
-import { errorKey } from '@/hooks/use-language';
+import type { TranslationKey } from '../constants/en';
+import { errorKey } from '../hooks/use-language';
 import {
   register, resendCode, restoreAttempt, saveAttempt, verificationTimes, verifyCode,
   type Attempt, type Signup,
-} from '@/services/auth';
+} from '../services/auth';
 
 type Action = { type: 'register'; input: Signup } | { type: 'verify'; code: string }
   | { type: 'resend' } | { type: 'cancel' };
@@ -18,6 +18,7 @@ type Action = { type: 'register'; input: Signup } | { type: 'verify'; code: stri
  * 2. Serialize registration and verification actions.
  */
 export function useRegister() {
+  const { AUTH_FEATURES, contactEnabled } = useAuthFeatures();
   // STEP 1: Never read localStorage during server rendering.
   const [ready, setReady] = useState(false);
   const [attempt, setAttempt] = useState<Attempt | null>(null);
@@ -30,7 +31,7 @@ export function useRegister() {
       .catch(() => { if (active) setError('registrationRestoreFailed'); })
       .finally(() => { if (active) setReady(true); });
     return () => { active = false; };
-  }, []);
+  }, [contactEnabled]);
 
   // STEP 2: A synchronous lock also covers taps before the next render.
   const pending = useRef(false);

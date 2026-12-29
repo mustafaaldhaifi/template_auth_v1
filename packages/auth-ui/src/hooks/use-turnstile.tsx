@@ -2,9 +2,9 @@ import { useFocusEffect } from 'expo-router';
 import { useCallback, useRef, useState } from 'react';
 import { ActivityIndicator, Pressable, Text, View } from 'react-native';
 
-import { useAppearance } from '@/hooks/use-appearance';
-import { useLanguage } from '@/hooks/use-language';
-import { TurnstileWidget } from '@/components/auth/TurnstileWidget';
+import { useAppearance } from '../hooks/use-appearance';
+import { useLanguage } from '../hooks/use-language';
+import { TurnstileWidget } from '../components/auth/TurnstileWidget';
 
 type Action = 'register' | 'resend-code' | 'login' | 'forgot-password';
 export type WidgetProps = {

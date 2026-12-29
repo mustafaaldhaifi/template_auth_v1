@@ -3,8 +3,8 @@
  * https://docs.expo.dev/guides/color-schemes/
  */
 
+import { useAppearance } from '@musta/auth-ui';
 import { Colors } from '@/constants/theme';
-import { useAppearance } from '@/hooks/use-appearance';
 
 export function useTheme() {
   const { scheme } = useAppearance();

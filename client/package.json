@@ -3,6 +3,7 @@
   "version": "1.0.0",
   "main": "expo-router/entry",
   "dependencies": {
+    "@musta/auth-ui": "1.0.0",
     "@musta/auth-client": "1.0.0",
     "@musta/auth-types": "1.0.0",
     "@expo/ui": "~58.2.0",
