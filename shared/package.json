@@ -1,0 +1,10 @@
+{
+  "name": "@musta/auth-config",
+  "version": "1.0.0",
+  "private": true,
+  "main": "./auth-features.ts",
+  "types": "./auth-features.ts",
+  "scripts": {
+    "typecheck": "tsc --noEmit --strict --skipLibCheck --module preserve auth-features.ts"
+  }
+}

@@ -1,6 +1,8 @@
 import { readFileSync, writeFileSync } from 'node:fs';
 
-const packages = ['auth-types', 'auth-client', 'auth-core', 'auth-ui'].map(name => `packages/${name}`);
+const packages = ['auth-types', 'auth-client', 'auth-core', 'auth-ui', 'auth-server'].map(name => `packages/${name}`);
+packages.push('shared');
+const packageName = path => path === 'shared' ? '@musta/auth-config' : `@musta/${path.split('/').at(-1)}`;
 const consumers = ['client', 'server', ...packages];
 const lockPath = 'package-lock.json';
 const changelogPath = 'packages/CHANGELOG.md';
@@ -39,7 +41,7 @@ function versionAuth([mode, note, ...extra]) {
   const changelog = originals.get(changelogPath);
   const version = manifests.get(packages[0]).version;
   const latestRelease = changelog.match(/^## \[([^\]]+)\]/m)?.[1];
-  const names = new Set(packages.map(path => `@musta/${path.split('/').at(-1)}`));
+  const names = new Set(packages.map(packageName));
 
   // STEP 2: Verify that each package resolves locally and each consumer pins the same version.
   if (!stableVersion.test(version) || latestRelease !== version) {
@@ -47,7 +49,7 @@ function versionAuth([mode, note, ...extra]) {
   }
   for (const path of packages) {
     const manifest = manifests.get(path);
-    const name = `@musta/${path.split('/').at(-1)}`;
+    const name = packageName(path);
     const link = lock.packages[`node_modules/${name}`];
     if (manifest.name !== name || manifest.version !== version || manifest.private !== true ||
         lock.packages[path]?.version !== version || link?.link !== true || link.resolved !== path) {

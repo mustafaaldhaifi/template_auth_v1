@@ -1,5 +1,5 @@
 import { z } from "zod";
-import { platformSchema } from "../../../../lib/auth/validate/request";
+import { platformSchema } from "../../lib/auth/validate/request";
 
 export const refreshRequestSchema = z.object({
   platform_id: platformSchema,

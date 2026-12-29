@@ -1,5 +1,5 @@
 import type { DeleteResponse, AuthErrorResponse } from "@musta/auth-types";
-import { AUTH_FEATURES } from "../../../shared/auth-features";
+import { AUTH_FEATURES } from "@musta/auth-config";
 import { SERVER_CONFIG } from "../config/constants";
 import { NextResponse } from "next/server";
 import { getDb } from "../db/neon/db";

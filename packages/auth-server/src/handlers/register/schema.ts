@@ -1,6 +1,6 @@
-import { SERVER_CONFIG } from "../../../../lib/config/constants";
+import { SERVER_CONFIG } from "../../lib/config/constants";
 import { z } from "zod";
-import { turnstileToken } from "../../../../lib/auth/security/turnstile";
+import { turnstileToken } from "../../lib/auth/security/turnstile";
 import {
   deviceDetailSchema,
   identifierSchema,
@@ -8,7 +8,7 @@ import {
   platformSchema,
   signupNameSchema,
   uuidSchema,
-} from "../../../../lib/auth/validate/request";
+} from "../../lib/auth/validate/request";
 
 export const registerSchema = z.object({
   turnstile_token: turnstileToken,

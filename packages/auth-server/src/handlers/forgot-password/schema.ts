@@ -1,6 +1,6 @@
 import { z } from "zod";
-import { turnstileToken } from "../../../../lib/auth/security/turnstile";
-import { deviceDetailSchema, contactFields, resolveContact, platformSchema } from "../../../../lib/auth/validate/request";
+import { turnstileToken } from "../../lib/auth/security/turnstile";
+import { deviceDetailSchema, contactFields, resolveContact, platformSchema } from "../../lib/auth/validate/request";
 
 export const forgotPasswordSchema = z.object({
   ...contactFields,

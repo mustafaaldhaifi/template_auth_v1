@@ -1,8 +1,8 @@
-import { SERVER_CONFIG } from "../../../../lib/config/constants";
+import { SERVER_CONFIG } from "../../lib/config/constants";
 import { z } from "zod";
 import {
   contactFields, resolveContact, nonBlank, platformSchema, uuidSchema, verificationCodeSchema,
-} from "../../../../lib/auth/validate/request";
+} from "../../lib/auth/validate/request";
 
 export const resetPasswordSchema = z.object({
   platform_id: platformSchema,

@@ -168,7 +168,7 @@ flowchart TD
 |---|---|
 | الواجهة | [شاشة الدخول](packages/auth-ui/src/screens/LoginScreen.tsx) · [Google](packages/auth-ui/src/components/auth/GoogleAccess.tsx) |
 | إرسال الطلب وتخزين الرد | [login.ts](packages/auth-client/src/login.ts) · [request.ts](packages/auth-client/src/request.ts) · [session.ts](packages/auth-client/src/session.ts) |
-| معالج الدخول والتحقق | [route.ts](server/src/app/api/login/route.ts) · [schema.ts](server/src/app/api/login/schema.ts) · [سياق الطلب](server/lib/auth/request/read-request-context.ts) |
-| إثبات الهوية | [كلمة المرور](server/lib/db/neon/db.ts) · [Google](server/lib/auth/google.ts) · [Turnstile](server/lib/auth/security/turnstile.ts) |
-| الجلسات | [إصدار وتجديد الرموز](server/lib/auth/sessions/session.ts) · [قاعدة البيانات](server/lib/auth/database/auth_sessions.ts) · [مدة JWT](server/lib/auth/jwt/jwtms.ts) · [الاستعادة](server/lib/auth/account-deletion.ts) |
-| تشخيص الأخطاء | [رموز الأخطاء](server/lib/auth/errors/codes.ts) · [حدود الطلبات](server/lib/security/config.ts) |
+| معالج الدخول والتحقق | [route.ts](packages/auth-server/src/handlers/login/route.ts) · [schema.ts](packages/auth-server/src/lib/auth/login/schemas/index.ts) · [سياق الطلب](packages/auth-server/src/lib/auth/request/read-request-context.ts) |
+| إثبات الهوية | [كلمة المرور](packages/auth-server/src/lib/db/neon/db.ts) · [Google](packages/auth-server/src/lib/auth/google.ts) · [Turnstile](packages/auth-server/src/lib/auth/security/turnstile.ts) |
+| الجلسات | [إصدار وتجديد الرموز](packages/auth-server/src/lib/auth/sessions/session.ts) · [قاعدة البيانات](packages/auth-server/src/lib/auth/database/auth_sessions.ts) · [مدة JWT](packages/auth-server/src/lib/auth/jwt/jwtms.ts) · [الاستعادة](packages/auth-server/src/lib/auth/account-deletion.ts) |
+| تشخيص الأخطاء | [رموز الأخطاء](packages/auth-server/src/lib/auth/errors/codes.ts) · [حدود الطلبات](packages/auth-server/src/lib/security/config.ts) |

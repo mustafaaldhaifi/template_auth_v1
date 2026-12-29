@@ -3,7 +3,7 @@ import type { NextRequest } from "next/server";
 import { createHash } from "node:crypto";
 import { AuthSessions_T_MS } from "../database/auth_sessions";
 import { logServerError } from "../errors/server-log";
-import { refreshRequestSchema, refreshTokenSchema } from "../../../src/app/api/refresh-token/schema";
+import { refreshRequestSchema, refreshTokenSchema } from "../../../handlers/refresh-token/schema";
 import { ERRORS } from "../errors/codes";
 import { errorResponse } from "../errors/requests";
 import { readRequestContext } from "../request/read-request-context";

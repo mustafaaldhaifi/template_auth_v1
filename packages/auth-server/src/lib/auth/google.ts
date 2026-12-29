@@ -1,5 +1,5 @@
 import type { GooglePreview, SuccessResponse, AuthErrorResponse } from "@musta/auth-types";
-import { AUTH_FEATURES } from "../../../shared/auth-features";
+import { AUTH_FEATURES } from "@musta/auth-config";
 import { SERVER_CONFIG } from "../config/constants";
 import { randomUUID } from "node:crypto";
 import { OAuth2Client } from "google-auth-library";

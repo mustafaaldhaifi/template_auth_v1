@@ -3,7 +3,7 @@
 ## Set up a new project
 
 1. Create an empty Neon database and choose a role that can create tables in `public`.
-2. From the repository root, install both workspaces with `npm ci` using Node.js 24.
+2. From the repository root, install all workspaces with `npm ci` using Node.js 24.
 3. Set `NEON_DATABASE_URL` in `server/.env.local` to the **new project's database**. Check that your shell does not override it. The command converts a standard Neon pooled hostname to its direct endpoint.
 4. Run `npm run db:migrate` from the repository root. Run it again to check that it reports `Database is up to date.`
 
@@ -22,7 +22,7 @@ history are platform codes. No users, sessions, API policies or secrets are copi
 
 ## Add a migration
 
-Append a file such as `0003_add_index.sql` under `migrations/`. Use a unique
+Append a file such as `0003_add_index.sql` under `packages/auth-server/database/` at the repository root. Use a unique
 four-digit increasing version, lowercase letters, digits and underscores.
 Qualify tables with `public.`. Keep transaction control out of SQL files.
 The runner locks the migration history, verifies the checksums of applied
