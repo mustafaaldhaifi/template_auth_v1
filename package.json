@@ -20,5 +20,9 @@
     "db:migrate": "npm run db:migrate --workspace=server",
     "release:check": "node scripts/version-auth.mjs --check",
     "release:version": "node scripts/version-auth.mjs"
+  },
+  "dependencies": {
+    "@musta/auth-client": "^1.0.0",
+    "@musta/auth-types": "^1.0.0"
   }
 }
