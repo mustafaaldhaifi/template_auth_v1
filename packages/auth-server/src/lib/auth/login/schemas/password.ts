@@ -1,8 +1,9 @@
 import { z } from "zod";
+import { normalizeUsername } from "@mustafaaldhaifi/auth-config";
 import { contactFields, resolveContact } from "../../validate/request";
 import { deviceFields, forbiddenField, loginPassword, verificationFields } from "./common";
 
-export const passwordLoginSchema = z.object({
+const passwordFields = z.object({
   provider: forbiddenField,
   id_token: forbiddenField,
   link_password: forbiddenField,
@@ -12,4 +13,19 @@ export const passwordLoginSchema = z.object({
   ...contactFields,
   password: loginPassword,
   device_detail: deviceFields.device_detail,
-}).transform(resolveContact);
+});
+
+// NOTE: Extend only password login. Verification and recovery still require a contact.
+const username = z.string().transform((value, ctx) => {
+  const normalized = normalizeUsername(value);
+  if (!normalized) {
+    ctx.addIssue({ code: "custom", message: "Invalid login identifier" });
+    return z.NEVER;
+  }
+  return { type: "username" as const, value: normalized };
+});
+
+export const passwordLoginSchema = z.union([
+  passwordFields.transform(resolveContact),
+  passwordFields.extend({ email: forbiddenField, identifier: username }),
+]);

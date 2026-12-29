@@ -22,7 +22,7 @@ history are platform codes. No users, sessions, API policies or secrets are copi
 
 ## Add a migration
 
-Append a file such as `0003_add_index.sql` under `packages/auth-server/database/` at the repository root. Use a unique
+Append a file such as `0004_add_index.sql` under `packages/auth-server/database/` at the repository root. Use a unique
 four-digit increasing version, lowercase letters, digits and underscores.
 Qualify tables with `public.`. Keep transaction control out of SQL files.
 The runner locks the migration history, verifies the checksums of applied

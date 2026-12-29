@@ -9,8 +9,8 @@ export function createLogin(request: AuthRequestSender, sessions: SessionManager
     return submitLogin({ identifier, password, turnstile_token });
   }
 
-  function loginWithGoogle(id_token: string, source: 'login' | 'register', turnstile_token: string, link_password?: string) {
-    return submitLogin({ provider: 'google', id_token, source, turnstile_token, link_password });
+  function loginWithGoogle(id_token: string, source: 'login' | 'register', turnstile_token: string, link_password?: string, username?: string) {
+    return submitLogin({ provider: 'google', id_token, source, turnstile_token, link_password, ...(username && { username }) });
   }
 
   function restoreAccount(confirmation: Restoration, turnstile_token: string) {

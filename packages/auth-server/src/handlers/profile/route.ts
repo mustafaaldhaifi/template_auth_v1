@@ -1,3 +1,4 @@
+import { normalizeUsername } from "@mustafaaldhaifi/auth-config";
 import { AUTH_FEATURES } from "../../features";
 import { SERVER_CONFIG } from "../../lib/config/constants";
 import type { NextRequest } from "next/server";
@@ -19,6 +20,7 @@ const profileSchema = z.discriminatedUnion("action", [
     id_token: z.string().min(1).max(SERVER_CONFIG.validation.googleTokenMaxLength).optional(),
   }),
   z.object({ platform_id: platformSchema, action: z.literal("get").optional() }),
+  z.object({ platform_id: platformSchema, action: z.literal("set_username"), username: z.string() }),
   z.object({ platform_id: platformSchema, action: z.literal("add_phone"), phone: phoneSchema }),
   z.object({
     platform_id: platformSchema, action: z.literal("verify_phone"), phone: phoneSchema,
@@ -36,7 +38,7 @@ export type RequestBody = z.input<typeof profileSchema>;
 /**
  * Read or update a profile, or request logical deletion.
  * 1. Validate the installation, browser origin and requested profile action.
- * 2. Authenticate the session before handling additions or reauthenticated deletion.
+ * 2. Authenticate the session before handling username changes, additions or reauthenticated deletion.
  * 3. Return only the owner's profile for explicit and legacy reads.
  */
 export async function POST(request: NextRequest): Promise<Response> {
@@ -54,6 +56,13 @@ export async function POST(request: NextRequest): Promise<Response> {
     const session = await validateSession(request, context.body.platform_id, context.installationId);
     if (session instanceof Response) return session;
     const { body, installationId } = context;
+    if (body.action === "set_username") {
+      if (!AUTH_FEATURES.usernameLogin) return errorResponse(ERRORS.FEATURE_DISABLED);
+      const username = normalizeUsername(body.username);
+      if (!username) return errorResponse(ERRORS.USERNAME_INVALID);
+      const result = await Users_T_MS.setUsername(session.userId, username);
+      return result === "SAVED" ? Response.json({ success: true }) : errorResponse(ERRORS[result]);
+    }
     if (body.action === "delete_account") {
       return await deleteAccount(session, body, context.browser);
     }

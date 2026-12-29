@@ -1,6 +1,6 @@
 {
   "name": "@mustafaaldhaifi/auth-core",
-  "version": "1.0.0",
+  "version": "1.1.0",
   "private": true,
   "exports": {
     ".": "./src/index.ts",
@@ -14,7 +14,7 @@
     "typecheck": "tsc --noEmit"
   },
   "dependencies": {
-    "@mustafaaldhaifi/auth-types": "1.0.0",
+    "@mustafaaldhaifi/auth-types": "1.1.0",
     "zod": "^4.6.7"
   },
   "devDependencies": {

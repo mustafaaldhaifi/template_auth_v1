@@ -1,8 +1,15 @@
+import { normalizeUsername } from "@mustafaaldhaifi/auth-config";
+import { AUTH_FEATURES } from "../../../features";
 import type { Profile } from "@mustafaaldhaifi/auth-types";
 import { phoneInbox } from "../delivery/phone-code-sender";
 import { randomUUID } from "node:crypto";
 import { getDb } from "../../db/neon/db";
 import type { SentCodeRow } from "./sent_codes";
+
+function isUsernameConflict(error: unknown) {
+  return error instanceof Error && "code" in error && error.code === "23505" &&
+    "constraint" in error && error.constraint === "users_username_key";
+}
 
 type RecoveryAttempt = {
   id: string;
@@ -82,11 +89,48 @@ export class Users_T_MS {
     return rows.length === 1;
   }
 
+  static async isUsernameTaken(username: string) {
+    const sql = getDb();
+    const rows = await sql`SELECT 1 FROM users WHERE username = ${username} LIMIT 1`;
+    return rows.length !== 0;
+  }
+
+  /**
+   * Claim or change the authenticated owner's username.
+   * 1. Apply change permissions and the cooldown in the write itself.
+   * 2. Translate only the username constraint into a public conflict.
+   */
+  static async setUsername(userId: string, username: string) {
+    // STEP 1: Concurrent updates must recheck the current row after waiting for a lock.
+    const sql = getDb();
+    try {
+      const rows = await sql`
+        UPDATE users SET username = ${username}, username_changed_at = now(),
+          updated_at = now() AT TIME ZONE 'UTC'
+        WHERE id = ${userId} AND deletion_requested_at IS NULL AND (
+          username IS NULL OR (
+            ${AUTH_FEATURES.usernameChange}::boolean AND username <> ${username}
+            AND (username_changed_at IS NULL OR
+              username_changed_at + make_interval(days => ${AUTH_FEATURES.usernameChangeDays}::int) <= now())
+          )
+        ) RETURNING id`;
+      return rows.length ? "SAVED" : "USERNAME_COOLDOWN";
+    } catch (error) {
+      // STEP 2: The unique constraint also covers concurrent registration.
+      if (isUsernameConflict(error)) return "USERNAME_TAKEN";
+      throw error;
+    }
+  }
+
   /** Read the earliest contacts and sign-in methods without exposing credentials or provider IDs. */
   static async readProfile(userId: string) {
     const sql = getDb();
+    // NOTE: Disabled installations can continue running before migration 0003.
+    const usernameFields = AUTH_FEATURES.usernameLogin
+      ? sql`u.username, u.username_changed_at + make_interval(days => ${AUTH_FEATURES.usernameChangeDays}::int) AS username_change_after,`
+      : sql``;
     const [profile] = await sql`
-      SELECT u.id, u.first_name, u.last_name,
+      SELECT u.id, u.first_name, u.last_name, ${usernameFields}
         (SELECT email FROM user_emails WHERE user_id = u.id ORDER BY created_at, id LIMIT 1) AS email,
         (SELECT phone FROM user_phones WHERE user_id = u.id ORDER BY created_at, id LIMIT 1) AS phone,
         (SELECT provider_email FROM user_providers WHERE user_id = u.id AND provider = 'google') AS google_email,
@@ -101,17 +145,27 @@ export class Users_T_MS {
 
   /**
    * Completes signup in one atomic PostgreSQL statement.
-   * 1. Allocate the account ID and select the contact insert.
+   * 1. Check the saved username against current policy and prepare the account and contact.
    * 2. Serialize contact claims, check provider reservations and insert account rows only if the claim succeeds.
-   * 3. Distinguish a contact conflict from other database failures.
+   * 3. Distinguish username and contact conflicts from other database failures.
    */
   static async completeSignup(
     code: SentCodeRow,
-    payload: { first_name: string; last_name: string; password_hash: string },
-  ): Promise<"CREATED" | "INVALID_CODE" | "EMAIL_REGISTERED" | "PHONE_REGISTERED"> {
-    // STEP 1: Link phone rows to the signup receipt for inbox-bound recovery.
+    payload: { username?: string; first_name: string; last_name: string; password_hash: string },
+  ): Promise<"CREATED" | "INVALID_CODE" | "EMAIL_REGISTERED" | "PHONE_REGISTERED" | "USERNAME_TAKEN" | "USERNAME_REQUIRED" | "USERNAME_INVALID"> {
+    // STEP 1: Apply current policy even to codes issued before a configuration change.
     const sql = getDb();
     const userId = randomUUID();
+    if (!payload.username && AUTH_FEATURES.usernameRequired) return "USERNAME_REQUIRED";
+    const username = payload.username;
+    if (username !== undefined && (!AUTH_FEATURES.usernameLogin || normalizeUsername(username) !== username)) {
+      return "USERNAME_INVALID";
+    }
+    const accountInsert = username
+      ? sql`INSERT INTO users (id, first_name, last_name, username, username_changed_at)
+            SELECT ${userId}, ${payload.first_name}, ${payload.last_name}, ${username}, now() FROM claimed`
+      : sql`INSERT INTO users (id, first_name, last_name)
+            SELECT ${userId}, ${payload.first_name}, ${payload.last_name} FROM claimed`;
     const phone = /^\+\d+$/.test(code.identifier);
     // NOTE: Retain only the delivery binding, never signup credentials, after confirmation.
     const receipt = phone ? JSON.stringify({ phone_inbox: phoneInbox, user_id: userId }) : null;
@@ -137,8 +191,7 @@ export class Users_T_MS {
             AND payload::jsonb = ${JSON.stringify(code.payload)}::jsonb
           RETURNING identifier
         ), account AS (
-          INSERT INTO users (id, first_name, last_name)
-          SELECT ${userId}, ${payload.first_name}, ${payload.last_name} FROM claimed
+          ${accountInsert}
           RETURNING id
         ), contact AS (
           ${insertContact}
@@ -150,7 +203,8 @@ export class Users_T_MS {
       ]);
       return rows.length === 1 ? "CREATED" : "INVALID_CODE";
     } catch (error) {
-      // STEP 3: PostgreSQL rolls back the claim and all inserts on a duplicate contact.
+      // STEP 3: PostgreSQL rolls back the claim on duplicate usernames or contacts.
+      if (isUsernameConflict(error)) return "USERNAME_TAKEN";
       if (error instanceof Error && "code" in error && error.code === "23505" &&
           "constraint" in error) {
         if (error.constraint === "user_emails_email_key") return "EMAIL_REGISTERED";

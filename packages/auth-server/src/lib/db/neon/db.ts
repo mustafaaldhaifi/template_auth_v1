@@ -1,6 +1,6 @@
 import { randomUUID } from "node:crypto";
 import { neon } from "@neondatabase/serverless";
-import { hashValue, verifyValue } from "../../auth/crypto/cryptoms";
+import { hashValue } from "../../auth/crypto/cryptoms";
 
 /**
  * Creates a reusable Neon HTTP query function for server-side database calls.
@@ -32,50 +32,29 @@ export async function getUsers() {
 }
 
 /**
- * Finds a user by email or phone and verifies the supplied password.
- * 1. Read the user and stored password hash through their user ID.
- * 2. Derive and compare the password hash.
- * 3. Return the account state only when the password matches.
+ * Resolve one password account before reserving a shared failure counter.
+ * 1. Match the normalized identifier in its own namespace.
+ * 2. Require a password and preserve disabled accounts for restoration.
  */
-export async function getUser(identifier: string, password: string) {
-  // STEP 1: Find the user and password hash for this identifier.
+export async function readPasswordAccount(identifier: { type: "email" | "phone" | "username"; value: string }) {
+  // STEP 1: Username lookup never authenticates an unverified contact.
   const sql = getDb();
-  const contact = /^\+\d+$/.test(identifier)
-    ? sql`SELECT user_id, NULL::text AS email FROM user_phones WHERE phone = ${identifier} AND verified_at IS NOT NULL`
-    : sql`SELECT user_id, email FROM user_emails WHERE email = ${identifier}`;
-  const rows = await sql`
-    SELECT u.id, u.first_name, u.last_name, u.created_at, u.deletion_requested_at IS NOT NULL AS disabled,
-           e.email, p.password_hash
+  const { type, value } = identifier;
+  const contact = type === "username"
+    ? sql`SELECT id AS user_id FROM users WHERE username = ${value}`
+    : type === "phone"
+      ? sql`SELECT user_id FROM user_phones WHERE phone = ${value} AND verified_at IS NOT NULL`
+      : sql`SELECT user_id FROM user_emails WHERE email = ${value}`;
+
+  // STEP 2: The strategy must verify this hash before returning the identity.
+  const [row] = await sql`
+    SELECT u.id, u.deletion_requested_at IS NOT NULL AS disabled, p.password_hash
     FROM users AS u
     JOIN (${contact}) AS e ON e.user_id = u.id
     JOIN user_passwords AS p ON p.user_id = u.id
     LIMIT 1
   `;
-  const user = rows[0] as
-    | {
-        id: string;
-        first_name: string;
-        last_name: string;
-        created_at: Date;
-        email: string | null;
-        password_hash: string;
-        disabled: boolean;
-      }
-    | undefined;
-  if (!user) return null;
-
-  // STEP 2: Verify the supplied password against the stored hash.
-  if (!(await verifyValue(password, user.password_hash))) return null;
-
-  // STEP 3: Return user data without the password hash.
-  return {
-    id: user.id,
-    disabled: user.disabled,
-    first_name: user.first_name,
-    last_name: user.last_name,
-    email: user.email,
-    created_at: user.created_at,
-  };
+  return row as { id: string; disabled: boolean; password_hash: string } | undefined;
 }
 
 /**
@@ -89,7 +68,7 @@ export async function addUser(
   email: string,
   password: string,
 ) {
-  // STEP 1: Prepare identifiers and the password hash expected by getUser.
+  // STEP 1: Prepare identifiers and the password hash used by password login.
   const userId = randomUUID();
   const emailId = randomUUID();
   const passwordHash = await hashValue(password);

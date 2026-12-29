@@ -1,3 +1,4 @@
+import { normalizeUsername } from '@mustafaaldhaifi/auth-config';
 import { AuthLogo, useAuthFeatures } from '../provider';
 import { Link, router } from 'expo-router';
 import { SymbolView } from 'expo-symbols';
@@ -16,25 +17,31 @@ import { useLanguage } from '../hooks/use-language';
 import { VerificationForm } from '../components/auth/VerificationForm';
 import { useRegister } from '../hooks/use-register';
 
-const initial = { first: '', last: '', email: '', password: '', confirmation: '' };
+const initial = { username: '', first: '', last: '', email: '', password: '', confirmation: '' };
 type Field = keyof typeof initial;
 const labels = {
+  username: 'username',
   first: 'firstName', last: 'lastName', email: 'email',
   password: 'password', confirmation: 'confirmPassword',
 } as const;
 const hints = {
+  username: 'usernameHint',
   first: 'firstNamePlaceholder', last: 'lastNamePlaceholder', email: 'emailPlaceholder',
   password: 'passwordLengthHint', confirmation: 'confirmPasswordPlaceholder',
 } as const;
 
 /**
  * Validate the draft locally without changing the password.
- * 1. Reject empty fields and malformed email addresses.
+ * 1. Apply the username policy separately from required contact fields.
  * 2. Check password length and exact confirmation.
  */
-function fieldError(key: Field, values: typeof initial) {
+function fieldError(key: Field, values: typeof initial, usernameRequired: boolean) {
   // STEP 1: Reject blank input before checking the email format.
   const value = values[key];
+  if (key === 'username') {
+    if (!value) return usernameRequired ? 'usernameRequired' : '';
+    return normalizeUsername(value) ? '' : 'invalidUsername';
+  }
   if (!value.trim()) return 'requiredField';
   if (key === 'email' && !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(value.trim())) {
     return 'invalidEmailField';
@@ -115,7 +122,7 @@ type Registration = ReturnType<typeof useRegister>;
  * 3. Show only enabled signup methods and require valid contact details.
  */
 function SignupForm({ byPhone, setByPhone, loading, run, reset, verification }: Registration) {
-  const { AUTH_FEATURES, passwordEnabled } = useAuthFeatures();
+  const { AUTH_FEATURES, contactPasswordEnabled: passwordEnabled } = useAuthFeatures();
   // STEP 1: Keep all form state local to this screen.
   const { colors } = useAppearance();
   const { styles, t, rtl } = useLanguage();
@@ -126,13 +133,15 @@ function SignupForm({ byPhone, setByPhone, loading, run, reset, verification }: 
   const [focused, setFocused] = useState<Field>();
   const draft = usePhoneDraft();
   const valid = (Object.keys(initial) as Field[]).every(key =>
-    key === 'email' && byPhone ? !!draft.number : !fieldError(key, values));
+    key === 'email' && byPhone ? !!draft.number : !fieldError(key, values, AUTH_FEATURES.usernameRequired));
 
   // STEP 2: Apply the appropriate input behavior and feedback for each field.
   function renderField(key: Field) {
     const secret = key === 'password' || key === 'confirmation';
     const email = key === 'email';
-    const error = visited[key] && fieldError(key, values);
+    const username = key === 'username';
+    const label = username && !AUTH_FEATURES.usernameRequired ? 'optionalUsername' : labels[key];
+    const error = visited[key] && fieldError(key, values, AUTH_FEATURES.usernameRequired);
     const borderColor = error ? colors.error : focused === key ? colors.accent : colors.border;
     const control = (
       <>
@@ -152,15 +161,15 @@ function SignupForm({ byPhone, setByPhone, loading, run, reset, verification }: 
             </Pressable>
           )}
           <AuthInput
-            kind={email || secret ? 'credential' : 'name'}
+            kind={username || email || secret ? 'credential' : 'name'}
             editable={!loading}
-            accessibilityLabel={t(labels[key])}
+            accessibilityLabel={t(label)}
             value={values[key]}
             placeholder={t(hints[key])}
-            maxLength={secret ? 128 : email ? 254 : 80}
+            maxLength={username ? 30 : secret ? 128 : email ? 254 : 80}
             autoCorrect={false}
-            autoCapitalize={secret || email ? 'none' : 'words'}
-            autoComplete={secret ? 'new-password' : email ? 'email' : key === 'first' ? 'given-name' : 'family-name'}
+            autoCapitalize={username || secret || email ? 'none' : 'words'}
+            autoComplete={username ? 'username' : secret ? 'new-password' : email ? 'email' : key === 'first' ? 'given-name' : 'family-name'}
             keyboardType={email ? 'email-address' : 'default'}
             secureTextEntry={secret && !visible[key]}
             selectionColor={colors.accent}
@@ -190,7 +199,7 @@ function SignupForm({ byPhone, setByPhone, loading, run, reset, verification }: 
     }
     return (
       <View style={styles.field}>
-        <Text style={[styles.label, { color: colors.ink }]}>{t(labels[key])}</Text>
+        <Text style={[styles.label, { color: colors.ink }]}>{t(label)}</Text>
         {control}
       </View>
     );
@@ -210,11 +219,14 @@ function SignupForm({ byPhone, setByPhone, loading, run, reset, verification }: 
           <Text style={[styles.subtitle, { color: colors.muted }]}>{t(byPhone ? 'phoneDeliveryNotice' : 'createAccountPrompt')}</Text>
         )}
       </View>
-      {passwordEnabled && <>
+      {passwordEnabled && (
         <View style={width >= 360 ? styles.names : styles.stacked}>
           {renderField('first')}
           {renderField('last')}
         </View>
+      )}
+      {AUTH_FEATURES.usernameLogin && renderField('username')}
+      {passwordEnabled && <>
         {renderField('email')}
         {byPhone && visited.email && !draft.number && !draft.phone && (
           <Text accessibilityRole="alert" style={[styles.error, { color: colors.error }]}>{t('invalidPhone')}</Text>
@@ -230,8 +242,9 @@ function SignupForm({ byPhone, setByPhone, loading, run, reset, verification }: 
           accessibilityState={{ busy: loading, disabled }}
           onPress={() => {
             Keyboard.dismiss();
-            setVisited({ first: true, last: true, email: true, password: true, confirmation: true });
+            setVisited({ username: true, first: true, last: true, email: true, password: true, confirmation: true });
             if (valid) void run({ type: 'register', input: {
+              ...(AUTH_FEATURES.usernameLogin && values.username && { username: values.username }),
               first: values.first, last: values.last, password: values.password,
               identifier: byPhone ? draft.number : values.email.trim().toLowerCase(),
             } });
@@ -249,7 +262,7 @@ function SignupForm({ byPhone, setByPhone, loading, run, reset, verification }: 
         </Pressable>
       )}
       {AUTH_FEATURES.googleLogin && (
-        <GoogleAccess source="register" verification={verification} disabled={disabled} clearError={reset} />
+        <GoogleAccess source="register" username={AUTH_FEATURES.usernameLogin ? values.username : undefined} verification={verification} disabled={disabled} clearError={reset} />
       )}
       <Link replace href="/login" style={[styles.subtitle, { color: colors.accent }]}>{t('signInLink')}</Link>
     </>

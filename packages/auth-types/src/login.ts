@@ -6,7 +6,7 @@ export type Restoration = { restore_before: string } & (Password | Google);
 
 export type LoginFields = { turnstile_token: string } & (
   | (Password & { action?: never; restore_before?: never })
-  | (Google & { source: 'login' | 'register'; link_password?: string; action?: never; restore_before?: never })
+  | (Google & { source: 'login' | 'register'; username?: string; link_password?: string; action?: never; restore_before?: never })
   | (Restoration & { action: 'restore_account'; source?: 'login'; link_password?: never })
 );
 

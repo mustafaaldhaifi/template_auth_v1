@@ -1,3 +1,4 @@
+import { normalizeUsername } from "@mustafaaldhaifi/auth-config";
 import type { GooglePreview, SuccessResponse, AuthErrorResponse } from "@mustafaaldhaifi/auth-types";
 import { AUTH_FEATURES } from "../../features";
 import { SERVER_CONFIG } from "../config/constants";
@@ -38,10 +39,10 @@ export async function verifyGoogle(token: string) {
  * 1. Verify the signature, issuer, lifetime, audience and verified email.
  * 2. Match by subject, preserving disabled identities and rejecting unlinked restores.
  * 3. Require the existing password and recheck its hash before linking.
- * 4. Only when registration is enabled, create a new profile, email and provider together, without a password.
+ * 4. Enforce registration and username policy only for new accounts, then create all rows together.
  * 5. Reject concurrent ownership conflicts without merging accounts.
  */
-export async function authenticateGoogle(token: string, password?: string, restoring = false) {
+export async function authenticateGoogle(token: string, password?: string, restoring = false, requestedUsername?: string) {
   // STEP 1: Reverify the token even on a password confirmation.
   const identity = await verifyGoogle(token);
   if (identity instanceof Response) return identity;
@@ -86,7 +87,7 @@ export async function authenticateGoogle(token: string, password?: string, resto
       if (!password) return Response.json({
         code: ERRORS.GOOGLE_LINK_REQUIRED.code, email,
       } satisfies AuthErrorResponse, { status: 409, headers: { "Cache-Control": "no-store" } });
-      const result = await checkRateLimit("login", { value: email }, async () => {
+      const result = await checkRateLimit("login", { value: AUTH_FEATURES.usernameLogin ? "account:" + account.user_id : email }, async () => {
         if (!await verifyValue(password, account.password_hash)) return null;
         const [row] = await sql`
           INSERT INTO user_providers (id, user_id, provider, provider_user_id, provider_email)
@@ -106,14 +107,21 @@ export async function authenticateGoogle(token: string, password?: string, resto
     // STEP 4: A stale linking submission cannot silently become a new account.
     if (password) return errorResponse(ERRORS.GOOGLE_CONFLICT);
     if (!AUTH_FEATURES.registration) return errorResponse(ERRORS.FEATURE_DISABLED);
+    if (requestedUsername !== undefined && !AUTH_FEATURES.usernameLogin) return errorResponse(ERRORS.FEATURE_DISABLED);
+    if (!requestedUsername && AUTH_FEATURES.usernameRequired) return errorResponse(ERRORS.USERNAME_REQUIRED);
+    const username = requestedUsername && normalizeUsername(requestedUsername);
+    if (requestedUsername !== undefined && !username) return errorResponse(ERRORS.USERNAME_INVALID);
     const id = randomUUID();
     const first = (claims.given_name?.trim() || claims.name?.trim() || email.split("@")[0]).slice(0, SERVER_CONFIG.validation.nameMaxLength);
     const last = claims.family_name?.trim().slice(0, SERVER_CONFIG.validation.nameMaxLength) || "";
+    const insert = username
+      ? sql`INSERT INTO users (id, first_name, last_name, username, username_changed_at)
+            SELECT ${id}, ${first}, ${last}, ${username}, now()`
+      : sql`INSERT INTO users (id, first_name, last_name) SELECT ${id}, ${first}, ${last}`;
     const [, created] = await sql.transaction([
       sql`SELECT pg_advisory_xact_lock(hashtextextended(${email}, 0))`,
       sql`WITH account AS (
-        INSERT INTO users (id, first_name, last_name)
-        SELECT ${id}, ${first}, ${last}
+        ${insert}
         WHERE NOT EXISTS (SELECT 1 FROM user_providers WHERE lower(provider_email) = ${email}) RETURNING id
       ), contact AS (
         INSERT INTO user_emails (id, user_id, email)
@@ -127,6 +135,7 @@ export async function authenticateGoogle(token: string, password?: string, resto
   } catch (error) {
     // STEP 5: Unique constraints arbitrate races across installations.
     if (error instanceof Error && "code" in error && error.code === "23505") {
+      if ("constraint" in error && error.constraint === "users_username_key") return errorResponse(ERRORS.USERNAME_TAKEN);
       return errorResponse(ERRORS.GOOGLE_CONFLICT);
     }
     throw error;
@@ -167,7 +176,7 @@ export async function linkGoogle(userId: string, sessionId: string, token: strin
 
   // STEP 3: Recheck the password snapshot and live session after acquiring the email lock.
   try {
-    const result = await checkRateLimit("login", { value: account.contact || userId }, async () => {
+    const result = await checkRateLimit("login", { value: AUTH_FEATURES.usernameLogin ? "account:" + userId : account.contact || userId }, async () => {
       if (!await verifyValue(password, account.password_hash)) return null;
       const [, rows] = await sql.transaction([
         sql`SELECT pg_advisory_xact_lock(hashtextextended(${email}, 0))`,

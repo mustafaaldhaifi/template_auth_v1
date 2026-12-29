@@ -33,7 +33,7 @@ export async function POST(request: NextRequest): Promise<Response> {
     const { body: credentials, installationId, generated } = context;
     const enabled = credentials.provider === "google"
       ? AUTH_FEATURES.googleLogin && (credentials.source !== "register" || AUTH_FEATURES.registration)
-      : contactEnabled(credentials.identifier.type);
+      : credentials.identifier.type === "username" ? AUTH_FEATURES.usernameLogin : contactEnabled(credentials.identifier.type);
     if (!enabled || (credentials.action && !AUTH_FEATURES.accountRestoration)) {
       return errorResponse(ERRORS.FEATURE_DISABLED);
     }

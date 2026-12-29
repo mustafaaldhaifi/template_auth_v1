@@ -1,3 +1,4 @@
+import { UsernameField } from '../components/auth/UsernameField';
 import { useAuthFeatures } from '../provider';
 import { SymbolView } from 'expo-symbols';
 import { useRef, useState } from 'react';
@@ -158,6 +159,9 @@ export default function ProfileScreen() {
                 </View>
                 <Text style={[local.name, { color: colors.ink }]}>{profile.first_name} {profile.last_name}</Text>
               </View>
+              {AUTH_FEATURES.usernameLogin && profile.username !== undefined && (
+                <UsernameField profile={profile} onSaved={() => { setSaved(true); retry(); }} />
+              )}
               <AccountDetails profile={profile} open={next => { setSaved(false); setAction(next); }} />
               {saved && <Text accessibilityLiveRegion="polite" style={[styles.subtitle, { color: colors.accent }]}>
                 {t('profileSaved')}

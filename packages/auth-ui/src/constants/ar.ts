@@ -1,6 +1,23 @@
 import type { TranslationKey } from './en';
 
 export const ar = {
+  username: 'اسم المستخدم',
+  optionalUsername: 'اسم المستخدم (اختياري)',
+  usernameHint: 'مثال: mustafa_99',
+  emailOrUsername: 'البريد الإلكتروني أو اسم المستخدم',
+  identifierPrompt: 'أدخل بريدك الإلكتروني أو اسم المستخدم وكلمة المرور',
+  usernamePrompt: 'أدخل اسم المستخدم وكلمة المرور',
+  invalidIdentifier: 'أدخل بريدًا إلكترونيًا أو اسم مستخدم صالحًا.',
+  invalidUsername: 'استخدم من 3 إلى 30 حرفًا إنجليزيًا أو رقمًا أو نقطة أو شرطة سفلية، مع حرف واحد على الأقل. الأسماء المحجوزة غير متاحة.',
+  usernameRequired: 'اسم المستخدم مطلوب للحسابات الجديدة. أدخله في نموذج التسجيل.',
+  usernameTaken: 'اسم المستخدم غير متاح. اختر اسمًا آخر.',
+  usernameCooldown: 'لا يمكنك تغيير اسم المستخدم الآن.',
+  usernameAfter: 'يمكن تغيير الاسم اعتبارًا من',
+  usernameEdit: 'تغيير اسم المستخدم',
+  usernameSave: 'حفظ اسم المستخدم',
+  usernameNoPassword: 'عيّن كلمة مرور أولًا لتسجيل الدخول باسم المستخدم.',
+  usernameSwitch: 'الدخول باسم المستخدم',
+  identifierSwitch: 'الدخول بالبريد أو اسم المستخدم',
   confirmPassword: 'تأكيد كلمة المرور',
   newPassword: 'كلمة المرور الجديدة',
   hide: 'إخفاء',

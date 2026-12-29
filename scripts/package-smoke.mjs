@@ -1,13 +1,22 @@
 import assert from 'node:assert/strict';
 import { createRequire } from 'node:module';
 import { lstatSync, readFileSync } from 'node:fs';
-import { createAuthConfig } from '@mustafaaldhaifi/auth-config';
+import { createAuthConfig, normalizeUsername } from '@mustafaaldhaifi/auth-config';
 import { AUTH_ERRORS } from '@mustafaaldhaifi/auth-types';
 import { createAuthClient } from '@mustafaaldhaifi/auth-client';
 import { createLogin } from '@mustafaaldhaifi/auth-core';
 import { migrate } from '@mustafaaldhaifi/auth-server/migrate';
 
 const require = createRequire(import.meta.url);
+assert.equal(createAuthConfig().AUTH_FEATURES.usernameLogin, false);
+assert.equal(createAuthConfig({ usernameLogin: true }).AUTH_FEATURES.usernameRequired, false);
+assert.equal(createAuthConfig({ usernameLogin: true, usernameRequired: true }).AUTH_FEATURES.usernameRequired, true);
+assert.throws(() => createAuthConfig({ usernameRequired: true }));
+assert.throws(() => createAuthConfig({ usernameChangeDays: -1 }));
+assert.equal(normalizeUsername('Alice.09_X'), 'alice.09_x');
+for (const input of ['مستخدم', 'Aliceع', '1234', 'Admin', 'SUPPORT', 'a@b', 'ab', 'a'.repeat(31)]) {
+  assert.equal(normalizeUsername(input), null);
+}
 const guest = createAuthConfig({ emailLogin: false, phoneLogin: false, googleLogin: false });
 assert.equal(guest.registrationEnabled, false);
 assert.equal(guest.recoveryEnabled, false);
@@ -23,6 +32,15 @@ assert.equal(typeof migrate, 'function');
 process.env.AUTH_FEATURES_JSON = JSON.stringify({ googleLogin: false, emailLogin: false });
 const server = require('./node_modules/@mustafaaldhaifi/auth-server/dist/features.js');
 assert.equal(server.AUTH_FEATURES.googleLogin, false);
+const { loginSchema } = require('./node_modules/@mustafaaldhaifi/auth-server/dist/lib/auth/login/schemas/index.js');
+const { identifierSchema } = require('@mustafaaldhaifi/auth-core/validation/request');
+const passwordInput = { platform_id: 3, password: 'Example123!' };
+for (const [identifier, type] of [['Alice_99', 'username'], ['a@example.com', 'email'], ['+1234567890', 'phone']]) {
+  const login = loginSchema.parse({ ...passwordInput, identifier });
+  assert.deepEqual(login.identifier, { type, value: identifier.toLowerCase() });
+}
+assert.equal(loginSchema.safeParse({ ...passwordInput, identifier: 'مستخدم' }).success, false);
+assert.equal(identifierSchema.safeParse('Alice_99').success, false);
 assert.equal(server.contactEnabled('email'), false);
 assert.equal(server.contactEnabled('phone'), true);
 assert.equal(createAuthConfig().AUTH_FEATURES.googleLogin, true);

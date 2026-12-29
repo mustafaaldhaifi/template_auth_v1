@@ -1,3 +1,4 @@
+import { normalizeUsername } from '@mustafaaldhaifi/auth-config';
 import { AUTH_ERRORS } from '@mustafaaldhaifi/auth-types';
 import { AuthLogo, useAuthFeatures } from '../provider';
 import { Link, useFocusEffect } from 'expo-router';
@@ -23,7 +24,7 @@ import { useTurnstile } from '../hooks/use-turnstile';
 /**
  * Present the enabled sign-in methods.
  * 1. Keep credentials and validation feedback in this screen.
- * 2. Respect the retry deadline for the affected identifier or all sign-ins.
+ * 2. Keep the cooldown across aliases when username sign-in is enabled.
  * 3. Offer enabled recovery and registration options and confirm eligible restorations.
  */
 export default function LoginScreen() {
@@ -34,9 +35,12 @@ export default function LoginScreen() {
   const { styles, t, rtl } = useLanguage();
   const { width } = useWindowDimensions();
   const [email, setEmail] = useState('');
-  const [byPhone, setByPhone] = useState(!AUTH_FEATURES.emailLogin);
+  const { usernameLogin, emailLogin } = AUTH_FEATURES;
+  const [byPhone, setByPhone] = useState(!emailLogin && !usernameLogin);
+  const loginLabel = usernameLogin ? (emailLogin ? 'emailOrUsername' : 'username') : 'email';
   const draft = usePhoneDraft();
-  const identifier = byPhone ? draft.number : email.trim().toLowerCase();
+  const username = usernameLogin ? normalizeUsername(email) : null;
+  const identifier = byPhone ? draft.number : username ?? email.trim().toLowerCase();
   const [password, setPassword] = useState('');
   const [visible, setVisible] = useState(false);
   const [error, setError] = useState<TranslationKey | ''>('');
@@ -58,7 +62,7 @@ export default function LoginScreen() {
     }, 1000);
     return () => clearInterval(timer);
   }, [retryAt]);
-  const waiting = remaining > 0 && (!limitedIdentifier || limitedIdentifier === identifier);
+  const waiting = remaining > 0 && (usernameLogin || !limitedIdentifier || limitedIdentifier === identifier);
   const verification = useTurnstile((!passwordEnabled && !AUTH_FEATURES.googleLogin) || loading || waiting || restore ? null : 'login');
   const disabled = !!restore || loading || waiting || !verification.ready;
 
@@ -72,7 +76,9 @@ export default function LoginScreen() {
     // STEP 1: Existing accounts need only a nonempty password.
     if (pending.current || disabled) return;
     if (byPhone && !identifier) return setError('invalidPhone');
-    if (!byPhone && !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email.trim())) return setError('invalidEmail');
+    if (!byPhone && !username && (!emailLogin || !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email.trim()))) {
+      return setError(usernameLogin ? (emailLogin ? 'invalidIdentifier' : 'invalidUsername') : 'invalidEmail');
+    }
     if (!password) return setError('passwordRequired');
     Keyboard.dismiss();
     pending.current = true;
@@ -117,7 +123,7 @@ export default function LoginScreen() {
               </View>
               <Text accessibilityRole="header" style={[styles.title, { color: colors.ink }]}>{t('signIn')}</Text>
               {passwordEnabled && (
-                <Text style={[styles.subtitle, { color: colors.muted }]}>{t(byPhone ? 'phonePrompt' : 'signInPrompt')}</Text>
+                <Text style={[styles.subtitle, { color: colors.muted }]}>{t(byPhone ? 'phonePrompt' : usernameLogin ? (emailLogin ? 'identifierPrompt' : 'usernamePrompt') : 'signInPrompt')}</Text>
               )}
             </View>
             {!passwordEnabled && !AUTH_FEATURES.googleLogin && <Text style={[styles.subtitle, { color: colors.muted }]}>{t('signInUnavailable')}</Text>}
@@ -125,8 +131,8 @@ export default function LoginScreen() {
               <ContactField draft={draft} clearError={() => setError('')} purpose="login" byPhone={byPhone} disabled={loading}
                 onToggle={() => { setByPhone(!byPhone); setError(''); setVisible(false); }}>
                 <View style={[styles.control, { borderColor: colors.border }]}>
-                  <AuthInput accessibilityLabel={t('email')} placeholder={t('emailPlaceholder')}
-                    autoComplete="email" keyboardType="email-address" autoCorrect={false} autoCapitalize="none"
+                  <AuthInput accessibilityLabel={t(loginLabel)} placeholder={t(usernameLogin ? loginLabel : 'emailPlaceholder')}
+                    autoComplete={usernameLogin ? 'username' : 'email'} keyboardType={usernameLogin ? 'default' : 'email-address'} autoCorrect={false} autoCapitalize="none"
                     editable={!loading} value={email} maxLength={254}
                     onChangeText={text => { setEmail(text); setError(''); }} />
                 </View>

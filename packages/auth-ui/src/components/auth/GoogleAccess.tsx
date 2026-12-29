@@ -16,6 +16,7 @@ import { GoogleButton } from './GoogleButton';
 
 const clientId = publicAuth.GOOGLE_WEB_CLIENT_ID?.trim();
 type Props = {
+  username?: string;
   source: 'login' | 'register';
   verification: ReturnType<typeof useTurnstile>;
   disabled: boolean;
@@ -28,7 +29,7 @@ type Props = {
  * 2. Exchange the identity or request explicit confirmation for linking or restoration.
  * 3. Offer recovery only when email recovery is enabled.
  */
-export function GoogleAccess({ source, verification, disabled, clearError }: Props) {
+export function GoogleAccess({ username, source, verification, disabled, clearError }: Props) {
   const { AUTH_FEATURES, passwordEnabled, recoveryEnabled } = useAuthFeatures();
   // STEP 1: Discard the pending link on cancellation or loss of focus.
   const { colors } = useAppearance();
@@ -60,7 +61,7 @@ export function GoogleAccess({ source, verification, disabled, clearError }: Pro
    * 3. Refresh the consumed challenge after an unsuccessful exchange.
    */
   async function submit(token: string) {
-    // STEP 1: The confirmation password is never taken from a signup draft.
+    // STEP 1: Never attach signup fields to a password confirmation.
     if (!focused.current || pending.current || (!link && disabled)) return;
     if (link && (!password || !confirmation.ready)) return;
     pending.current = true;
@@ -70,7 +71,7 @@ export function GoogleAccess({ source, verification, disabled, clearError }: Pro
     Keyboard.dismiss();
     try {
       const challenge = (link ? confirmation : verification).consume();
-      const firstName = await loginWithGoogle(token, link ? 'login' : source, challenge, link ? password : undefined);
+      const firstName = await loginWithGoogle(token, link ? 'login' : source, challenge, link ? password : undefined, link ? undefined : username);
       // STEP 2: Both platforms have saved the session before switching screens.
       signedIn(firstName);
     } catch (cause) {

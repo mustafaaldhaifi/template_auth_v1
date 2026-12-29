@@ -36,15 +36,20 @@ export function ContactField({ draft, clearError, purpose, byPhone, disabled, on
   const { colors } = useAppearance();
   const { styles, t } = useLanguage();
   const { country, setCountry, phone, setPhone } = draft;
+  const usernames = purpose === 'login' && AUTH_FEATURES.usernameLogin;
+  const label = usernames ? (AUTH_FEATURES.emailLogin ? 'emailOrUsername' : 'username') : 'email';
+  const toggle = usernames && byPhone
+    ? (AUTH_FEATURES.emailLogin ? 'identifierSwitch' : 'usernameSwitch')
+    : labels[purpose][byPhone ? 1 : 0];
 
   return (
     <View style={styles.field}>
       <View style={[styles.resendRow, { justifyContent: 'space-between' }]}>
-        <Text style={[styles.label, { color: colors.ink }]}>{t(byPhone ? 'phoneNumber' : 'email')}</Text>
-        {AUTH_FEATURES.emailLogin && AUTH_FEATURES.phoneLogin && <Pressable accessibilityRole="button" disabled={disabled} hitSlop={6}
+        <Text style={[styles.label, { color: colors.ink }]}>{t(byPhone ? 'phoneNumber' : label)}</Text>
+        {(AUTH_FEATURES.emailLogin || usernames) && AUTH_FEATURES.phoneLogin && <Pressable accessibilityRole="button" disabled={disabled} hitSlop={6}
           style={{ maxWidth: '100%' }} onPress={() => { Keyboard.dismiss(); onToggle(); }}>
           <Text style={[styles.resendLink, styles.align, { color: colors.accent }]}>
-            {t(labels[purpose][byPhone ? 1 : 0])}
+            {t(toggle)}
           </Text>
         </Pressable>}
       </View>
