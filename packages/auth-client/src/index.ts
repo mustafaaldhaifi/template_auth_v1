@@ -9,7 +9,7 @@ import { createSessionManager } from './session';
 
 export { codeLifetimeMinutes, verificationTimes, type Attempt } from './attempt';
 export type { AuthClientOptions, AuthStorage } from './options';
-export type { Signup } from './registration';
+export type { Signup, UsernameSignup } from './registration';
 export { ApiError, restoreTime } from './request';
 export { SessionEnded } from './session';
 
@@ -31,12 +31,18 @@ export function createAuthClient(options: AuthClientOptions) {
   return {
     getAuthConfig: createConfigReader(config),
     ...createAttemptStore(config),
-    ...createRegistration(request),
+    ...createRegistration(request, sessions),
     ...createLogin(request, sessions),
     ...createProfile(sessions),
+    protectedRequest: sessions.customRequest,
     readSession: sessions.readSession,
     clearSession: sessions.clearSession,
   };
 }
 
 export type AuthClient = ReturnType<typeof createAuthClient>;
+
+/** Use an explicit client outside the UI so independent apps never share credentials. */
+export function protectedRequest<T = unknown>(client: Pick<AuthClient, 'protectedRequest'>, path: string, fields: object = {}) {
+  return client.protectedRequest<T>(path, fields);
+}

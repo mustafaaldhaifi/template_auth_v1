@@ -1,15 +1,16 @@
 import { useAuthFeatures } from '../provider';
 import { useEffect, useRef, useState } from 'react';
+import { useAuth } from './use-auth';
 import { useTurnstile } from './use-turnstile';
 
 import type { TranslationKey } from '../constants/en';
 import { errorKey } from '../hooks/use-language';
 import {
-  register, resendCode, restoreAttempt, saveAttempt, verificationTimes, verifyCode,
-  type Attempt, type Signup,
+  register, registerUsername, resendCode, restoreAttempt, saveAttempt, verificationTimes, verifyCode,
+  type Attempt, type Signup, type UsernameSignup,
 } from '../services/auth';
 
-type Action = { type: 'register'; input: Signup } | { type: 'verify'; code: string }
+type Action = { type: 'register'; input: Signup | UsernameSignup } | { type: 'verify'; code: string }
   | { type: 'resend' } | { type: 'cancel' };
 
 /**
@@ -18,20 +19,23 @@ type Action = { type: 'register'; input: Signup } | { type: 'verify'; code: stri
  * 2. Serialize registration and verification actions.
  */
 export function useRegister() {
-  const { AUTH_FEATURES, contactEnabled } = useAuthFeatures();
+  const { signedIn } = useAuth();
+  const { AUTH_FEATURES, contactEnabled, usernameOnly } = useAuthFeatures();
   // STEP 1: Never read localStorage during server rendering.
   const [ready, setReady] = useState(false);
-  const [attempt, setAttempt] = useState<Attempt | null>(null);
+  const [savedAttempt, setAttempt] = useState<Attempt | null>(null);
+  const attempt = savedAttempt && contactEnabled(savedAttempt.identifier.startsWith('+') ? 'phone' : 'email')
+    ? savedAttempt : null;
   const [complete, setComplete] = useState(false);
   const [error, setError] = useState<TranslationKey | ''>('');
   useEffect(() => {
     let active = true;
-    restoreAttempt()
+    (usernameOnly ? Promise.resolve(null) : restoreAttempt())
       .then(saved => { if (active && saved && contactEnabled(saved.identifier.startsWith('+') ? 'phone' : 'email')) setAttempt(saved); })
       .catch(() => { if (active) setError('registrationRestoreFailed'); })
       .finally(() => { if (active) setReady(true); });
     return () => { active = false; };
-  }, [contactEnabled]);
+  }, [contactEnabled, usernameOnly]);
 
   // STEP 2: A synchronous lock also covers taps before the next render.
   const pending = useRef(false);
@@ -43,7 +47,7 @@ export function useRegister() {
   /**
    * Transition between registration, verification and completion.
    * 1. Skip duplicate requests, then recheck deadlines.
-   * 2. Challenge signup and resend only, then update the saved attempt.
+   * 2. Sign in immediately for username-only signup or update the verification attempt.
    * 3. Keep the current step on request failure and unlock the controls.
    */
   async function run(action: Action) {
@@ -61,11 +65,18 @@ export function useRegister() {
     setLoading(true);
     setError('');
 
-    // STEP 2: Consume preloaded tokens only for actions that send a code.
+    // STEP 2: Both registration modes require a fresh challenge.
     try {
       let next: Attempt | null = null;
-      if (action.type === 'register') next = await register(action.input, verification.consume());
-      else if (attempt && action.type === 'resend') {
+      if (action.type === 'register') {
+        if (action.input.identifier === undefined) {
+          const firstName = await registerUsername(action.input, verification.consume());
+          await saveAttempt(null).catch(() => {});
+          signedIn(firstName);
+          return;
+        }
+        next = await register(action.input, verification.consume());
+      } else if (attempt && action.type === 'resend') {
         next = await resendCode(attempt, verification.consume());
       } else if (attempt && action.type === 'verify') await verifyCode(attempt, action.code);
 

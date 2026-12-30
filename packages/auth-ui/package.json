@@ -1,6 +1,6 @@
 {
   "name": "@mustafaaldhaifi/auth-ui",
-  "version": "1.2.0",
+  "version": "1.4.0",
   "private": true,
   "main": "./src/index.ts",
   "types": "./src/index.ts",
@@ -13,10 +13,10 @@
     "lint": "eslint src"
   },
   "dependencies": {
-    "@mustafaaldhaifi/auth-client": "1.2.0",
-    "@mustafaaldhaifi/auth-types": "1.2.0",
+    "@mustafaaldhaifi/auth-client": "1.4.0",
+    "@mustafaaldhaifi/auth-types": "1.4.0",
     "libphonenumber-js": "^1.13.19",
-    "@mustafaaldhaifi/auth-config": "1.2.0"
+    "@mustafaaldhaifi/auth-config": "1.4.0"
   },
   "peerDependencies": {
     "@react-native-google-signin/google-signin": "^17.0.0",

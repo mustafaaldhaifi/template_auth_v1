@@ -13,6 +13,13 @@ export type RateLimitRule = {
 );
 
 export const rateLimits = {
+  register: {
+    error: ERRORS.REGISTRATION_RATE_LIMITED,
+    rules: [
+      { field: "ip", countOn: "all", points: 10, duration: 60 },
+      { field: "device", countOn: "all", points: 5, duration: 60 },
+    ],
+  },
   login: {
     error: ERRORS.LOGIN_RATE_LIMITED,
     rules: [

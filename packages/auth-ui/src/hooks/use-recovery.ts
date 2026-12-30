@@ -79,13 +79,19 @@ export function useRecovery() {
     return () => clearInterval(timer);
   }, [ticking, complete]);
   useEffect(() => {
-    if (!attempt || busy || now < verificationTimes(attempt).closeAt) return;
-    clearSecrets();
-    setAttempt(null);
-    setNotice('');
-    setError('recoveryRequestExpired');
-    void saveAttempt(null, 'recovery').catch(() => setError('previousRequestDeleteFailed'));
-  }, [attempt, busy, now, clearSecrets]);
+    if (!attempt || busy) return;
+    const deadline = verificationTimes(attempt).closeAt;
+    // NOTE: Replacing an attempt or starting an operation cancels its deadline.
+    const timer = setTimeout(() => {
+      if (pending.current) return;
+      clearSecrets();
+      setAttempt(null);
+      setNotice('');
+      setError('recoveryRequestExpired');
+      void saveAttempt(null, 'recovery').catch(() => setError('previousRequestDeleteFailed'));
+    }, Math.max(0, deadline - Date.now()));
+    return () => clearTimeout(timer);
+  }, [attempt, busy, clearSecrets]);
   useEffect(() => {
     if (!complete || !focused.current) return;
     const timer = setTimeout(() => {

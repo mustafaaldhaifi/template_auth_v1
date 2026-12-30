@@ -9,7 +9,7 @@ import { resolveInstallationId } from "./resolve-installation-id";
 const requestBodySchema = z.looseObject({});
 
 /**
- * Read the request once and resolve the installation before route-specific validation.
+ * Read the request or a copy and resolve the installation before route-specific validation.
  * 1. Reject malformed JSON and non-object bodies.
  * 2. Require a valid installation ID unless generation is explicitly allowed.
  * 3. Validate and transform the route fields.
@@ -18,10 +18,10 @@ const requestBodySchema = z.looseObject({});
 export async function readRequestContext<S extends z.ZodType>(
   request: NextRequest,
   schema: S,
-  options: { allowNewInstallation?: boolean; requireTrustedOrigin?: boolean } = {},
+  options: { allowNewInstallation?: boolean; requireTrustedOrigin?: boolean; preserveBody?: boolean } = {},
 ): Promise<{ body: z.output<S>; browser: boolean; installationId: string; generated: boolean } | Response> {
   // STEP 1: Preserve fields for the route's Zod schema.
-  const parsed = await readJsonBody(request);
+  const parsed = await readJsonBody(options.preserveBody ? request.clone() : request);
   if (parsed instanceof Response) return parsed;
   const body = requestBodySchema.safeParse(parsed.body);
   if (!body.success) return errorResponse(ERRORS.VALIDATION_INVALID_JSON);

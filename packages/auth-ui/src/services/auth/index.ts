@@ -8,7 +8,7 @@ import { Platform } from 'react-native';
 import type { TranslationKey } from '../../constants/en';
 
 export { ApiError, SessionEnded, codeLifetimeMinutes, restoreTime, verificationTimes } from '@mustafaaldhaifi/auth-client';
-export type { Attempt, Signup } from '@mustafaaldhaifi/auth-client';
+export type { Attempt, Signup, UsernameSignup } from '@mustafaaldhaifi/auth-client';
 export type { AccountSession, Profile, Restoration, SessionAction } from '@mustafaaldhaifi/auth-types';
 
 const messages: Partial<Record<AuthErrorCode, TranslationKey>> = {
@@ -25,6 +25,7 @@ const messages: Partial<Record<AuthErrorCode, TranslationKey>> = {
   [AUTH_ERRORS.TURNSTILE_REQUIRED]: 'securityCheckRequired',
   [AUTH_ERRORS.TURNSTILE_INVALID]: 'securityCheckFailed',
   [AUTH_ERRORS.TURNSTILE_UNAVAILABLE]: 'securityCheckUnavailable',
+  [AUTH_ERRORS.REGISTRATION_RATE_LIMITED]: 'registrationRateLimited',
   [AUTH_ERRORS.LOGIN_RATE_LIMITED]: 'loginRateLimited',
   [AUTH_ERRORS.LOGIN_VALUE_LIMITED]: 'loginRateLimited',
   [AUTH_ERRORS.AUTH_INVALID_CREDENTIALS]: 'invalidCredentials',
@@ -59,8 +60,8 @@ const storage: AuthStorage = web ? {
 };
 
 export const {
-  getAuthConfig, login, loginWithGoogle, restoreAccount, logout, readSession, clearSession, manageSessions,
-  register, resendCode, verifyCode, saveAttempt, restoreAttempt, requestRecovery, resetPassword,
+  getAuthConfig, protectedRequest, login, loginWithGoogle, restoreAccount, logout, readSession, clearSession, manageSessions,
+  register, registerUsername, resendCode, verifyCode, saveAttempt, restoreAttempt, requestRecovery, resetPassword,
   getProfile, setUsername, deleteAccount, requestProfilePhone, verifyProfilePhone, previewGoogleLink, confirmGoogleLink,
 } = createAuthClient({
   origin: publicAuth.API_URL,

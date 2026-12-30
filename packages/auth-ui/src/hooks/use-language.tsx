@@ -1,11 +1,12 @@
 import type { AuthUIProps } from '../provider';
 import * as SecureStore from 'expo-secure-store';
-import { createContext, useContext, useEffect, useState } from 'react';
+import { createContext, useContext, useEffect, useState, useSyncExternalStore } from 'react';
 import { AppState, Platform } from 'react-native';
 
 import { localizedStyles } from '../components/auth/registration-styles';
 import { ar } from '../constants/ar';
 import { en, type TranslationKey } from '../constants/en';
+import { useStoredPreference } from './use-stored-preference';
 
 const translations = { ar, en };
 
@@ -23,6 +24,17 @@ export function errorKey(cause: unknown, fallback: TranslationKey): TranslationK
 function systemLanguage(): Language {
   const locale = web ? navigator.language : Intl.DateTimeFormat().resolvedOptions().locale;
   return /^ar([-_]|$)/i.test(locale) ? 'ar' : 'en';
+}
+
+function subscribeLanguage(notify: () => void) {
+  if (web) {
+    window.addEventListener('languagechange', notify);
+    return () => window.removeEventListener('languagechange', notify);
+  }
+  const subscription = AppState.addEventListener('change', state => {
+    if (state === 'active') notify();
+  });
+  return () => subscription.remove();
 }
 
 function readLanguage(): Preference {
@@ -53,24 +65,10 @@ const LanguageContext = createContext<LanguageState | null>(null);
  * 3. Apply the selection even when local storage is unavailable.
  */
 export function LanguageProvider({ children, messages }: Pick<AuthUIProps, 'children' | 'messages'>) {
-  const [system, setSystem] = useState<Language>(() => web ? 'en' : systemLanguage());
-  const [preference, setPreference] = useState<Preference>(() => web ? 'system' : readLanguage());
+  // STEP 1: Match static HTML until React can read the browser's language.
+  const system = useSyncExternalStore(subscribeLanguage, systemLanguage, () => 'en' as const);
+  const [preference, setPreference] = useStoredPreference(readLanguage);
   const [saveFailed, setSaveFailed] = useState(false);
-
-  // STEP 1: Browsers notify directly. Mobile settings may change while the app is in the background.
-  useEffect(() => {
-    const refresh = () => setSystem(systemLanguage());
-    if (web) {
-      setPreference(readLanguage());
-      refresh();
-      window.addEventListener('languagechange', refresh);
-      return () => window.removeEventListener('languagechange', refresh);
-    }
-    const subscription = AppState.addEventListener('change', state => {
-      if (state === 'active') refresh();
-    });
-    return () => subscription.remove();
-  }, []);
 
   // STEP 2: Resolve display keys from the selected dictionary, leaving account data untouched.
   const language = preference === 'system' ? system : preference;

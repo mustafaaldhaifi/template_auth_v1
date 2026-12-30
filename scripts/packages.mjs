@@ -162,6 +162,8 @@ function testPackages() {
     npm(['install', '--ignore-scripts', '--no-audit', '--no-fund', '--prefer-offline'], temp);
     copyFileSync('scripts/package-smoke.mjs', join(temp, 'smoke.mjs'));
     execFileSync(process.execPath, ['smoke.mjs'], { cwd: temp, stdio: 'inherit' });
+    copyFileSync('scripts/session-smoke.mjs', join(temp, 'session-smoke.mjs'));
+    execFileSync(process.execPath, ['session-smoke.mjs'], { cwd: temp, stdio: 'inherit' });
     copyFileSync('scripts/package-consumer.ts', join(temp, 'consumer.ts'));
     execFileSync(process.execPath, [resolve('node_modules/typescript/bin/tsc'), '--strict', '--noEmit',
       '--skipLibCheck', '--module', 'preserve', '--target', 'es2022', 'consumer.ts'], { cwd: temp, stdio: 'inherit' });

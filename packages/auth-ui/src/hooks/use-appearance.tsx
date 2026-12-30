@@ -5,6 +5,7 @@ import { Platform } from 'react-native';
 
 import { dark, light } from '../components/auth/registration-styles';
 import { useColorScheme } from '../hooks/use-color-scheme';
+import { useStoredPreference } from './use-stored-preference';
 
 const key = 'app.appearance';
 const web = Platform.OS === 'web';
@@ -38,11 +39,8 @@ function readPreference(): Preference {
  */
 export function AppearanceProvider({ children, theme }: Pick<AuthUIProps, 'children' | 'theme'>) {
   // STEP 1: Keep the first web render consistent with static HTML.
-  const [preference, setPreference] = useState<Preference>(() => web ? 'system' : readPreference());
+  const [preference, setPreference] = useStoredPreference(readPreference);
   const [saveFailed, setSaveFailed] = useState(false);
-  useEffect(() => {
-    if (web) setPreference(readPreference());
-  }, []);
 
   // STEP 2: A manual preference overrides subsequent system changes.
   const system = useColorScheme();

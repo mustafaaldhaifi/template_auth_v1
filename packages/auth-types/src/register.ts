@@ -8,6 +8,12 @@ export type RegisterFields = {
   code_identifier?: string;
 };
 
+export type UsernameRegisterFields = Omit<RegisterFields, 'identifier' | 'code_identifier'> & {
+  username: string;
+  identifier?: never;
+  code_identifier?: never;
+};
+
 export type CodeAttempt = { identifier: string; code_identifier: string };
 export type CodeResponse<Expiry = string> = { code_identifier: string; expire_at: Expiry };
 export type IssuedCode<Expiry = string> = CodeResponse<Expiry> & { installation_id?: string };

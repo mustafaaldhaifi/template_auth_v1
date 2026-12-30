@@ -1,3 +1,4 @@
+import type { NewPasswordAccount } from "@mustafaaldhaifi/auth-core";
 import type { AccountSession } from "@mustafaaldhaifi/auth-types";
 import { SERVER_CONFIG } from "../../config/constants";
 import { getDb } from "../../db/neon/db";
@@ -6,7 +7,7 @@ import type { DeviceDetail } from "../validate/request";
 export class AuthSessions_T_MS {
   /**
    * Replace sessions for one user and device in one transaction.
-   * 1. Lock the installation and serialize with deletion on the user row.
+   * 1. Lock the installation, then create a password account or lock an existing user.
    * 2. Revoke this user's previous device sessions after acquiring the lock.
    * 3. Require an active account or restore the confirmed deletion atomically with session creation.
    */
@@ -18,6 +19,7 @@ export class AuthSessions_T_MS {
     tokenHash: string,
     lifetimeSeconds: number,
     restoreBefore?: string,
+    newAccount?: NewPasswordAccount,
   ): Promise<{ id: string; expiresAt: number; firstName: string } | null> {
     const sql = getDb();
     const [, , , rows] = await sql.transaction([
@@ -28,7 +30,17 @@ export class AuthSessions_T_MS {
         ON CONFLICT (intallation_id) DO UPDATE SET intallation_id = EXCLUDED.intallation_id
         WHERE devices.platform_id = EXCLUDED.platform_id
       `,
-      sql`SELECT id FROM users WHERE id = ${userId} FOR UPDATE`,
+      // NOTE: A mismatched device must leave no account behind.
+      newAccount ? sql`
+        WITH account AS (
+          INSERT INTO users (id, first_name, last_name, username, username_changed_at)
+          SELECT ${userId}, ${newAccount.firstName}, ${newAccount.lastName}, ${newAccount.username}, now()
+          FROM devices WHERE intallation_id = ${installationId} AND platform_id = ${platform}
+          RETURNING id
+        )
+        INSERT INTO user_passwords (user_id, password_hash)
+        SELECT id, ${newAccount.passwordHash} FROM account
+      ` : sql`SELECT id FROM users WHERE id = ${userId} FOR UPDATE`,
       // STEP 2: A new statement sees sessions committed by a preceding login.
       sql`
         UPDATE auth_sessions s SET revoked_at = clock_timestamp()

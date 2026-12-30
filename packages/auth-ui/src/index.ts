@@ -8,7 +8,7 @@ export * from './provider';
 export { useAppearance } from './hooks/use-appearance';
 export { useLanguage } from './hooks/use-language';
 export { AuthContext, useAuth } from './hooks/use-auth';
-export { readSession, SessionEnded } from './services/auth';
+export { protectedRequest, readSession, SessionEnded } from './services/auth';
 export { VerificationForm } from './components/auth/VerificationForm';
 export { AuthInput } from './components/auth/AuthInput';
 export { ContactField, usePhoneDraft } from './components/auth/ContactField';

@@ -121,10 +121,12 @@ type Registration = ReturnType<typeof useRegister>;
  * Present the registration form on the register screen.
  * 1. Keep the draft and visibility settings in memory.
  * 2. Show field errors after blur or a local submission attempt.
- * 3. Show only enabled signup methods and require valid contact details.
+ * 3. Require contact details only for code-based signup.
  */
 function SignupForm({ byPhone, setByPhone, loading, run, reset, verification }: Registration) {
-  const { AUTH_FEATURES, contactPasswordEnabled: passwordEnabled } = useAuthFeatures();
+  const { AUTH_FEATURES, contactPasswordEnabled, usernameOnly } = useAuthFeatures();
+  const passwordEnabled = contactPasswordEnabled || usernameOnly;
+  const usernameRequired = usernameOnly || AUTH_FEATURES.usernameRequired;
   // STEP 1: Keep all form state local to this screen.
   const { colors } = useAppearance();
   const { styles, t, rtl } = useLanguage();
@@ -135,15 +137,15 @@ function SignupForm({ byPhone, setByPhone, loading, run, reset, verification }: 
   const [focused, setFocused] = useState<Field>();
   const draft = usePhoneDraft();
   const valid = (Object.keys(initial) as Field[]).every(key =>
-    key === 'email' && byPhone ? !!draft.number : !fieldError(key, values, AUTH_FEATURES.usernameRequired));
+    key === 'email' && usernameOnly ? true : key === 'email' && byPhone ? !!draft.number : !fieldError(key, values, usernameRequired));
 
   // STEP 2: Apply the appropriate input behavior and feedback for each field.
   function renderField(key: Field) {
     const secret = key === 'password' || key === 'confirmation';
     const email = key === 'email';
     const username = key === 'username';
-    const label = username && !AUTH_FEATURES.usernameRequired ? 'optionalUsername' : labels[key];
-    const error = visited[key] && fieldError(key, values, AUTH_FEATURES.usernameRequired);
+    const label = username && !usernameRequired ? 'optionalUsername' : labels[key];
+    const error = visited[key] && fieldError(key, values, usernameRequired);
     const borderColor = error ? colors.error : focused === key ? colors.accent : colors.border;
     const control = (
       <>
@@ -207,7 +209,7 @@ function SignupForm({ byPhone, setByPhone, loading, run, reset, verification }: 
     );
   }
 
-  // STEP 3: Require a challenge and validate the selected contact before signup.
+  // STEP 3: Challenge both flows and omit contact fields for username-only signup.
   const disabled = loading || !verification.ready;
   return (
     <>
@@ -218,7 +220,7 @@ function SignupForm({ byPhone, setByPhone, loading, run, reset, verification }: 
         </View>
         <Text accessibilityRole="header" style={[styles.title, { color: colors.ink }]}>{t('createAccountTitle')}</Text>
         {passwordEnabled && (
-          <Text style={[styles.subtitle, { color: colors.muted }]}>{t(byPhone ? 'phoneDeliveryNotice' : 'createAccountPrompt')}</Text>
+          <Text style={[styles.subtitle, { color: colors.muted }]}>{t(usernameOnly ? 'usernameSignupPrompt' : byPhone ? 'phoneDeliveryNotice' : 'createAccountPrompt')}</Text>
         )}
       </View>
       {passwordEnabled && (
@@ -229,7 +231,7 @@ function SignupForm({ byPhone, setByPhone, loading, run, reset, verification }: 
       )}
       {AUTH_FEATURES.usernameLogin && renderField('username')}
       {passwordEnabled && <>
-        {renderField('email')}
+        {!usernameOnly && renderField('email')}
         {byPhone && visited.email && !draft.number && !draft.phone && (
           <Text accessibilityRole="alert" style={[styles.error, { color: colors.error }]}>{t('invalidPhone')}</Text>
         )}
@@ -245,15 +247,19 @@ function SignupForm({ byPhone, setByPhone, loading, run, reset, verification }: 
           onPress={() => {
             Keyboard.dismiss();
             setVisited({ username: true, first: true, last: true, email: true, password: true, confirmation: true });
-            if (valid) void run({ type: 'register', input: {
+            if (!valid) return;
+            const names = { first: values.first, last: values.last, password: values.password };
+            void run({ type: 'register', input: usernameOnly ? {
+              ...names, username: values.username,
+            } : {
+              ...names,
               ...(AUTH_FEATURES.usernameLogin && values.username && { username: values.username }),
-              first: values.first, last: values.last, password: values.password,
               identifier: byPhone ? draft.number : values.email.trim().toLowerCase(),
             } });
           }}
           style={({ pressed }) => [styles.button, { marginTop: 0, backgroundColor: colors.accent, opacity: disabled ? 0.55 : pressed ? 0.8 : 1 }]}>
           <Text style={[styles.buttonText, { color: colors.surface }]}>
-            {loading ? t('sending') : t('createAccount')}
+            {loading ? t(usernameOnly ? 'creatingAccount' : 'sending') : t('createAccount')}
           </Text>
           {loading ? <ActivityIndicator color={colors.surface} /> : (
             <SymbolView name={rtl

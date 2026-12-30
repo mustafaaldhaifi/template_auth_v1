@@ -38,6 +38,7 @@ export function createSessionManager(request: AuthRequestSender, { origin, platf
   const web = platform === 3;
   let rotation: Promise<void> | undefined;
   let revision = 0;
+  let identity = 0;
 
   function sessionKey() {
     if (!origin) throw new Error('authUrlMissing');
@@ -94,7 +95,7 @@ export function createSessionManager(request: AuthRequestSender, { origin, platf
    * 1. Validate server deadlines and platform-specific credentials.
    * 2. Store only display metadata on web and the complete pair in secure native storage.
    */
-  async function saveSession(data: RefreshResponse) {
+  async function saveSession(data: RefreshResponse, rotated = false) {
     // STEP 1: Browser credentials stay in HttpOnly cookies.
     if (!hasMetadata(data) || (web ? data.success !== true : !hasTokens(data))) {
       throw new Error('invalidAuthResponse');
@@ -112,10 +113,12 @@ export function createSessionManager(request: AuthRequestSender, { origin, platf
       throw new Error('sessionSaveFailed');
     }
     revision++;
+    if (!rotated) identity++;
     return first_name;
   }
 
   async function clearSession() {
+    identity++;
     revision++;
     try {
       await storage.removeItem(sessionKey());
@@ -142,7 +145,7 @@ export function createSessionManager(request: AuthRequestSender, { origin, platf
     // STEP 2: Use the raw request so refresh cannot recursively refresh itself.
     rotation = request('refresh-token', tokens ? { refresh_token: tokens.refresh_token } : {}, tokens?.access_token)
       .then(async data => {
-        if (revision === version) await saveSession(data);
+        if (revision === version) await saveSession(data, true);
       })
       .catch(error => {
         // STEP 3: The device clock may be ahead or another tab may have refreshed.
@@ -159,9 +162,8 @@ export function createSessionManager(request: AuthRequestSender, { origin, platf
    * 2. Handle server-reported expiry if the local clock lags behind.
    * 3. Clear rejected sessions while keeping transient failures retryable.
    */
-  async function protectedRequest<A extends 'profile' | 'sessions', F extends AuthFields[A]>(
-    action: A, fields: F,
-  ): Promise<AuthResponse<A, F>> {
+  async function withSession<T>(send: (token?: string) => Promise<T>): Promise<T> {
+    const owner = identity;
     let version = revision;
     try {
       // STEP 1: Share pending rotation and read the newly stored credentials.
@@ -176,13 +178,15 @@ export function createSessionManager(request: AuthRequestSender, { origin, platf
 
       // STEP 2: Only the explicit access-expired response permits a replay.
       try {
-        return await request(action, fields, session.tokens?.access_token);
+        if (identity !== owner) throw new SessionEnded();
+        return await send(session.tokens?.access_token);
       } catch (error) {
-        if (!(error instanceof ApiError) || error.code !== AUTH_ERRORS.AUTH_TOKEN_EXPIRED) throw error;
+        if (!(error instanceof ApiError) || error.status !== 401 || error.code !== AUTH_ERRORS.AUTH_TOKEN_EXPIRED) throw error;
         await renew(version, session.tokens);
         version = revision;
         const updated = await readSession();
-        return await request(action, fields, updated.tokens?.access_token);
+        if (identity !== owner) throw new SessionEnded();
+        return await send(updated.tokens?.access_token);
       }
     } catch (error) {
       // STEP 3: Never remove a newer session because an older request failed.
@@ -194,8 +198,35 @@ export function createSessionManager(request: AuthRequestSender, { origin, platf
     }
   }
 
+  function protectedRequest<A extends 'profile' | 'sessions', F extends AuthFields[A]>(
+    action: A, fields: F,
+  ): Promise<AuthResponse<A, F>> {
+    return withSession(token => request(action, fields, token));
+  }
+
+  /**
+   * Dispatch an application operation through the shared session.
+   * 1. Restrict destinations to relative API paths and reserve transport fields.
+   * 2. Reuse the account request rotation lock and single retry.
+   */
+  async function customRequest<T = unknown>(path: string, fields: object = {}): Promise<T> {
+    // STEP 1: Do not let callers redirect credentials or override installation context.
+    if (typeof path !== 'string' || !/^[a-zA-Z0-9_-]+(?:\/[a-zA-Z0-9_-]+)*$/.test(path) ||
+        /^(?:login|register|logout|refresh-token|forgot-password|reset-password|verify-code|resend-code|auth-config)$/i.test(path)) {
+      throw new Error('invalidApiPath');
+    }
+    if (!fields || typeof fields !== 'object' || Array.isArray(fields) ||
+        ['platform_id', 'installation_id', 'device_detail', 'toJSON'].some(key => key in fields)) {
+      throw new Error('invalidApiFields');
+    }
+
+    // STEP 2: Keep credentials private to the transport.
+    const payload = { ...fields };
+    return withSession(token => request<T>(path, payload, token, true));
+  }
+
   // STEP 3: Keep renewal internal to protected requests.
-  return { readSession, saveSession, clearSession, waitForRotation, protectedRequest };
+  return { readSession, saveSession, clearSession, waitForRotation, protectedRequest, customRequest };
 }
 
 export type SessionManager = ReturnType<typeof createSessionManager>;

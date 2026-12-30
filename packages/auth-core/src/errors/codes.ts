@@ -9,6 +9,7 @@ export const ERRORS = {
   GOOGLE_INVALID: { code: AUTH_ERRORS.GOOGLE_INVALID, status: 401, message: "Google identity could not be verified", hideDetails: false },
   GOOGLE_CONFLICT: { code: AUTH_ERRORS.GOOGLE_CONFLICT, status: 409, message: "Google account cannot be linked", hideDetails: false },
   GOOGLE_UNAVAILABLE: { code: AUTH_ERRORS.GOOGLE_UNAVAILABLE, status: 503, message: "Google sign-in is unavailable", hideDetails: false },
+  REGISTRATION_RATE_LIMITED: { code: AUTH_ERRORS.REGISTRATION_RATE_LIMITED, status: 429, message: "Too many registration requests", hideDetails: false },
   LOGIN_RATE_LIMITED: { code: AUTH_ERRORS.LOGIN_RATE_LIMITED, status: 429, message: "Too many login requests", hideDetails: false },
   LOGIN_VALUE_LIMITED: { code: AUTH_ERRORS.LOGIN_VALUE_LIMITED, status: 429, message: "Too many failed login attempts", hideDetails: false },
   TURNSTILE_REQUIRED: { code: AUTH_ERRORS.TURNSTILE_REQUIRED, status: 403, message: "Verification required", hideDetails: false },

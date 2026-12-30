@@ -1,6 +1,6 @@
 {
   "name": "@mustafaaldhaifi/auth-types",
-  "version": "1.2.0",
+  "version": "1.4.0",
   "private": true,
   "main": "./src/errors.ts",
   "types": "./src/index.ts",
@@ -9,6 +9,6 @@
     "typecheck": "tsc --noEmit"
   },
   "dependencies": {
-    "@mustafaaldhaifi/auth-config": "1.2.0"
+    "@mustafaaldhaifi/auth-config": "1.4.0"
   }
 }

@@ -58,3 +58,19 @@ snapshot for that origin. With no snapshot, 404 returns null for older servers
 (the provider uses legacyFeatures or defaults). Other failures reject and the
 provider disables controls and retries after 30 seconds. Explicit features
 preserves local mode and skips fetching. Cached controls can be stale offline.
+
+## Username-only registration (1.3.0)
+
+Set AUTH_FEATURES_JSON on the server and restart or redeploy:
+
+    {"registration":true,"usernameLogin":true,"usernameRequired":true,"emailLogin":false,"phoneLogin":false,"googleLogin":false}
+
+Apply migration 0003 first. Username is always required when it is the sole method.
+The registration screen collects first name, last name, username and password with confirmation.
+POST /api/register uses a register Turnstile token and no identifier or code.
+The server limits direct registration to 10 requests per IP and 5 per device per minute.
+The response uses the same session transport as login. Custom clients can call
+client.registerUsername({ first, last, username, password }, turnstileToken)
+to save the session and receive the first name. No second login is needed.
+Enabling email, phone or Google disables this direct path. Contact signup still requires
+verification. Without a verified recovery contact, a forgotten password cannot be reset.

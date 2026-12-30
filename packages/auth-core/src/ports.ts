@@ -44,11 +44,18 @@ export type RefreshCredentials = {
   firstName: string;
 };
 
+export type NewPasswordAccount = {
+  username: string;
+  firstName: string;
+  lastName: string;
+  passwordHash: string;
+};
+
 export interface SessionDependencies {
   sessions: {
     create(
       userId: string, installationId: string, platform: number, detail: DeviceDetail | undefined,
-      tokenHash: string, lifetimeSeconds: number, restoreBefore?: string,
+      tokenHash: string, lifetimeSeconds: number, restoreBefore?: string, newAccount?: NewPasswordAccount,
     ): Promise<{ id: string; expiresAt: number; firstName: string } | null>;
     revoke(id: string): Promise<unknown>;
     // Replace the digest only if the supplied session and previous digest are still active.

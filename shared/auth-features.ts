@@ -44,10 +44,11 @@ export function createAuthConfig(overrides: Partial<AuthFeatures> = {}) {
     throw new TypeError('usernameRequired requires usernameLogin');
   }
   const contactPasswordEnabled = AUTH_FEATURES.emailLogin || AUTH_FEATURES.phoneLogin;
+  const usernameOnly = AUTH_FEATURES.usernameLogin && !contactPasswordEnabled && !AUTH_FEATURES.googleLogin;
   const passwordEnabled = contactPasswordEnabled || AUTH_FEATURES.usernameLogin;
   return {
-    AUTH_FEATURES, passwordEnabled, contactPasswordEnabled,
-    registrationEnabled: AUTH_FEATURES.registration && (contactPasswordEnabled || AUTH_FEATURES.googleLogin),
+    AUTH_FEATURES, passwordEnabled, contactPasswordEnabled, usernameOnly,
+    registrationEnabled: AUTH_FEATURES.registration && (passwordEnabled || AUTH_FEATURES.googleLogin),
     recoveryEnabled: AUTH_FEATURES.forgotPassword && contactPasswordEnabled,
     contactEnabled: (type: 'email' | 'phone') => type === 'phone' ? AUTH_FEATURES.phoneLogin : AUTH_FEATURES.emailLogin,
   };

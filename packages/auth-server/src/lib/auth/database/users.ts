@@ -6,7 +6,7 @@ import { randomUUID } from "node:crypto";
 import { getDb } from "../../db/neon/db";
 import type { SentCodeRow } from "./sent_codes";
 
-function isUsernameConflict(error: unknown) {
+export function isUsernameConflict(error: unknown) {
   return error instanceof Error && "code" in error && error.code === "23505" &&
     "constraint" in error && error.constraint === "users_username_key";
 }

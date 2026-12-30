@@ -19,7 +19,7 @@ export const registerSchema = z.object({
   last_name: signupNameSchema,
   password: nonBlank(SERVER_CONFIG.validation.passwordMaxLength).min(SERVER_CONFIG.validation.newPasswordMinLength),
   device_detail: deviceDetailSchema,
-  identifier: identifierSchema,
+  identifier: identifierSchema.optional(),
 });
 
 export type RegisterInput = z.infer<typeof registerSchema>;
