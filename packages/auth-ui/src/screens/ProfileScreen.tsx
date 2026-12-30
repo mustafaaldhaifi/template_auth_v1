@@ -1,3 +1,4 @@
+import { VersionFooter } from '../version';
 import { UsernameField } from '../components/auth/UsernameField';
 import { useAuthFeatures } from '../provider';
 import { SymbolView } from 'expo-symbols';
@@ -195,6 +196,7 @@ export default function ProfileScreen() {
           )}
           {profile && deleting && <DeleteAccountDialog profile={profile} close={() => setDeleting(false)} />}
         </View>
+        <VersionFooter />
       </ScrollView>
     </SafeAreaView>
   );

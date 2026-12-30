@@ -1,3 +1,4 @@
+import { VersionFooter } from '../version';
 import { useAuthFeatures } from '../provider';
 import Constants from 'expo-constants';
 import { router } from 'expo-router';
@@ -81,6 +82,7 @@ export default function SettingsScreen() {
             </View>
           ))}
         </View>
+        <VersionFooter />
       </ScrollView>
       {picker && <PreferencePicker kind={picker} onClose={() => setPicker(null)} />}
     </SafeAreaView>

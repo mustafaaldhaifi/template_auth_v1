@@ -101,4 +101,31 @@ for (const id of Object.keys(dependencies).filter(id => id.startsWith('@mustafaa
     }
   }
 }
+// Render the installed provider and footer with platform bindings isolated from Metro.
+const { createElement: h, Fragment } = require('react');
+const { renderToStaticMarkup } = require('react-dom/server');
+const ui = '@mustafaaldhaifi/auth-ui/dist/';
+const platform = { OS: 'web' };
+const pass = ({ children }) => h(Fragment, null, children);
+const bindings = {
+  'react-native': { Platform: platform, Text: ({ children, style }) => h('span', { style }, children) },
+  [ui + 'hooks/use-appearance']: { AppearanceProvider: pass, useAppearance: () => ({ colors: { muted: '#666' } }) },
+  [ui + 'hooks/use-language']: { LanguageProvider: pass },
+  [ui + 'services/auth']: {},
+};
+for (const [id, exports] of Object.entries(bindings)) {
+  const path = require.resolve(id);
+  require.cache[path] = { id: path, filename: path, loaded: true, exports };
+}
+const { AuthUIProvider } = require(ui + 'provider');
+const { VersionFooter } = require(ui + 'version');
+const renderFooter = props => renderToStaticMarkup(h(AuthUIProvider, { features: {}, ...props }, h(VersionFooter)));
+const version = require('@mustafaaldhaifi/auth-ui/package.json').version;
+assert.ok(renderFooter({}).includes('>v' + version + '<'));
+assert.equal(renderFooter({ showVersion: false }), '');
+for (platform.OS of ['ios', 'android']) {
+  assert.equal(renderFooter({}), '');
+  assert.equal(renderFooter({ showVersion: true }), '');
+}
+console.log('Verified installed web version footer and native suppression.');
 console.log('Verified installed entry points, handlers and independent feature policies.');

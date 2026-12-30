@@ -45,6 +45,10 @@ import { AuthContext, AuthUIProvider } from '@mustafaaldhaifi/auth-ui';
 </AuthUIProvider>
 ~~~
 
+Web screens show the installed auth-ui version in the footer by default.
+Use <AuthUIProvider showVersion={false}> to hide it. Native screens never
+display the version, even when showVersion is true.
+
 All visual overrides are optional. Missing keys use the original palette and
 English or Arabic translations. The logo replaces the symbol inside the
 sign-in, registration, verification and recovery badges. Keep {count} in

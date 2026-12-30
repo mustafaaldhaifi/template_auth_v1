@@ -1,3 +1,4 @@
+import { VersionFooter } from '../version';
 import { normalizeUsername } from '@mustafaaldhaifi/auth-config';
 import { AuthLogo, useAuthFeatures } from '../provider';
 import { Link, router } from 'expo-router';
@@ -107,6 +108,7 @@ export default function RegisterScreen() {
               </Link>
             )}
           </View>
+          <VersionFooter />
         </ScrollView>
       </KeyboardAvoidingView>
     </SafeAreaView>

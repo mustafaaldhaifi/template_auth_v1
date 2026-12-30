@@ -1,3 +1,4 @@
+import { VersionFooter } from '../version';
 import { useFocusEffect } from 'expo-router';
 import { SymbolView } from 'expo-symbols';
 import { useCallback, useRef, useState } from 'react';
@@ -151,6 +152,7 @@ export default function SessionsScreen() {
           {rows.length > 1 && revokeControl('others')}
           {rows.length === 1 && <Text style={[styles.subtitle, { color: colors.muted }]}>{t('noOtherSessions')}</Text>}
         </View>
+        <VersionFooter />
       </ScrollView>
     </SafeAreaView>
   );

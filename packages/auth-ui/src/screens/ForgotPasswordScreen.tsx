@@ -1,3 +1,4 @@
+import { VersionFooter } from '../version';
 import { AuthLogo } from '../provider';
 import { router } from 'expo-router';
 import { SymbolView } from 'expo-symbols';
@@ -148,6 +149,7 @@ export default function ForgotPasswordScreen() {
               <Text style={[styles.subtitle, { color: colors.accent }]}>{t('backToSignIn')}</Text>
             </Pressable>
           </View>
+          <VersionFooter />
         </ScrollView>
       </KeyboardAvoidingView>
     </SafeAreaView>

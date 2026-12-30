@@ -1,3 +1,4 @@
+import { VersionFooter } from '../version';
 import { normalizeUsername } from '@mustafaaldhaifi/auth-config';
 import { AUTH_ERRORS } from '@mustafaaldhaifi/auth-types';
 import { AuthLogo, useAuthFeatures } from '../provider';
@@ -187,6 +188,7 @@ export default function LoginScreen() {
               <Link replace href="/register" style={[styles.subtitle, { color: colors.accent }]}>{t('signUpLink')}</Link>
             )}
           </View>
+          <VersionFooter />
         </ScrollView>
       </KeyboardAvoidingView>
     </SafeAreaView>

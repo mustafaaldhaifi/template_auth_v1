@@ -3,6 +3,7 @@ import { createContext, useContext, useEffect, useMemo, useState, type ReactNode
 
 import { ActivityIndicator, AppState } from 'react-native';
 
+import { VersionVisibility } from './version';
 import { getAuthConfig } from './services/auth';
 import type { light } from './components/auth/registration-styles';
 import type { TranslationKey } from './constants/en';
@@ -17,6 +18,8 @@ export type AuthUIProps = {
   theme?: Partial<Record<'light' | 'dark', Partial<typeof light>>>;
   messages?: Partial<Record<'ar' | 'en', Partial<Record<TranslationKey, string>>>>;
   logo?: ReactNode;
+  /** Display the auth-ui package version on web only. Defaults to true. */
+  showVersion?: boolean;
 };
 
 const Features = createContext(createAuthConfig());
@@ -38,7 +41,7 @@ const unavailable = createAuthConfig({
  * 2. Refresh on mount and foreground; retry a first offline launch.
  * 3. Wait for a snapshot before rendering, using legacy settings only on missing routes.
  */
-export function AuthUIProvider({ children, features, legacyFeatures, theme, messages, logo }: AuthUIProps) {
+export function AuthUIProvider({ children, features, legacyFeatures, theme, messages, logo, showVersion = true }: AuthUIProps) {
   // STEP 1: Local overrides preserve pre-1.2 behavior.
   const local = features !== undefined;
   const [remote, setRemote] = useState<AuthFeatures | null>();
@@ -76,7 +79,9 @@ export function AuthUIProvider({ children, features, legacyFeatures, theme, mess
     <Features.Provider value={policy}>
       <Logo.Provider value={logo}>
         <LanguageProvider messages={messages}>
-          <AppearanceProvider theme={theme}>{children}</AppearanceProvider>
+          <VersionVisibility.Provider value={showVersion}>
+            <AppearanceProvider theme={theme}>{children}</AppearanceProvider>
+          </VersionVisibility.Provider>
         </LanguageProvider>
       </Logo.Provider>
     </Features.Provider>
