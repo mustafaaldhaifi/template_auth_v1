@@ -28,15 +28,13 @@ extra: {
 ~~~
 
 Only public values belong here. Mount
-AuthUIProvider once above navigation. Supply the same feature flags as the
-server. AuthContext.Provider receives the current first name and the host's
+AuthUIProvider once above navigation. Omit features to use the server policy. AuthContext.Provider receives the current first name and the host's
 signedIn(firstName) and signedOut() callbacks after session restoration.
 
 ~~~tsx
 import { AuthContext, AuthUIProvider } from '@mustafaaldhaifi/auth-ui';
 
 <AuthUIProvider
-  features={AUTH_FEATURES}
   theme={{ light: { accent: '#1957AC' }, dark: { accent: '#9DC7FF' } }}
   messages={{ ar: { signIn: 'دخول' }, en: { signIn: 'Log in' } }}
   logo={<Image source={logoSource} style={{ width: 34, height: 34 }} />}
@@ -72,8 +70,7 @@ useRegister, useRecovery, useLanguage, useAppearance and useAuth.
 ## Username sign-in (1.1.0)
 
 Apply database/0003_add_username.sql from auth-server before enabling this feature.
-Merge the following settings into AUTH_FEATURES_JSON on the server and
-EXPO_PUBLIC_AUTH_FEATURES_JSON in the Expo template (or pass them to createAuthConfig in another app).
+Merge the following settings into AUTH_FEATURES_JSON on the server.
 
     {"usernameLogin":true,"usernameRequired":false,"usernameChange":true,"usernameChangeDays":30}
 
@@ -84,3 +81,29 @@ and accepts 0–36500 whole days (0 disables the wait).
 Names are case-insensitive, 3–30 ASCII letters, digits, dots or underscores, with at least
 one letter. Reserved names are admin, administrator, support, root, system, security, help and api.
 Password sign-in accepts a username. Recovery still requires an enabled email or phone contact.
+
+## Server-controlled features (1.2.0)
+
+Configure AUTH_FEATURES_JSON on the server and restart or redeploy it.
+In Next.js add app/api/auth-config/route.ts (included in the template):
+
+~~~ts
+import { connection } from 'next/server';
+import { GET as readConfig } from '@mustafaaldhaifi/auth-server/auth-config';
+
+export async function GET() {
+  await connection();
+  return readConfig();
+}
+~~~
+
+Forward GET /api/auth-config through your web proxy in development and production.
+It returns only public feature settings. Keep authorization checks on the server.
+
+Use <AuthUIProvider> without features and read useAuthFeatures() inside it for
+navigation guards. The provider refreshes at startup and on foreground.
+client.getAuthConfig() returns validated flags, falling back to the last good
+snapshot for that origin. With no snapshot, 404 returns null for older servers
+(the provider uses legacyFeatures or defaults). Other failures reject and the
+provider disables controls and retries after 30 seconds. Explicit features
+preserves local mode and skips fetching. Cached controls can be stale offline.

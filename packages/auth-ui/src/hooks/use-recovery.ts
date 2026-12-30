@@ -25,7 +25,8 @@ export function useRecovery() {
   const [attempt, setAttempt] = useState<Attempt | null>(null);
   const [ready, setReady] = useState(false);
   const draft = usePhoneDraft();
-  const [byPhone, setByPhone] = useState(!AUTH_FEATURES.emailLogin);
+  const [preferPhone, setByPhone] = useState(!AUTH_FEATURES.emailLogin);
+  const byPhone = AUTH_FEATURES.phoneLogin && (preferPhone || (!AUTH_FEATURES.emailLogin));
   const [email, setEmail] = useState('');
   const [code, setCode] = useState('');
   const [password, setPassword] = useState('');

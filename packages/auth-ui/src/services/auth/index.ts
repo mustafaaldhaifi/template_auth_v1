@@ -59,7 +59,7 @@ const storage: AuthStorage = web ? {
 };
 
 export const {
-  login, loginWithGoogle, restoreAccount, logout, readSession, clearSession, manageSessions,
+  getAuthConfig, login, loginWithGoogle, restoreAccount, logout, readSession, clearSession, manageSessions,
   register, resendCode, verifyCode, saveAttempt, restoreAttempt, requestRecovery, resetPassword,
   getProfile, setUsername, deleteAccount, requestProfilePhone, verifyProfilePhone, previewGoogleLink, confirmGoogleLink,
 } = createAuthClient({

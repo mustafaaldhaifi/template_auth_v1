@@ -36,7 +36,8 @@ export default function LoginScreen() {
   const { width } = useWindowDimensions();
   const [email, setEmail] = useState('');
   const { usernameLogin, emailLogin } = AUTH_FEATURES;
-  const [byPhone, setByPhone] = useState(!emailLogin && !usernameLogin);
+  const [preferPhone, setByPhone] = useState(!emailLogin && !usernameLogin);
+  const byPhone = AUTH_FEATURES.phoneLogin && (preferPhone || (!emailLogin && !usernameLogin));
   const loginLabel = usernameLogin ? (emailLogin ? 'emailOrUsername' : 'username') : 'email';
   const draft = usePhoneDraft();
   const username = usernameLogin ? normalizeUsername(email) : null;

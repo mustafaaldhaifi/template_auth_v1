@@ -19,9 +19,10 @@ config.server.enhanceMiddleware = (middleware, metro) => {
       '/api/forgot-password', '/api/reset-password', '/api/register', '/api/verify-code', '/api/resend-code', '/api/login', '/api/logout',
       '/api/profile', '/api/sessions', '/api/refresh-token',
     ].includes(req.url);
-    if (!server || !post) return next(req, res, done);
+    const configRead = req.method === 'GET' && req.url === '/api/auth-config';
+    if (!server || (!post && !configRead)) return next(req, res, done);
     const localOrigin = (req.socket.encrypted ? 'https://' : 'http://') + req.headers.host;
-    if (req.headers.origin !== localOrigin ||
+    if ((!configRead && req.headers.origin !== localOrigin) ||
         (req.headers['sec-fetch-site'] && req.headers['sec-fetch-site'] !== 'same-origin')) {
       res.writeHead(403, { 'Content-Type': 'application/json' }).end(JSON.stringify({ code: AUTH_ERRORS.AUTH_ORIGIN_REJECTED }));
       return;
@@ -29,7 +30,7 @@ config.server.enhanceMiddleware = (middleware, metro) => {
 
     // STEP 2: Avoid forwarding unrelated localhost cookies or credentials.
     const needsAccess = ['/api/profile', '/api/sessions', '/api/refresh-token', '/api/logout'].includes(req.url);
-    const cookie = req.headers.cookie?.split(/;\s*/).filter(item =>
+    const cookie = !configRead && req.headers.cookie?.split(/;\s*/).filter(item =>
       item.startsWith('installation_id=') ||
       (needsAccess && item.startsWith('access_token=')) ||
       (req.url === '/api/refresh-token' && item.startsWith('session='))).join('; ');
@@ -37,7 +38,7 @@ config.server.enhanceMiddleware = (middleware, metro) => {
       const response = await fetch(server + req.url, {
         method: req.method,
         headers: { 'Content-Type': 'application/json', Origin: server, ...(cookie && { cookie }) },
-        body: req,
+        body: configRead ? undefined : req,
         duplex: 'half',
         redirect: 'error',
         signal: AbortSignal.timeout(20000),
@@ -46,7 +47,7 @@ config.server.enhanceMiddleware = (middleware, metro) => {
       // STEP 3: Preserve each cookie's path when setting credentials.
       const body = await response.text();
       const cookies = response.headers.getSetCookie();
-      if (cookies.length) res.setHeader('Set-Cookie', cookies);
+      if (!configRead && cookies.length) res.setHeader('Set-Cookie', cookies);
       res.writeHead(response.status, { 'Content-Type': 'application/json', 'Cache-Control': 'no-store' });
       res.end(body);
     } catch {

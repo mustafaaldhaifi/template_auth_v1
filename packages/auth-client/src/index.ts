@@ -1,4 +1,5 @@
 import { createAttemptStore } from './attempt';
+import { createConfigReader } from './config';
 import { createLogin } from './login';
 import type { AuthClientOptions } from './options';
 import { createProfile } from './profile';
@@ -28,6 +29,7 @@ export function createAuthClient(options: AuthClientOptions) {
 
   // STEP 3: Keep raw token writes and authenticated retries private.
   return {
+    getAuthConfig: createConfigReader(config),
     ...createAttemptStore(config),
     ...createRegistration(request),
     ...createLogin(request, sessions),

@@ -45,6 +45,43 @@ assert.equal(server.contactEnabled('email'), false);
 assert.equal(server.contactEnabled('phone'), true);
 assert.equal(createAuthConfig().AUTH_FEATURES.googleLogin, true);
 
+// Exercise the public handler and cache through installed entry points.
+const { GET } = require('@mustafaaldhaifi/auth-server/auth-config');
+const response = await GET();
+assert.equal(response.headers.get('Cache-Control'), 'no-store');
+assert.deepEqual(await response.json(), { features: server.AUTH_FEATURES });
+const cache = new Map();
+const storage = {
+  getItem: async key => cache.get(key) ?? null,
+  setItem: async (key, value) => cache.set(key, value),
+};
+let calls = 0;
+const opts = { origin: 'https://example.com/', platform: 3, storage, fetch: async (url, init) => {
+  assert.equal(url, '/api/auth-config');
+  assert.equal(init.method, 'GET');
+  assert.equal(init.credentials, 'omit');
+  calls++;
+  return GET();
+} };
+const client = createAuthClient(opts);
+const [initial, again] = await Promise.all([client.getAuthConfig(), client.getAuthConfig()]);
+assert.deepEqual(initial, server.AUTH_FEATURES);
+assert.equal(initial, again);
+assert.equal(calls, 1);
+const offline = async () => { throw new Error('offline'); };
+const read = overrides => createAuthClient({ ...opts, ...overrides }).getAuthConfig();
+assert.deepEqual(await read({ fetch: offline }), initial);
+assert.deepEqual(await read({ fetch: async () => Response.json({ features: {} }) }), initial);
+await assert.rejects(read({ origin: 'https://other.example.com', fetch: offline }));
+assert.equal(await read({ origin: 'https://legacy.example.com', fetch: async () => new Response(null, { status: 404 }) }), null);
+const updated = createAuthConfig({ usernameLogin: true, registration: false }).AUTH_FEATURES;
+assert.deepEqual(await read({ platform: 1, fetch: async url => {
+  assert.equal(url, 'https://example.com/api/auth-config');
+  return Response.json({ features: updated });
+} }), updated);
+assert.deepEqual(await read({ fetch: offline }), updated);
+assert.equal(cache.size, 1);
+
 const { dependencies } = JSON.parse(readFileSync('package.json'));
 for (const id of Object.keys(dependencies).filter(id => id.startsWith('@mustafaaldhaifi/'))) {
   const folder = 'node_modules/' + id;
@@ -58,7 +95,7 @@ for (const id of Object.keys(dependencies).filter(id => id.startsWith('@mustafaa
       for (const suffix of ['', '.web']) require.resolve(entry + '/dist/components/auth/GoogleButton' + suffix + '.js');
     } else if (id === '@mustafaaldhaifi/auth-server' && path !== './migrate') {
       const handler = require(entry);
-      assert.equal(typeof handler[path === './proxy' ? 'proxy' : 'POST'], 'function');
+      assert.equal(typeof handler[path === './proxy' ? 'proxy' : path === './auth-config' ? 'GET' : 'POST'], 'function');
     } else {
       await import(entry);
     }

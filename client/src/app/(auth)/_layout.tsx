@@ -1,9 +1,10 @@
-import { registrationEnabled, recoveryEnabled } from '@/constants/auth-features';
+import { useAuthFeatures } from '@mustafaaldhaifi/auth-ui';
 import { Stack } from 'expo-router';
 
 export const unstable_settings = { anchor: 'login' };
 
 export default function AuthLayout() {
+  const { registrationEnabled, recoveryEnabled } = useAuthFeatures();
   return (
     <Stack screenOptions={{ headerShown: false }}>
       <Stack.Screen name="login" />

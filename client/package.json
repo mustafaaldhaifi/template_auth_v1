@@ -3,9 +3,9 @@
   "version": "1.0.0",
   "main": "expo-router/entry",
   "dependencies": {
-    "@mustafaaldhaifi/auth-ui": "1.1.0",
-    "@mustafaaldhaifi/auth-client": "1.1.0",
-    "@mustafaaldhaifi/auth-types": "1.1.0",
+    "@mustafaaldhaifi/auth-ui": "1.2.0",
+    "@mustafaaldhaifi/auth-client": "1.2.0",
+    "@mustafaaldhaifi/auth-types": "1.2.0",
     "@expo/ui": "~58.2.0",
     "@react-native-google-signin/google-signin": "^17.0.0",
     "expo": "~58.1.4",

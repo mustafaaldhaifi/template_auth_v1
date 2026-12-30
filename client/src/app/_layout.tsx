@@ -1,5 +1,5 @@
-import { useAppearance, useLanguage, AuthContext, readSession, SessionEnded, AuthUIProvider } from '@mustafaaldhaifi/auth-ui';
-import { AUTH_FEATURES } from '@/constants/auth-features';
+import { useAppearance, useLanguage, AuthContext, readSession, SessionEnded, AuthUIProvider, useAuthFeatures } from '@mustafaaldhaifi/auth-ui';
+import { AUTH_FEATURES as legacyFeatures } from '@/constants/auth-features';
 import { DarkTheme, DefaultTheme, Stack, ThemeProvider } from 'expo-router';
 import * as SplashScreen from 'expo-splash-screen';
 import { StatusBar } from 'expo-status-bar';
@@ -19,7 +19,7 @@ const detailOptions = Platform.OS === 'web' ? {} : {
 type Session = { status: 'checking' | 'guest' | 'storageError' } | { status: 'member'; firstName: string };
 
 export default function RootLayout() {
-  return <AuthUIProvider features={AUTH_FEATURES}><Navigation /></AuthUIProvider>;
+  return <AuthUIProvider legacyFeatures={legacyFeatures}><Navigation /></AuthUIProvider>;
 }
 
 /**
@@ -29,6 +29,7 @@ export default function RootLayout() {
  * 3. Remove inaccessible screens from history when access changes.
  */
 function Navigation() {
+  const { AUTH_FEATURES } = useAuthFeatures();
   const { scheme, colors } = useAppearance();
   const { styles, t } = useLanguage();
   const isDark = scheme === 'dark';

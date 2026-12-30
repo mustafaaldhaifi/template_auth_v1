@@ -16,6 +16,14 @@ export class ApiError extends Error {
   }
 }
 
+export function validateOrigin({ origin, allowHttpInDevelopment }: Pick<AuthClientOptions, 'origin' | 'allowHttpInDevelopment'>) {
+  if (!origin || !/^https:\/\/[^/?#@\s]+$/i.test(origin) &&
+      !(allowHttpInDevelopment && /^http:\/\/[^/?#@\s]+$/i.test(origin))) {
+    throw new Error('authUrlMissing');
+  }
+  return origin;
+}
+
 export function createRequest({ origin, platform, storage, deviceDetail, allowHttpInDevelopment,
   fetch: send = globalThis.fetch.bind(globalThis), errorMessages }: AuthClientOptions) {
   const web = platform === 3;
@@ -31,12 +39,9 @@ export function createRequest({ origin, platform, storage, deviceDetail, allowHt
     accessToken?: string,
   ): Promise<AuthResponse<A, F>> {
     // STEP 1: Browsers use the same-origin rewrite and an HttpOnly cookie.
-    if (!origin || !/^https:\/\/[^/?#@\s]+$/i.test(origin) &&
-        !(allowHttpInDevelopment && /^http:\/\/[^/?#@\s]+$/i.test(origin))) {
-      throw new Error('authUrlMissing');
-    }
+    const base = validateOrigin({ origin, allowHttpInDevelopment });
     const establishesDevice = action === 'register' || action === 'login' || action === 'forgot-password';
-    const key = 'installation_id.' + new URL(origin).hostname;
+    const key = 'installation_id.' + new URL(base).hostname;
     const installation = web ? null : await storage.getItem(key).catch(() => {
       throw new Error('deviceIdReadFailed');
     });
@@ -47,7 +52,7 @@ export function createRequest({ origin, platform, storage, deviceDetail, allowHt
     let response: Response;
     let data;
     try {
-      response = await send((web ? '' : origin) + '/api/' + action, {
+      response = await send((web ? '' : base) + '/api/' + action, {
         method: 'POST',
         credentials: web ? 'same-origin' : 'omit',
         headers: {

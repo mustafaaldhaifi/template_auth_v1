@@ -36,7 +36,8 @@ export function useRegister() {
   // STEP 2: A synchronous lock also covers taps before the next render.
   const pending = useRef(false);
   const [loading, setLoading] = useState(false);
-  const [byPhone, setByPhone] = useState(!AUTH_FEATURES.emailLogin);
+  const [preferPhone, setByPhone] = useState(!AUTH_FEATURES.emailLogin);
+  const byPhone = AUTH_FEATURES.phoneLogin && (preferPhone || (!AUTH_FEATURES.emailLogin));
   const verification = useTurnstile(!ready || complete || loading ? null : attempt ? 'resend-code' : 'register');
 
   /**

@@ -5,6 +5,7 @@ import type { CodeAttempt, CodeResponse, IssuedCode, RegisterFields } from './re
 import type { DeviceDetail, RefreshResponse, RequestContext, SessionAction, SessionsResponse, SuccessResponse } from './session';
 
 export { AUTH_ERRORS };
+export type AuthConfigResponse = { features: import('@mustafaaldhaifi/auth-config').AuthFeatures };
 export type * from './login';
 export type * from './profile';
 export type * from './register';
